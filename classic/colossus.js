@@ -174,7 +174,7 @@ function tick(ts){
                    look:[p.pos.x, py+1.4, p.pos.z]};
   } else if(p.camOverride){ p.camOverride=null; }
   if(S.mech){ const wantVis=!S.inside; if(S.mech.visible!==wantVis) S.mech.visible=wantVis; }
-  /* DEBUG: ground truth on where everything really is */
+  /* DEBUG: ground truth on where everything really is */ if(false){
   S.f=(S.f||0)+1;
   if(S.f%120===1){
     try{
