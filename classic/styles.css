@@ -161,3 +161,110 @@
   .grid,.p1grid,.sqadGrid,.sqadMissGrid{grid-template-columns:1fr!important}
   .gmWrap .tabBody,.tabBody{padding:10px 12px!important}
 }
+
+/* =====================================================================
+   MAIN MENU POLISH + SHINOBI STORE (COMING SOON) (v1.131)
+   ===================================================================== */
+#mainMenu.mm3 .mm3Card,#mainMenu.mm3 .mm3News,#mainMenu.mm3 .mm3Bar{
+  clip-path:none!important;
+  border-radius:14px!important;
+  border:1px solid rgba(110,185,255,.26)!important;
+  background:rgba(8,14,26,.84)!important;
+  box-shadow:0 12px 36px rgba(0,0,0,.55)!important;
+}
+#mainMenu.mm3 .mm3Card{
+  top:16px!important;left:18px!important;
+  width:clamp(250px,24vw,320px)!important;
+  padding:10px 13px!important;
+}
+#mainMenu.mm3 .mm3Nav{
+  left:18px!important;
+  top:106px!important;
+  width:clamp(250px,24vw,320px)!important;
+  gap:8px!important;
+}
+#mainMenu.mm3 .mm3B{
+  clip-path:none!important;
+  border-radius:11px!important;
+  height:clamp(38px,5.4vh,48px)!important;
+  padding:0 15px!important;
+  border:1px solid rgba(110,185,255,.24)!important;
+  background:rgba(10,19,36,.84)!important;
+  font-size:clamp(.82rem,1.8vh,1rem)!important;
+  letter-spacing:.12em!important;
+  transition:transform .12s,border-color .12s,background .12s,box-shadow .12s!important;
+}
+#mainMenu.mm3 .mm3B:hover,#mainMenu.mm3 .mm3B:focus-visible{
+  transform:translateX(5px)!important;
+  border-color:rgba(125,205,255,.72)!important;
+  background:rgba(18,34,62,.92)!important;
+  box-shadow:0 6px 20px rgba(45,135,235,.28)!important;
+}
+#mainMenu.mm3 #btnPlay.mm3B.play{
+  height:clamp(50px,7.2vh,64px)!important;
+  font-size:clamp(1.1rem,2.6vh,1.45rem)!important;
+  border-radius:12px!important;
+}
+#mainMenu.mm3 #btnStore.mm3B.store{
+  border-color:rgba(245,202,96,.48)!important;
+  background:linear-gradient(90deg,rgba(48,36,12,.88),rgba(18,22,38,.88))!important;
+  color:#ffe39a!important;
+}
+#mainMenu.mm3 #btnStore.mm3B.store:hover{
+  border-color:#ffd772!important;
+  background:linear-gradient(90deg,rgba(78,56,16,.94),rgba(24,30,50,.94))!important;
+  box-shadow:0 6px 22px rgba(245,196,76,.28)!important;
+}
+#mainMenu.mm3 #btnStore .mm3Cont{color:#f5cf74!important;opacity:.92}
+#mainMenu.mm3 .mm3News{
+  top:16px!important;right:18px!important;
+  width:clamp(250px,23vw,330px)!important;
+  max-height:min(58vh,450px)!important;
+  display:flex!important;flex-direction:column!important;
+  padding:13px 15px!important;
+}
+#mainMenu.mm3 .mm3News ul{overflow-y:auto!important;padding-right:4px}
+#mainMenu.mm3 .mm3Bar{
+  bottom:16px!important;
+  padding:4px 6px!important;
+  gap:2px!important;
+}
+#mainMenu.mm3 .mm3S{border-radius:9px!important;padding:7px 13px!important;font-size:.78rem!important}
+
+/* Shinobi Store Coming Soon Modal */
+.stWrap{display:flex;flex-direction:column;gap:14px;padding:4px 2px}
+.stHero{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;border-radius:12px;background:linear-gradient(125deg,rgba(54,40,14,.72),rgba(14,28,52,.88));border:1px solid rgba(245,202,96,.38)}
+.stHeroL{flex:1;min-width:240px}
+.stBadge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:.68rem;font-weight:900;letter-spacing:.12em;background:rgba(245,202,96,.2);color:#ffd97a;border:1px solid rgba(245,202,96,.5);margin-bottom:6px}
+.stHero h3{margin:0 0 4px;font-size:1.25rem;color:#fff4d2;letter-spacing:.04em}
+.stHero p{margin:0;font-size:.84rem;color:#cfe2f5;line-height:1.45}
+.stBal{display:flex;flex-direction:column;align-items:flex-end;padding:12px 16px;border-radius:11px;background:rgba(6,11,22,.78);border:1px solid rgba(245,202,96,.32);min-width:190px}
+.stBal small{font-size:.66rem;letter-spacing:.1em;color:#a8c4e0;font-weight:800}
+.stBal b{font-size:1.45rem;color:#ffd97a;margin:3px 0}
+.stBal span{font-size:.72rem;color:#8bb4d8}
+.stSecT{font-size:.76rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#8cc8ff;padding-bottom:5px;border-bottom:1px solid rgba(110,185,255,.15)}
+.stGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.stCard{background:rgba(13,24,44,.82);border:1px solid rgba(110,185,255,.18);border-radius:11px;padding:12px 14px;display:flex;flex-direction:column;gap:5px}
+.stTop{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.88rem;font-weight:800;color:#eef6ff}
+.stGold{color:#ffd97a;font-size:.78rem;white-space:nowrap}
+.stCard p{margin:0;font-size:.78rem;color:#9ebbd6;line-height:1.4}
+.stCard small{margin-top:auto;padding-top:4px;font-size:.74rem;color:#b8dbff;font-weight:700}
+.stPrev{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.stLock{background:rgba(10,18,34,.75);border:1px dashed rgba(245,202,96,.28);border-radius:11px;padding:14px 12px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px}
+.stLock i{font-style:normal;font-size:1.55rem}
+.stLock b{font-size:.82rem;color:#e8f2ff}
+.stLock span{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#f5cf74;padding:2px 8px;border-radius:99px;background:rgba(245,202,96,.12)}
+@media(max-width:720px){
+  .stBal{align-items:flex-start;width:100%}
+  #mainMenu.mm3 .mm3Nav{top:96px!important;width:min(240px,62vw)!important}
+}
+
+.modal{position:fixed!important;inset:0!important;z-index:9200!important}
+.modal .card{position:relative;z-index:1;opacity:1}
+#storeModal .card{width:min(960px,95vw)!important;max-height:88vh!important;display:flex!important;flex-direction:column!important}
+#storeModal .body{padding:16px 18px!important;overflow-y:auto!important;flex:1;min-height:0}
+.stCard.stFeat{border-color:rgba(245,202,96,.5)!important;background:linear-gradient(155deg,rgba(48,36,12,.75),rgba(13,24,44,.88))!important}
+#mainMenu.mm3 .mm3News{max-height:min(64vh,500px)!important}
+#mainMenu.mm3 .mm3News ul{margin-bottom:8px!important;padding-bottom:6px!important}
+
+#storeModal.show .card{animation:none!important;opacity:1!important}
