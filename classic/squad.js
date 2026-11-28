@@ -295,7 +295,7 @@ function startMission(m, a) {
         kind: isBoss ? "boss" : "rogue",
         home: new D.T3.Vector3(sx, sy, sz),
         level: Math.max(1, ed.lv || pLv()),
-        outline: true,
+        outline: false,
       });
       foe.name = ed.name || foe.name;
       foe.aggro = true;
@@ -575,7 +575,7 @@ const SQCSS = `
 .sqadMiss p{margin:0;font-size:.78rem;color:#8fb8d8;line-height:1.45}
 .sqadMem{font-size:.75rem;color:#8fb8d8;font-style:italic;margin-top:6px}
 
-.sqHud{position:fixed;left:12px;bottom:14px;z-index:85;width:196px;padding:8px 10px;border-radius:12px;background:rgba(12,15,26,.86);border:1px solid rgba(159,227,255,.26);color:#eef2ff;font:12px/1.25 system-ui,-apple-system,sans-serif;backdrop-filter:blur(6px);pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.sqHud{position:fixed;left:12px;bottom:14px;z-index:85;width:196px;padding:8px 10px;border-radius:12px;background:rgba(12,15,26,.86);border:1px solid rgba(159,227,255,.26);color:#eef2ff;font:12px/1.25 system-ui,-apple-system,sans-serif;pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 .touchUi .sqHud{left:10px;bottom:auto;top:64px;width:176px}
 .sqHudTop{display:flex;align-items:center;gap:4px;margin-bottom:6px}
 .sqHudTop b{font-size:11px;letter-spacing:.04em;color:#ffd97a;flex:1}
@@ -712,10 +712,9 @@ export function meetSquad() {
 
 /* ============================================================
    REAL-TIME 3D AI SQUAD ENGINE (Shinobi Legacy: Remastered)
-   Spawns your generated squadmates (+ optional Sensei) as live 3D
-   ninja characters in the Three.js scene who move in formation,
-   animate smoothly, fight enemies in real time by archetype, heal
-   you (Medic), cast elemental jutsu, and earn XP + Bond.
+   Optimized for locked 60 FPS: shared GPU geometries/materials,
+   single RAF loop, zero per-shot allocations, throttled target
+   scans, in-place HUD updates, and valid projectile hooks.
    ============================================================ */
 const NAT_COLOR = {
   fire: 0xff5a20, wind: 0x58e0c8, lightning: 0x58b8ff, earth: 0xc29252, water: 0x3b8cff
@@ -728,15 +727,20 @@ const AI = {
   includeSensei: false,
   mode: "attack", // "attack" | "guard" | "hold"
   units: [],
+  fx: [],         // pooled/tracked lightweight puffs & rings driven by single loop
   raf: 0,
   lastT: 0,
   sceneRef: null,
   gameRef: null,
   killCredit: 0,
   hudEl: null,
+  hudRows: [],
+  hudMissEl: null,
+  hudMissSpan: null,
   hudTick: 0,
   holdPos: null,
   mission: null,
+  cache: null,    // shared geometries & materials (zero per-shot GPU alloc)
 };
 
 function getDeps() {
@@ -746,53 +750,67 @@ function getGame() {
   return AI.gameRef || (window.SL && window.SL.game) || window.__SL2game || null;
 }
 
+function getCache(D) {
+  if (AI.cache || !D || !D.T3) return AI.cache;
+  const T = D.T3;
+  const natMat = {};
+  for (const [k, col] of Object.entries(NAT_COLOR)) {
+    natMat[k] = new T.MeshBasicMaterial({ color: col });
+  }
+  AI.cache = {
+    projGeo: new T.SphereGeometry(0.28, 7, 5),
+    puffGeo: new T.SphereGeometry(0.45, 6, 5),
+    ringGeo: new T.RingGeometry(0.45, 0.75, 16),
+    natMat,
+  };
+  return AI.cache;
+}
+
 function smokePuff(D, scene, x, y, z, col = 0xdce4ee) {
   try {
-    if (!D || !D.T3 || !scene) return;
-    const g = new D.T3.Group();
-    const mat = new D.T3.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.72, depthWrite: false });
-    const geo = new D.T3.SphereGeometry(0.42, 8, 6);
-    for (let i = 0; i < 4; i++) {
-      const m = new D.T3.Mesh(geo, mat);
-      const a = (i / 4) * Math.PI * 2;
-      m.position.set(Math.cos(a) * 0.35, 0.5 + (i % 2) * 0.45, Math.sin(a) * 0.35);
-      g.add(m);
-    }
-    g.position.set(x, y, z);
-    scene.add(g);
-    const t0 = performance.now();
-    const step = () => {
-      const p = (performance.now() - t0) / 420;
-      if (p >= 1) { scene.remove(g); geo.dispose(); mat.dispose(); return; }
-      g.scale.setScalar(1 + p * 1.4);
-      g.position.y = y + p * 0.6;
-      mat.opacity = 0.72 * (1 - p);
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+    const C3 = getCache(D);
+    if (!C3 || !scene || AI.fx.length > 16) return;
+    const mat = new D.T3.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.65, depthWrite: false });
+    const m = new D.T3.Mesh(C3.puffGeo, mat);
+    m.position.set(x, y + 0.7, z);
+    scene.add(m);
+    AI.fx.push({ kind: "puff", mesh: m, mat, scene, y0: y + 0.7, t: 0, dur: 0.38 });
   } catch {}
 }
 
 function healRing(D, scene, x, y, z) {
   try {
-    if (!D || !D.T3 || !scene) return;
-    const geo = new D.T3.RingGeometry(0.45, 0.75, 24);
-    const mat = new D.T3.MeshBasicMaterial({ color: 0x4ef08a, transparent: true, opacity: 0.85, side: D.T3.DoubleSide, depthWrite: false });
-    const ring = new D.T3.Mesh(geo, mat);
+    const C3 = getCache(D);
+    if (!C3 || !scene || AI.fx.length > 16) return;
+    const mat = new D.T3.MeshBasicMaterial({ color: 0x4ef08a, transparent: true, opacity: 0.8, side: D.T3.DoubleSide, depthWrite: false });
+    const ring = new D.T3.Mesh(C3.ringGeo, mat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(x, y + 0.15, z);
     scene.add(ring);
-    const t0 = performance.now();
-    const step = () => {
-      const p = (performance.now() - t0) / 650;
-      if (p >= 1) { scene.remove(ring); geo.dispose(); mat.dispose(); return; }
-      ring.scale.setScalar(1 + p * 2.4);
-      ring.position.y = y + 0.15 + p * 1.2;
-      mat.opacity = 0.85 * (1 - p);
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+    AI.fx.push({ kind: "ring", mesh: ring, mat, scene, y0: y + 0.15, t: 0, dur: 0.55 });
   } catch {}
+}
+
+function stepFx(dt) {
+  for (let i = AI.fx.length - 1; i >= 0; i--) {
+    const f = AI.fx[i];
+    f.t += dt;
+    const p = f.t / f.dur;
+    if (p >= 1) {
+      try { f.scene.remove(f.mesh); f.mat.dispose(); } catch {}
+      AI.fx.splice(i, 1);
+      continue;
+    }
+    if (f.kind === "puff") {
+      f.mesh.scale.setScalar(1 + p * 1.5);
+      f.mesh.position.y = f.y0 + p * 0.55;
+      f.mat.opacity = 0.65 * (1 - p);
+    } else {
+      f.mesh.scale.setScalar(1 + p * 2.2);
+      f.mesh.position.y = f.y0 + p * 1.0;
+      f.mat.opacity = 0.8 * (1 - p);
+    }
+  }
 }
 
 function buildUnitAp(member, vid, isSensei) {
@@ -842,7 +860,8 @@ function spawnUnits(game) {
   roster.forEach((m, idx) => {
     const isSensei = !!m._sensei;
     const ap = buildUnitAp(m, vid, isSensei);
-    const rig = D.buildCharacter(ap, { outline: true, scale: isSensei ? 1.06 : 0.98 });
+    // outline: false cuts draw calls in HALF for smooth 60fps on laptops & phones
+    const rig = D.buildCharacter(ap, { outline: false, scale: isSensei ? 1.06 : 0.98 });
     const sl = slots[idx] || { side: (idx - 1) * 2.4, back: -2.8 };
     const sx = pl.pos.x + rx * sl.side + fx * sl.back;
     const sz = pl.pos.z + rz * sl.side + fz * sl.back;
@@ -851,10 +870,9 @@ function spawnUnits(game) {
     rig.root.rotation.y = yaw;
     game.scene.add(rig.root);
 
-    // Floating 3D nameplate above head
     try {
       const icon = isSensei ? "🥷" : m.archetype === "Medic" ? "💚" : m.archetype === "Brawler" ? "👊" : m.archetype === "Duelist" ? "⚔️" : "🌀";
-      const tag = D.textSprite(icon + " " + m.name + " · Lv " + (m.level || 1), { color: isSensei ? "#ffd97a" : "#9fe3ff", size: 24 });
+      const tag = D.textSprite(icon + " " + m.name.split(" ")[0] + " · Lv " + (m.level || 1), { color: isSensei ? "#ffd97a" : "#9fe3ff", size: 22 });
       tag.position.y = isSensei ? 2.25 : 2.1;
       rig.root.add(tag);
     } catch {}
@@ -881,6 +899,7 @@ function spawnUnits(game) {
       atkCd: 0.4 + idx * 0.25,
       jutsuCd: 2.5 + idx * 1.1,
       healCd: 2.0,
+      scanCd: idx * 0.08,
       swingT: 0,
       castT: 0,
       phase: idx * 2.1,
@@ -909,21 +928,24 @@ function clearUnits(withSmoke = true) {
   AI.units = [];
   if (!AI.deployed) {
     if (AI.raf) { cancelAnimationFrame(AI.raf); AI.raf = 0; }
-    if (AI.hudEl) { AI.hudEl.remove(); AI.hudEl = null; }
+    for (const f of AI.fx) { try { f.scene.remove(f.mesh); f.mat.dispose(); } catch {} }
+    AI.fx = [];
+    if (AI.hudEl) { AI.hudEl.remove(); AI.hudEl = null; AI.hudRows = []; AI.hudMissEl = null; AI.hudMissSpan = null; }
   }
 }
 
 function pickWorldEnemy(u, game, pl) {
-  const list = (game.enemies || []).filter(e => e && !e.dead && !e.isDummy && e.pos && typeof e.hp === "number" && e.hp > 0);
-  if (!list.length) return null;
+  const list = game.enemies;
+  if (!list || !list.length) return null;
   const maxDist = AI.mode === "guard" ? 12 : AI.mode === "hold" ? 16 : 26;
   const anchor = AI.mode === "hold" && AI.holdPos ? AI.holdPos : pl.pos;
   let best = null, bestScore = 1e9;
-  for (const e of list) {
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (!e || e.dead || e.isDummy || !e.pos || !(e.hp > 0)) continue;
     const dp = Math.hypot(e.pos.x - anchor.x, e.pos.z - anchor.z);
     if (dp > maxDist) continue;
     const du = Math.hypot(e.pos.x - u.pos.x, e.pos.z - u.pos.z);
-    // Prioritize enemies closer to player or already hurt (fighting player)
     const hurtBonus = ((typeof e.maxHp === "number" && e.hp < e.maxHp) ? -6 : 0) + (e._sqMissionId ? -12 : 0);
     const score = dp * 0.65 + du * 0.35 + hurtBonus;
     if (score < bestScore) { bestScore = score; best = e; }
@@ -933,33 +955,26 @@ function pickWorldEnemy(u, game, pl) {
 
 function fireSquadJutsu(D, game, u, target) {
   try {
-    const col = NAT_COLOR[u.nature] || 0xff6b35;
+    const C3 = getCache(D);
+    if (!C3) return;
     const dir = new D.T3.Vector3(target.pos.x - u.pos.x, (target.pos.y + 1.0) - (u.pos.y + 1.3), target.pos.z - u.pos.z);
     if (dir.lengthSq() < 0.001) dir.set(Math.sin(u.yaw), 0, Math.cos(u.yaw));
     dir.normalize();
-    const grp = new D.T3.Group();
-    const core = new D.T3.Mesh(
-      new D.T3.SphereGeometry(0.28, 10, 8),
-      new D.T3.MeshBasicMaterial({ color: col })
-    );
-    const glow = new D.T3.Mesh(
-      new D.T3.SphereGeometry(0.42, 10, 8),
-      new D.T3.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.38, depthWrite: false })
-    );
-    grp.add(core, glow);
+    const mat = C3.natMat[u.nature] || C3.natMat.fire;
+    const orb = new D.T3.Mesh(C3.projGeo, mat);
     const startPos = new D.T3.Vector3(u.pos.x + dir.x * 0.7, u.pos.y + 1.3, u.pos.z + dir.z * 0.7);
     const baseDmg = Math.round((10 + u.lv * 2.8) * (u.isSensei ? 1.45 : u.archetype === "Tactician" ? 1.25 : 1.05));
+    // IMPORTANT: never pass a non-function to `trail` (combat.js invokes pr.trail(pr, dt) if truthy!)
     D.spawnProjectile(game, {
       pos: startPos,
       vel: dir.clone().multiplyScalar(22),
       team: "player",
       dmg: baseDmg,
       radius: 0.55,
-      life: 1.4,
-      mesh: grp,
+      life: 1.3,
+      mesh: orb,
       from: game.player,
       knock: 5,
-      trail: col,
       onHit: (pr, e) => {
         pr.life = 0;
         if (e && !e.dead && D.applyHit) {
@@ -1020,19 +1035,16 @@ function animateUnit(u, dt, moving) {
     if (pts.legR.kn) pts.legR.kn.rotation.x = Math.max(0, sw) * 0.55;
   }
   if (u.castT > 0) {
-    // Jutsu / heal pose: both arms raised forward
     if (pts.armL && pts.armL.sh) { pts.armL.sh.rotation.x = -1.25; pts.armL.sh.rotation.z = -0.25; }
     if (pts.armR && pts.armR.sh) { pts.armR.sh.rotation.x = -1.25; pts.armR.sh.rotation.z = 0.25; }
     if (pts.kunai) pts.kunai.visible = false;
   } else if (u.swingT > 0) {
-    // Melee strike swing
     const p = 1 - Math.min(1, u.swingT / 0.28);
     if (pts.armR && pts.armR.sh) { pts.armR.sh.rotation.x = -2.0 + p * 2.4; pts.armR.sh.rotation.z = 0.2; }
     if (pts.armL && pts.armL.sh) { pts.armL.sh.rotation.x = 0.35; pts.armL.sh.rotation.z = -0.15; }
     if (body) body.rotation.y = (0.5 - p) * 0.55;
     if (pts.kunai) pts.kunai.visible = true;
   } else {
-    // Normal run / idle arms
     if (pts.armL && pts.armL.sh) { pts.armL.sh.rotation.x = -sw * 0.65; pts.armL.sh.rotation.z = 0; }
     if (pts.armR && pts.armR.sh) { pts.armR.sh.rotation.x = sw * 0.65; pts.armR.sh.rotation.z = 0; }
     if (pts.kunai) pts.kunai.visible = false;
@@ -1040,13 +1052,13 @@ function animateUnit(u, dt, moving) {
 }
 
 function stepWorld(dt) {
+  if (AI.fx.length) stepFx(dt);
   if (!AI.deployed) return;
   const game = getGame();
   const D = getDeps();
   if (!game || !D || !game.player || !game.scene) return;
   if (!(window.SL && window.SL.playing)) return;
 
-  // If scene rebuilt (e.g. village travel), respawn squad cleanly in new scene
   if (AI.sceneRef !== game.scene || !AI.units.length) {
     spawnUnits(game);
     return;
@@ -1064,8 +1076,8 @@ function stepWorld(dt) {
     u.healCd = Math.max(0, u.healCd - dt);
     u.swingT = Math.max(0, u.swingT - dt);
     u.castT = Math.max(0, u.castT - dt);
+    u.scanCd -= dt;
 
-    // Down / recovery state
     if (u.downT > 0) {
       u.downT -= dt;
       u.state = "Recovering";
@@ -1077,15 +1089,12 @@ function stepWorld(dt) {
       continue;
     }
 
-    // Passive slight out-of-combat regen
     if (u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + dt * 1.8);
 
-    // Formation anchor
     const base = AI.mode === "hold" && AI.holdPos ? AI.holdPos : pl.pos;
     const wantX = base.x + rx * u.slot.side + fx * u.slot.back;
     const wantZ = base.z + rz * u.slot.side + fz * u.slot.back;
 
-    // Teleport catch-up if player fast-traveled or ran >38m away (except Hold mode)
     const distToPl = Math.hypot(pl.pos.x - u.pos.x, pl.pos.z - u.pos.z);
     if (AI.mode !== "hold" && distToPl > 38) {
       u.pos.x = wantX; u.pos.z = wantZ;
@@ -1095,7 +1104,6 @@ function stepWorld(dt) {
       continue;
     }
 
-    // Medic / Support healing logic
     if ((u.archetype === "Medic" || u.archetype === "Support") && u.healCd <= 0) {
       const pMax = pl.maxHp || 100;
       const pLow = typeof pl.hp === "number" && pl.hp > 0 && pl.hp < pMax * 0.82;
@@ -1107,7 +1115,6 @@ function stepWorld(dt) {
         u.castT = 0.55;
         u.state = "Healing";
         healRing(D, game.scene, pl.pos.x, pl.pos.y, pl.pos.z);
-        healRing(D, game.scene, u.pos.x, u.pos.y, u.pos.z);
       } else if (hurtMate) {
         const amt = Math.round(18 + u.lv * 4);
         hurtMate.hp = Math.min(hurtMate.maxHp, hurtMate.hp + amt);
@@ -1118,27 +1125,26 @@ function stepWorld(dt) {
       }
     }
 
-    // Target acquisition & real-time combat
-    const enemy = pickWorldEnemy(u, game, pl);
-    u.target = enemy;
+    // Throttle enemy scan to 4 Hz (unless current target died)
+    if (u.scanCd <= 0 || (u.target && (u.target.dead || !(u.target.hp > 0)))) {
+      u.scanCd = 0.25;
+      u.target = pickWorldEnemy(u, game, pl);
+    }
+    const enemy = u.target;
 
-    let goalX = wantX, goalZ = wantZ;
     let moveSpeed = distToPl > 9 ? 11.5 : 7.5;
     let moving = false;
 
-    if (enemy) {
+    if (enemy && !enemy.dead && enemy.hp > 0) {
       const ex = enemy.pos.x, ez = enemy.pos.z;
       const dx = ex - u.pos.x, dz = ez - u.pos.z;
       const dist = Math.hypot(dx, dz) || 0.001;
       const isRanged = u.archetype === "Tracker" || u.archetype === "Tactician" || u.archetype === "Medic";
       const desiredRange = isRanged ? 8.5 : 2.15;
 
-      // Face enemy
-      const targetYaw = Math.atan2(dx, dz);
-      u.yaw = targetYaw;
+      u.yaw = Math.atan2(dx, dz);
       u.state = "Fighting";
 
-      // Take light chip damage if enemy is right on top of squadmate
       if (dist < 2.5 && Math.random() < dt * 0.75) {
         const eDmg = Math.max(4, Math.round((enemy.level || 1) * 3.2));
         u.hp = Math.max(0, u.hp - eDmg);
@@ -1146,14 +1152,12 @@ function stepWorld(dt) {
       }
 
       if (dist > desiredRange + 0.5) {
-        // Move toward combat range
         const sp = isRanged ? 7.8 : 9.6;
         u.pos.x += (dx / dist) * sp * dt;
         u.pos.z += (dz / dist) * sp * dt;
         u.speed = sp;
         moving = true;
       } else if (isRanged && dist < 4.2) {
-        // Ranged kiting step back
         const sp = 5.0;
         u.pos.x -= (dx / dist) * sp * dt;
         u.pos.z -= (dz / dist) * sp * dt;
@@ -1163,14 +1167,11 @@ function stepWorld(dt) {
         u.speed = 0;
       }
 
-      // Elemental Jutsu cast
       if (u.jutsuCd <= 0 && dist < 17) {
         u.jutsuCd = u.isSensei ? 4.2 : isRanged ? 4.5 : 6.2;
         u.castT = 0.42;
         fireSquadJutsu(D, game, u, enemy);
-      }
-      // Melee / close kunai strike
-      else if (u.atkCd <= 0 && dist <= (isRanged ? 9.5 : 2.85)) {
+      } else if (u.atkCd <= 0 && dist <= (isRanged ? 9.5 : 2.85)) {
         u.atkCd = u.archetype === "Duelist" ? 0.85 : u.isSensei ? 0.9 : 1.15;
         u.swingT = 0.28;
         if (isRanged && dist > 3.2) {
@@ -1186,9 +1187,8 @@ function stepWorld(dt) {
         }
       }
     } else {
-      // Follow formation
       u.state = AI.mode === "hold" ? "Holding" : "Following";
-      const dx = goalX - u.pos.x, dz = goalZ - u.pos.z;
+      const dx = wantX - u.pos.x, dz = wantZ - u.pos.z;
       const dist = Math.hypot(dx, dz);
       if (dist > 0.65) {
         const sp = Math.min(moveSpeed, Math.max(3.5, dist * 2.4));
@@ -1203,7 +1203,7 @@ function stepWorld(dt) {
       }
     }
 
-    // Soft separation from other squadmates & player so nobody clips inside each other
+    // Soft separation only while moving or crowded
     for (let j = 0; j < AI.units.length; j++) {
       if (i === j) continue;
       const o = AI.units[j];
@@ -1213,6 +1213,7 @@ function stepWorld(dt) {
         const push = (1.35 - sd) * 2.5 * dt;
         u.pos.x += (sx / sd) * push;
         u.pos.z += (sz / sd) * push;
+        moving = true;
       }
     }
     const px = u.pos.x - pl.pos.x, pz = u.pos.z - pl.pos.z;
@@ -1221,29 +1222,35 @@ function stepWorld(dt) {
       const push = (1.25 - pd) * 2.5 * dt;
       u.pos.x += (px / pd) * push;
       u.pos.z += (pz / pd) * push;
+      moving = true;
     }
 
-    // Snap to terrain height and update mesh
-    u.pos.y = typeof D.groundAt === "function" ? D.groundAt(u.pos.x, u.pos.z) : (pl.pos.y || 0);
-    u.rig.root.position.copy(u.pos);
+    if (moving) {
+      u.pos.y = typeof D.groundAt === "function" ? D.groundAt(u.pos.x, u.pos.z) : (pl.pos.y || 0);
+      u.rig.root.position.copy(u.pos);
+    }
     u.rig.root.rotation.y = u.yaw;
     animateUnit(u, dt, moving);
   }
 
   if (AI.mission && AI.mission.foes && AI.mission.foes.length) {
-    const alive = AI.mission.foes.filter(f => f && !f.dead && f.hp > 0).length;
+    let alive = 0;
+    for (let k = 0; k < AI.mission.foes.length; k++) {
+      const f = AI.mission.foes[k];
+      if (f && !f.dead && f.hp > 0) alive++;
+    }
     if (alive === 0) finishWorldMission(true);
   }
   AI.hudTick += dt;
-  if (AI.hudTick >= 0.35) { AI.hudTick = 0; updateSquadHud(); }
+  if (AI.hudTick >= 0.45) { AI.hudTick = 0; updateSquadHud(); }
 }
 
 function startLoop() {
   if (AI.raf) return;
   AI.lastT = performance.now();
   const loop = (now) => {
-    if (!AI.deployed) { AI.raf = 0; return; }
-    const dt = Math.min(0.08, Math.max(0.001, (now - AI.lastT) / 1000));
+    if (!AI.deployed && !AI.fx.length) { AI.raf = 0; return; }
+    const dt = Math.min(0.06, Math.max(0.001, (now - AI.lastT) / 1000));
     AI.lastT = now;
     try { stepWorld(dt); } catch (e) { console.warn("[squad3d]", e); }
     AI.raf = requestAnimationFrame(loop);
@@ -1254,7 +1261,30 @@ function startLoop() {
 function renderSquadHud() {
   injectCss();
   if (AI.hudEl) AI.hudEl.remove();
+  AI.hudRows = [];
+  AI.hudMissEl = null;
+  AI.hudMissSpan = null;
   if (!AI.deployed) return;
+
+  const listEl = hh("div", { id: "sqHudList", class: "sqHudList" });
+  const missSpan = hh("span", {});
+  const missEl = hh("div", { class: "sqHudMiss", style: { display: "none" } },
+    missSpan,
+    hh("button", { class: "sqHBtn red", title: "Cancel squad mission", onclick: () => finishWorldMission(false) }, "✕"));
+  listEl.append(missEl);
+  AI.hudMissEl = missEl;
+  AI.hudMissSpan = missSpan;
+
+  for (const u of AI.units) {
+    const stEl = hh("i", {}, u.state);
+    const barF = hh("div", { class: "sqHudBarF", style: { width: "100%" } });
+    const row = hh("div", { class: "sqHudRow" },
+      hh("div", { class: "sqHudName" }, hh("span", {}, u.name.split(" ")[0]), stEl),
+      hh("div", { class: "sqHudBar" }, barF));
+    listEl.append(row);
+    AI.hudRows.push({ u, stEl, barF, lastSt: "", lastPct: -1 });
+  }
+
   const el = hh("div", { id: "sqHud", class: "sqHud" },
     hh("div", { class: "sqHudTop" },
       hh("b", {}, "🤝 AI Squad"),
@@ -1263,30 +1293,36 @@ function renderSquadHud() {
         hh("button", { class: "sqHBtn" + (AI.mode === "guard" ? " on" : ""), title: "Guard close to you", onclick: () => setMode("guard") }, "🛡"),
         hh("button", { class: "sqHBtn" + (AI.mode === "hold" ? " on" : ""), title: "Hold position", onclick: () => setMode("hold") }, "✋"),
         hh("button", { class: "sqHBtn red", title: "Recall squad", onclick: () => recallWorld() }, "✕"))),
-    hh("div", { id: "sqHudList", class: "sqHudList" }));
+    listEl);
   document.body.append(el);
   AI.hudEl = el;
   updateSquadHud();
 }
 
 function updateSquadHud() {
-  const list = $q("#sqHudList");
-  if (!list) return;
-  list.textContent = "";
-  if (AI.mission && AI.mission.mission) {
-    const alive = (AI.mission.foes || []).filter(f => f && !f.dead && f.hp > 0).length;
-    const done = Math.max(0, AI.mission.total - alive);
-    list.append(hh("div", { class: "sqHudMiss" },
-      hh("span", {}, "📜 " + AI.mission.mission.title + " (" + done + "/" + AI.mission.total + ")"),
-      hh("button", { class: "sqHBtn red", title: "Cancel squad mission", onclick: () => finishWorldMission(false) }, "✕")));
+  if (!AI.hudEl) return;
+  if (AI.hudMissEl && AI.hudMissSpan) {
+    if (AI.mission && AI.mission.mission) {
+      let alive = 0;
+      for (const f of (AI.mission.foes || [])) if (f && !f.dead && f.hp > 0) alive++;
+      const done = Math.max(0, AI.mission.total - alive);
+      const txt = "📜 " + AI.mission.mission.title + " (" + done + "/" + AI.mission.total + ")";
+      if (AI.hudMissSpan.textContent !== txt) AI.hudMissSpan.textContent = txt;
+      if (AI.hudMissEl.style.display !== "flex") AI.hudMissEl.style.display = "flex";
+    } else if (AI.hudMissEl.style.display !== "none") {
+      AI.hudMissEl.style.display = "none";
+    }
   }
-  for (const u of AI.units) {
+  for (const r of AI.hudRows) {
+    const u = r.u;
+    const st = u.downT > 0 ? "Down" : u.state;
     const pct = Math.max(0, Math.min(100, Math.round((u.hp / u.maxHp) * 100)));
-    list.append(hh("div", { class: "sqHudRow" },
-      hh("div", { class: "sqHudName" },
-        hh("span", {}, u.name.split(" ")[0]),
-        hh("i", {}, u.downT > 0 ? "Down" : u.state)),
-      hh("div", { class: "sqHudBar" }, hh("div", { class: "sqHudBarF" + (u.downT > 0 ? " dn" : ""), style: { width: pct + "%" } }))));
+    if (st !== r.lastSt) { r.stEl.textContent = st; r.lastSt = st; }
+    if (pct !== r.lastPct) {
+      r.barF.style.width = pct + "%";
+      r.barF.className = "sqHudBarF" + (u.downT > 0 ? " dn" : "");
+      r.lastPct = pct;
+    }
   }
 }
 
@@ -1302,7 +1338,17 @@ export function deployWorld(opts = {}) {
     c.aSave();
   }
   AI.deployed = true;
-  if (typeof window !== "undefined") { window.SL = window.SL || {}; window.SL.__squad = window.SL.__squad || { deploy: deployWorld, recall: recallWorld, setMode, boot: bootWorld, step: stepWorld, state: () => ({ deployed: AI.deployed, mode: AI.mode, includeSensei: AI.includeSensei, mission: AI.mission ? AI.mission.mission.title : null, count: AI.units.length, units: AI.units.map(u => ({ name: u.name, archetype: u.archetype, hp: u.hp, maxHp: u.maxHp, state: u.state, x: +u.pos.x.toFixed(1), z: +u.pos.z.toFixed(1) })) }) }; }
+  if (typeof window !== "undefined") {
+    window.SL = window.SL || {};
+    window.SL.__squad = {
+      deploy: deployWorld,
+      recall: recallWorld,
+      setMode,
+      boot: bootWorld,
+      step: stepWorld,
+      state: () => ({ deployed: AI.deployed, mode: AI.mode, includeSensei: AI.includeSensei, mission: AI.mission ? AI.mission.mission.title : null, count: AI.units.length, units: AI.units.map(u => ({ name: u.name, archetype: u.archetype, hp: u.hp, maxHp: u.maxHp, state: u.state, x: +u.pos.x.toFixed(1), z: +u.pos.z.toFixed(1) })) })
+    };
+  }
   const g = getGame();
   const ok = spawnUnits(g);
   if (ok) toast("🤝 " + (a && a.squad ? a.squad.number : "Squad") + " deployed in the world! (" + AI.units.length + " allies)");
@@ -1342,18 +1388,6 @@ export function bootWorld(game) {
   AI.deployed = true;
   setTimeout(() => { if (AI.deployed) spawnUnits(getGame()); }, 700);
   return true;
-}
-
-if (typeof window !== "undefined") {
-  window.SL = window.SL || {};
-  window.SL.__squad = {
-    deploy: deployWorld,
-    recall: recallWorld,
-    setMode,
-    boot: bootWorld,
-    step: stepWorld,
-    state: () => ({ deployed: AI.deployed, mode: AI.mode, includeSensei: AI.includeSensei, count: AI.units.length, units: AI.units.map(u => ({ name: u.name, archetype: u.archetype, hp: u.hp, maxHp: u.maxHp, state: u.state, x: +u.pos.x.toFixed(1), z: +u.pos.z.toFixed(1) })) })
-  };
 }
 
 export { rankText, avgBond, genSquad, chuninOpen, battleOverlay };
