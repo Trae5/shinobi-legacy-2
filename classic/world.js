@@ -4,7 +4,7 @@
    window.__SL2world.onScene(game, {ground}) from buildScene.
    Pure addition on top of the existing world builder. No save changes.
    ============================================================ */
-const WV = "w3";
+const WV = "w5";
 console.log("[world] module up "+WV);
 
 function rng(seed){ let a = seed >>> 0; return function(){ a += 0x6D2B79F5; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -384,23 +384,42 @@ function stone(g, ground, r){
   }
 }
 
+const VCEN={leaf:[0,0],sand:[-1620,1460],mist:[1660,540],cloud:[260,-1880],stone:[-1760,-1120]};
+function buildVillage(g, env, vid){
+  const ground=env&&env.ground?env.ground:(x,z)=>0;
+  const vc=VCEN[vid]||[0,0], vcx=vc[0], vcz=vc[1];
+  if(S.grp){ try{S.grp.parent&&S.grp.parent.remove(S.grp);}catch(e){} S.grp=null; }
+  const seed={leaf:11,sand:22,mist:33,cloud:44,stone:55}[vid]||7;
+  const r=rng(seed*7919+13);
+  const T=S.TH; S.grp=new T.Group(); S.grp.name="sl2-world-remodel";
+  S.grp.position.set(vcx,0,vcz); g.scene.add(S.grp);
+  const gAbs=(x,z)=>ground(x+vcx,z+vcz);
+  if(vid==="leaf") leaf(g,gAbs,r);
+  else if(vid==="sand") sand(g,gAbs,r);
+  else if(vid==="mist") mist(g,gAbs,r);
+  else if(vid==="cloud") cloud(g,gAbs,r);
+  else if(vid==="stone") stone(g,gAbs,r);
+  S.lastVid=vid; S.lastScene=g.scene;
+  console.log("[world] remodel "+vid+" kids "+S.grp.children.length+" @ "+vcx+","+vcz);
+}
 function onScene(g, env){
   try{
     if(!g||!g.scene){ console.log("[world] hook: no game/scene"); return; }
-    if(g===S.game&&g.scene===S.lastScene&&S.grp) return;
-    S.game=g; S.scene=g.scene; S.lastScene=g.scene;
+    S.game=g; S.scene=g.scene; S.env=env||{ground:(x,z)=>0};
     if(!harvest(g)){ console.log("[world] harvest failed"); return; }
-    const vid=g.villageId||"leaf", ground=env&&env.ground?env.ground:(x,z)=>0;
-    const seed={leaf:11,sand:22,mist:33,cloud:44,stone:55}[vid]||7;
-    const r=rng(seed*7919+13);
-    if(S.grp){ try{S.grp.parent&&S.grp.parent.remove(S.grp);}catch(e){} S.grp=null; }
-    const T=S.TH; S.grp=new T.Group(); S.grp.name="sl2-world-remodel"; g.scene.add(S.grp);
-    if(vid==="leaf") leaf(g,ground,r);
-    else if(vid==="sand") sand(g,ground,r);
-    else if(vid==="mist") mist(g,ground,r);
-    else if(vid==="cloud") cloud(g,ground,r);
-    else if(vid==="stone") stone(g,ground,r);
-    console.log("[world] remodel "+vid+" kids "+(S.grp?S.grp.children.length:0));
+    const vid=g.villageId||"leaf";
+    if(!(g===S.lastGame&&g.scene===S.lastScene&&S.grp&&vid===S.lastVid)) buildVillage(g,S.env,vid);
+    S.lastGame=g;
+    if(!S.poll){
+      S.poll=setInterval(function(){
+        try{
+          const gg=S.game; if(!gg||!gg.scene) return;
+          if(!harvest(gg)) return;
+          const v2=gg.villageId||"leaf";
+          if(v2!==S.lastVid||gg.scene!==S.lastScene||!S.grp) buildVillage(gg,S.env,v2);
+        }catch(e){ console.log("[world] poll error "+(e&&e.message)); }
+      }, 1500);
+    }
   }catch(e){ console.log("[world] onScene error "+(e&&e.message)); }
 }
 
