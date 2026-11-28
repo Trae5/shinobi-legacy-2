@@ -241,6 +241,7 @@ window.__SL2academyBoot = function (game) {
   try {
     const SL = window.SL; if (!SL) { console.log("[academy] boot: no window.SL"); return; }
     const save = SL.profile; if (!save) { console.log("[academy] boot: no profile"); return; }
+    try { const _a = acdOf(save); if (_a && _a.squad && _a.squad.deployed) import("./squad.js?v=q2").then(m => m.bootWorld && m.bootWorld(game)).catch(() => {}); } catch {}
     aLoad();
     const hasState = !!AROOT && !!AROOT.chars[keyOf(save)];
     console.log("[academy] boot pos=" + JSON.stringify(save.pos) + " hasState=" + hasState + " spawnedFlag=" + JSON.stringify(AROOT && AROOT.chars[keyOf(save)] && AROOT.chars[keyOf(save)].acd && AROOT.chars[keyOf(save)].acd.spawned));
@@ -342,7 +343,7 @@ function open(system, save, sfx) {
   }
 
   function renderSquad(body) {
-    import("./squad.js?v=q1")
+    import("./squad.js?v=q2")
       .then((m) => { try { m.render(body); } catch (e) { console.log("[academy] squad render err", e && e.message); toast("The squad panel hit a snag. Reopen it."); } })
       .catch((e) => { console.log("[academy] squad load err", e && e.message); toast("The squad panel is stuck. Reload the page and try again."); });
   }

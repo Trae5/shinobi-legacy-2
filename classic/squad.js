@@ -488,6 +488,22 @@ const SQCSS = `
 .sqadMiss h5{margin:0 0 3px;font-size:.85rem;color:#fff}
 .sqadMiss p{margin:0;font-size:.78rem;color:#8fb8d8;line-height:1.45}
 .sqadMem{font-size:.75rem;color:#8fb8d8;font-style:italic;margin-top:6px}
+
+.sqHud{position:fixed;left:12px;bottom:14px;z-index:85;width:196px;padding:8px 10px;border-radius:12px;background:rgba(12,15,26,.86);border:1px solid rgba(159,227,255,.26);color:#eef2ff;font:12px/1.25 system-ui,-apple-system,sans-serif;backdrop-filter:blur(6px);pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.touchUi .sqHud{left:10px;bottom:auto;top:64px;width:176px}
+.sqHudTop{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+.sqHudTop b{font-size:11px;letter-spacing:.04em;color:#ffd97a;flex:1}
+.sqHudBtns{display:flex;gap:3px}
+.sqHBtn{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#fff;border-radius:6px;padding:2px 5px;font-size:11px;cursor:pointer;line-height:1.2}
+.sqHBtn.on{background:#2d6cdf;border-color:#7fb2ff}
+.sqHBtn.red{background:rgba(195,46,56,.45);border-color:rgba(255,110,120,.5)}
+.sqHudList{display:flex;flex-direction:column;gap:5px}
+.sqHudRow{display:flex;flex-direction:column;gap:2px}
+.sqHudName{display:flex;justify-content:space-between;font-size:11px}
+.sqHudName i{font-style:normal;opacity:.7;font-size:10px}
+.sqHudBar{height:5px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+.sqHudBarF{height:100%;background:linear-gradient(90deg,#39c96e,#7ef7a8);transition:width .25s}
+.sqHudBarF.dn{background:#e04850}
 `;
 function injectCss() {
   if (!$q("#sqadCss")) { const st = document.createElement("style"); st.id = "sqadCss"; st.textContent = SQCSS; document.head.append(st); }
@@ -499,16 +515,32 @@ export function render(body) {
   const c = C(); if (!c || !body) return;
   const a = c.acdOf();
   body.textContent = "";
-  if (!a.exam.passed) {
+  if (!a.exam.passed && !a.squad.generated) {
     body.append(hh("div", { class: "p1title" }, "🤝 Your squad"),
-      hh("div", { class: "p1card" }, hh("p", {}, "You graduate with a three-man squad and a sensei. Finish the graduation exam first.")));
+      hh("div", { class: "p1card" },
+        hh("p", {}, "Graduate the academy exam to be assigned your three-man squad — or form your field squad right now to fight alongside you in 3D."),
+        hh("div", { class: "sqadRow", style: { marginTop: "8px" } },
+          hh("button", { class: "sqadBtn primary", onclick: () => { genSquad(a); c.aSave(); toast("🤝 " + a.squad.number + " formed!"); render($q("#acadBody")); } }, "🤝 Form AI Squad Now"))));
     return;
   }
   if (!a.squad.generated) { genSquad(a); toast("🤝 " + a.squad.number + " assigned - meet your squad."); }
   a.missions = a.missions || { board: [], refreshedAt: 0, done: 0, best: "" };
   ensureBoard(a);
   const sq = a.squad;
-  body.append(hh("div", { class: "p1title" }, "🤝 " + sq.number),
+  const refreshTab = () => { const bEl = $q("#acadBody"); if (bEl) render(bEl); };
+  body.append(hh("div", { class: "p1title" }, "🤝 " + sq.number + " · Live 3D Field Squad"),
+    hh("div", { class: "p1card" },
+      hh("h4", {}, AI.deployed ? "🟢 Deployed in World (" + AI.units.length + " active)" : "⚪ Standing By at Village"),
+      hh("p", {}, "Your squad spawns as real 3D shinobi who run with you, fight enemies using their archetypes & elemental jutsu, and heal you in combat."),
+      hh("div", { class: "sqadRow", style: { marginTop: "8px" } },
+        AI.deployed
+          ? hh("button", { class: "sqadBtn ghost", onclick: () => { recallWorld(); refreshTab(); } }, "🏠 Recall Squad")
+          : hh("button", { class: "sqadBtn primary", onclick: () => { deployWorld(); refreshTab(); } }, "⚔️ Deploy Squad in 3D"),
+        hh("button", { class: "sqadBtn", onclick: () => { AI.includeSensei = !AI.includeSensei; if (AI.deployed) deployWorld({ includeSensei: AI.includeSensei }); refreshTab(); } }, AI.includeSensei ? "🥷 Sensei: ON" : "🥷 Sensei: OFF")),
+      AI.deployed ? hh("div", { class: "sqadRow", style: { marginTop: "6px" } },
+        hh("button", { class: "sqadBtn" + (AI.mode === "attack" ? " primary" : ""), onclick: () => { setMode("attack"); refreshTab(); } }, "⚔️ Attack"),
+        hh("button", { class: "sqadBtn" + (AI.mode === "guard" ? " primary" : ""), onclick: () => { setMode("guard"); refreshTab(); } }, "🛡 Guard"),
+        hh("button", { class: "sqadBtn" + (AI.mode === "hold" ? " primary" : ""), onclick: () => { setMode("hold"); refreshTab(); } }, "✋ Hold")) : null),
     hh("div", { class: "p1card" },
       hh("h4", {}, "Bond " + avgBond(a) + " / 100"),
       hh("div", { class: "sqadBond" }, hh("div", { class: "sqadBondF", style: { width: avgBond(a) + "%" } })),
@@ -587,6 +619,640 @@ export function meetSquad() {
         sq.sensei ? hh("div", { class: "sqadCard2" }, hh("h4", {}, "🥷 " + sq.sensei.name + " (sensei)"), hh("p", {}, sq.sensei.personality || "")) : null,
         hh("div", { class: "sqadRow" }, hh("button", { class: "sqadBtn primary", onclick: () => { ov.remove(); } }, "Ready to work")))));
   document.body.append(ov);
+}
+
+
+/* ============================================================
+   REAL-TIME 3D AI SQUAD ENGINE (Shinobi Legacy: Remastered)
+   Spawns your generated squadmates (+ optional Sensei) as live 3D
+   ninja characters in the Three.js scene who move in formation,
+   animate smoothly, fight enemies in real time by archetype, heal
+   you (Medic), cast elemental jutsu, and earn XP + Bond.
+   ============================================================ */
+const NAT_COLOR = {
+  fire: 0xff5a20, wind: 0x58e0c8, lightning: 0x58b8ff, earth: 0xc29252, water: 0x3b8cff
+};
+const VILLAGE_VEST = {
+  leaf: "#2d5a34", sand: "#9e8158", mist: "#314968", cloud: "#6b7384", stone: "#7c3f34"
+};
+const AI = {
+  deployed: false,
+  includeSensei: false,
+  mode: "attack", // "attack" | "guard" | "hold"
+  units: [],
+  raf: 0,
+  lastT: 0,
+  sceneRef: null,
+  gameRef: null,
+  killCredit: 0,
+  hudEl: null,
+  hudTick: 0,
+  holdPos: null,
+};
+
+function getDeps() {
+  try { return typeof globalThis.slCk === "function" ? globalThis.slCk() : null; } catch { return null; }
+}
+function getGame() {
+  return AI.gameRef || (window.SL && window.SL.game) || window.__SL2game || null;
+}
+
+function smokePuff(D, scene, x, y, z, col = 0xdce4ee) {
+  try {
+    if (!D || !D.T3 || !scene) return;
+    const g = new D.T3.Group();
+    const mat = new D.T3.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.72, depthWrite: false });
+    const geo = new D.T3.SphereGeometry(0.42, 8, 6);
+    for (let i = 0; i < 4; i++) {
+      const m = new D.T3.Mesh(geo, mat);
+      const a = (i / 4) * Math.PI * 2;
+      m.position.set(Math.cos(a) * 0.35, 0.5 + (i % 2) * 0.45, Math.sin(a) * 0.35);
+      g.add(m);
+    }
+    g.position.set(x, y, z);
+    scene.add(g);
+    const t0 = performance.now();
+    const step = () => {
+      const p = (performance.now() - t0) / 420;
+      if (p >= 1) { scene.remove(g); geo.dispose(); mat.dispose(); return; }
+      g.scale.setScalar(1 + p * 1.4);
+      g.position.y = y + p * 0.6;
+      mat.opacity = 0.72 * (1 - p);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  } catch {}
+}
+
+function healRing(D, scene, x, y, z) {
+  try {
+    if (!D || !D.T3 || !scene) return;
+    const geo = new D.T3.RingGeometry(0.45, 0.75, 24);
+    const mat = new D.T3.MeshBasicMaterial({ color: 0x4ef08a, transparent: true, opacity: 0.85, side: D.T3.DoubleSide, depthWrite: false });
+    const ring = new D.T3.Mesh(geo, mat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, y + 0.15, z);
+    scene.add(ring);
+    const t0 = performance.now();
+    const step = () => {
+      const p = (performance.now() - t0) / 650;
+      if (p >= 1) { scene.remove(ring); geo.dispose(); mat.dispose(); return; }
+      ring.scale.setScalar(1 + p * 2.4);
+      ring.position.y = y + 0.15 + p * 1.2;
+      mat.opacity = 0.85 * (1 - p);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  } catch {}
+}
+
+function buildUnitAp(member, vid, isSensei) {
+  const ap = (member && member.appearance) || {};
+  const hairStyle = ap.sex === "F"
+    ? (["long", "ponytail", "swept", "short"][(member.name.length) % 4])
+    : (["spiky", "short", "swept", "bandana"][(member.name.length) % 4]);
+  return {
+    body: ap.sex === "F" ? "female" : "male",
+    build: isSensei ? "broad" : (member.archetype === "Brawler" ? "broad" : "normal"),
+    hairstyle: hairStyle,
+    hair: ap.hair || "#1b1b24",
+    skin: ap.skin || "#e6c3a1",
+    eyes: "#1d2230",
+    outfit: isSensei ? (VILLAGE_VEST[vid] || "#2d5a34") : (member.archetype === "Medic" ? "#2d6a5a" : member.archetype === "Brawler" ? "#5a2b2b" : "#253048"),
+    village: vid || "leaf",
+    headband: ap.headband || "forehead",
+  };
+}
+
+function spawnUnits(game) {
+  clearUnits(false);
+  const D = getDeps();
+  const c = C();
+  if (!D || !D.buildCharacter || !game || !game.scene || !game.player) return false;
+  const a = c ? c.acdOf() : null;
+  if (!a) return false;
+  if (!a.squad || !a.squad.generated) genSquad(a);
+  const vid = (c && c.vid()) || game.villageId || "leaf";
+  const roster = [...(a.squad.members || [])];
+  if (AI.includeSensei && a.squad.sensei) roster.push({ ...a.squad.sensei, _sensei: true, archetype: "Jonin" });
+  if (!roster.length) return false;
+
+  const pl = game.player;
+  const yaw = pl.yaw || 0;
+  const fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const slots = [
+    { side: -2.4, back: -2.2 },
+    { side: 2.4, back: -2.2 },
+    { side: 0, back: -3.6 },
+  ];
+
+  AI.sceneRef = game.scene;
+  AI.gameRef = game;
+
+  roster.forEach((m, idx) => {
+    const isSensei = !!m._sensei;
+    const ap = buildUnitAp(m, vid, isSensei);
+    const rig = D.buildCharacter(ap, { outline: true, scale: isSensei ? 1.06 : 0.98 });
+    const sl = slots[idx] || { side: (idx - 1) * 2.4, back: -2.8 };
+    const sx = pl.pos.x + rx * sl.side + fx * sl.back;
+    const sz = pl.pos.z + rz * sl.side + fz * sl.back;
+    const sy = typeof D.groundAt === "function" ? D.groundAt(sx, sz) : (pl.pos.y || 0);
+    rig.root.position.set(sx, sy, sz);
+    rig.root.rotation.y = yaw;
+    game.scene.add(rig.root);
+
+    // Floating 3D nameplate above head
+    try {
+      const icon = isSensei ? "🥷" : m.archetype === "Medic" ? "💚" : m.archetype === "Brawler" ? "👊" : m.archetype === "Duelist" ? "⚔️" : "🌀";
+      const tag = D.textSprite(icon + " " + m.name + " · Lv " + (m.level || 1), { color: isSensei ? "#ffd97a" : "#9fe3ff", size: 24 });
+      tag.position.y = isSensei ? 2.25 : 2.1;
+      rig.root.add(tag);
+    } catch {}
+
+    smokePuff(D, game.scene, sx, sy, sz);
+
+    const lv = Math.max(1, m.level || pLv());
+    const maxHp = Math.round((isSensei ? 180 : 120) + lv * (isSensei ? 22 : 16));
+    AI.units.push({
+      id: m.id || ("sq_" + idx),
+      ref: m,
+      isSensei,
+      name: m.name,
+      archetype: m.archetype || (isSensei ? "Jonin" : "Duelist"),
+      nature: m.nature || "fire",
+      lv,
+      rig,
+      pos: new D.T3.Vector3(sx, sy, sz),
+      yaw,
+      slot: sl,
+      hp: maxHp,
+      maxHp,
+      downT: 0,
+      atkCd: 0.4 + idx * 0.25,
+      jutsuCd: 2.5 + idx * 1.1,
+      healCd: 2.0,
+      swingT: 0,
+      castT: 0,
+      phase: idx * 2.1,
+      speed: 0,
+      state: "Following",
+      target: null,
+    });
+  });
+
+  if (AI.mode === "hold") AI.holdPos = { x: pl.pos.x, z: pl.pos.z };
+  renderSquadHud();
+  startLoop();
+  return true;
+}
+
+function clearUnits(withSmoke = true) {
+  const D = getDeps();
+  for (const u of AI.units) {
+    try {
+      if (withSmoke && D && u.rig && u.rig.root && u.rig.root.parent) {
+        smokePuff(D, u.rig.root.parent, u.pos.x, u.pos.y, u.pos.z);
+      }
+      if (u.rig && u.rig.root && u.rig.root.parent) u.rig.root.parent.remove(u.rig.root);
+    } catch {}
+  }
+  AI.units = [];
+  if (!AI.deployed) {
+    if (AI.raf) { cancelAnimationFrame(AI.raf); AI.raf = 0; }
+    if (AI.hudEl) { AI.hudEl.remove(); AI.hudEl = null; }
+  }
+}
+
+function pickWorldEnemy(u, game, pl) {
+  const list = (game.enemies || []).filter(e => e && !e.dead && !e.isDummy && e.pos && typeof e.hp === "number" && e.hp > 0);
+  if (!list.length) return null;
+  const maxDist = AI.mode === "guard" ? 12 : AI.mode === "hold" ? 16 : 26;
+  const anchor = AI.mode === "hold" && AI.holdPos ? AI.holdPos : pl.pos;
+  let best = null, bestScore = 1e9;
+  for (const e of list) {
+    const dp = Math.hypot(e.pos.x - anchor.x, e.pos.z - anchor.z);
+    if (dp > maxDist) continue;
+    const du = Math.hypot(e.pos.x - u.pos.x, e.pos.z - u.pos.z);
+    // Prioritize enemies closer to player or already hurt (fighting player)
+    const hurtBonus = (typeof e.maxHp === "number" && e.hp < e.maxHp) ? -6 : 0;
+    const score = dp * 0.65 + du * 0.35 + hurtBonus;
+    if (score < bestScore) { bestScore = score; best = e; }
+  }
+  return best;
+}
+
+function fireSquadJutsu(D, game, u, target) {
+  try {
+    const col = NAT_COLOR[u.nature] || 0xff6b35;
+    const dir = new D.T3.Vector3(target.pos.x - u.pos.x, (target.pos.y + 1.0) - (u.pos.y + 1.3), target.pos.z - u.pos.z);
+    if (dir.lengthSq() < 0.001) dir.set(Math.sin(u.yaw), 0, Math.cos(u.yaw));
+    dir.normalize();
+    const grp = new D.T3.Group();
+    const core = new D.T3.Mesh(
+      new D.T3.SphereGeometry(0.28, 10, 8),
+      new D.T3.MeshBasicMaterial({ color: col })
+    );
+    const glow = new D.T3.Mesh(
+      new D.T3.SphereGeometry(0.42, 10, 8),
+      new D.T3.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.38, depthWrite: false })
+    );
+    grp.add(core, glow);
+    const startPos = new D.T3.Vector3(u.pos.x + dir.x * 0.7, u.pos.y + 1.3, u.pos.z + dir.z * 0.7);
+    const baseDmg = Math.round((10 + u.lv * 2.8) * (u.isSensei ? 1.45 : u.archetype === "Tactician" ? 1.25 : 1.05));
+    D.spawnProjectile(game, {
+      pos: startPos,
+      vel: dir.clone().multiplyScalar(22),
+      team: "player",
+      dmg: baseDmg,
+      radius: 0.55,
+      life: 1.4,
+      mesh: grp,
+      from: game.player,
+      knock: 5,
+      trail: col,
+      onHit: (pr, e) => {
+        pr.life = 0;
+        if (e && !e.dead && D.applyHit) {
+          D.applyHit(game, e, { dmg: baseDmg, from: game.player, kind: "jutsu", knock: 5 });
+          if (e.dead || e.hp <= 0) onSquadAssistKill();
+        }
+      }
+    });
+    if (D.sfx && D.sfx.fire) try { D.sfx.fire(); } catch {}
+  } catch {}
+}
+
+function onSquadAssistKill() {
+  AI.killCredit++;
+  if (AI.killCredit < 3) return;
+  AI.killCredit = 0;
+  try {
+    const c = C(); if (!c) return;
+    const a = c.acdOf(); if (!a || !a.squad || !a.squad.members) return;
+    for (const m of a.squad.members) {
+      m.xp = (m.xp || 0) + 18;
+      const need = memberXpNeed(m);
+      if (m.xp >= need) { m.xp -= need; m.level = (m.level || 1) + 1; toast("⬆ " + m.name + " reached Lv " + m.level + "!"); }
+      m.bond = Math.min(100, (m.bond || 0) + 1);
+    }
+    if (a.squad.sensei && AI.includeSensei) a.squad.sensei.bond = Math.min(100, (a.squad.sensei.bond || 0) + 1);
+    c.aSave();
+  } catch {}
+}
+
+function animateUnit(u, dt, moving) {
+  const pts = u.rig && u.rig.parts;
+  const body = u.rig && u.rig.body;
+  if (!pts) return;
+  if (u.downT > 0) {
+    if (body) { body.position.y = -0.35; body.rotation.x = 0.25; }
+    if (pts.legL && pts.legL.hp) pts.legL.hp.rotation.x = -1.1;
+    if (pts.legR && pts.legR.hp) pts.legR.hp.rotation.x = 0.5;
+    if (pts.armL && pts.armL.sh) pts.armL.sh.rotation.x = -0.4;
+    if (pts.armR && pts.armR.sh) pts.armR.sh.rotation.x = -0.4;
+    if (pts.kunai) pts.kunai.visible = false;
+    return;
+  }
+  u.phase += dt * (moving ? (u.speed > 7 ? 12 : 8.5) : 2.2);
+  const sw = moving ? Math.sin(u.phase) : 0;
+  const bob = moving ? Math.abs(Math.cos(u.phase)) * 0.08 : Math.sin(u.phase) * 0.025;
+  if (body) {
+    body.position.y = bob;
+    body.rotation.x = moving && u.speed > 7 ? 0.18 : 0;
+    body.rotation.y = 0;
+  }
+  if (pts.legL && pts.legL.hp) {
+    pts.legL.hp.rotation.x = sw * 0.72;
+    if (pts.legL.kn) pts.legL.kn.rotation.x = Math.max(0, -sw) * 0.55;
+  }
+  if (pts.legR && pts.legR.hp) {
+    pts.legR.hp.rotation.x = -sw * 0.72;
+    if (pts.legR.kn) pts.legR.kn.rotation.x = Math.max(0, sw) * 0.55;
+  }
+  if (u.castT > 0) {
+    // Jutsu / heal pose: both arms raised forward
+    if (pts.armL && pts.armL.sh) { pts.armL.sh.rotation.x = -1.25; pts.armL.sh.rotation.z = -0.25; }
+    if (pts.armR && pts.armR.sh) { pts.armR.sh.rotation.x = -1.25; pts.armR.sh.rotation.z = 0.25; }
+    if (pts.kunai) pts.kunai.visible = false;
+  } else if (u.swingT > 0) {
+    // Melee strike swing
+    const p = 1 - Math.min(1, u.swingT / 0.28);
+    if (pts.armR && pts.armR.sh) { pts.armR.sh.rotation.x = -2.0 + p * 2.4; pts.armR.sh.rotation.z = 0.2; }
+    if (pts.armL && pts.armL.sh) { pts.armL.sh.rotation.x = 0.35; pts.armL.sh.rotation.z = -0.15; }
+    if (body) body.rotation.y = (0.5 - p) * 0.55;
+    if (pts.kunai) pts.kunai.visible = true;
+  } else {
+    // Normal run / idle arms
+    if (pts.armL && pts.armL.sh) { pts.armL.sh.rotation.x = -sw * 0.65; pts.armL.sh.rotation.z = 0; }
+    if (pts.armR && pts.armR.sh) { pts.armR.sh.rotation.x = sw * 0.65; pts.armR.sh.rotation.z = 0; }
+    if (pts.kunai) pts.kunai.visible = false;
+  }
+}
+
+function stepWorld(dt) {
+  if (!AI.deployed) return;
+  const game = getGame();
+  const D = getDeps();
+  if (!game || !D || !game.player || !game.scene) return;
+  if (!(window.SL && window.SL.playing)) return;
+
+  // If scene rebuilt (e.g. village travel), respawn squad cleanly in new scene
+  if (AI.sceneRef !== game.scene || !AI.units.length) {
+    spawnUnits(game);
+    return;
+  }
+
+  const pl = game.player;
+  const pyaw = pl.yaw || 0;
+  const fx = Math.sin(pyaw), fz = Math.cos(pyaw);
+  const rx = Math.cos(pyaw), rz = -Math.sin(pyaw);
+
+  for (let i = 0; i < AI.units.length; i++) {
+    const u = AI.units[i];
+    u.atkCd = Math.max(0, u.atkCd - dt);
+    u.jutsuCd = Math.max(0, u.jutsuCd - dt);
+    u.healCd = Math.max(0, u.healCd - dt);
+    u.swingT = Math.max(0, u.swingT - dt);
+    u.castT = Math.max(0, u.castT - dt);
+
+    // Down / recovery state
+    if (u.downT > 0) {
+      u.downT -= dt;
+      u.state = "Recovering";
+      if (u.downT <= 0) {
+        u.hp = Math.round(u.maxHp * 0.65);
+        smokePuff(D, game.scene, u.pos.x, u.pos.y, u.pos.z, 0x7df2a8);
+      }
+      animateUnit(u, dt, false);
+      continue;
+    }
+
+    // Passive slight out-of-combat regen
+    if (u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + dt * 1.8);
+
+    // Formation anchor
+    const base = AI.mode === "hold" && AI.holdPos ? AI.holdPos : pl.pos;
+    const wantX = base.x + rx * u.slot.side + fx * u.slot.back;
+    const wantZ = base.z + rz * u.slot.side + fz * u.slot.back;
+
+    // Teleport catch-up if player fast-traveled or ran >38m away (except Hold mode)
+    const distToPl = Math.hypot(pl.pos.x - u.pos.x, pl.pos.z - u.pos.z);
+    if (AI.mode !== "hold" && distToPl > 38) {
+      u.pos.x = wantX; u.pos.z = wantZ;
+      u.pos.y = typeof D.groundAt === "function" ? D.groundAt(wantX, wantZ) : (pl.pos.y || 0);
+      u.rig.root.position.copy(u.pos);
+      smokePuff(D, game.scene, u.pos.x, u.pos.y, u.pos.z);
+      continue;
+    }
+
+    // Medic / Support healing logic
+    if ((u.archetype === "Medic" || u.archetype === "Support") && u.healCd <= 0) {
+      const pMax = pl.maxHp || 100;
+      const pLow = typeof pl.hp === "number" && pl.hp > 0 && pl.hp < pMax * 0.82;
+      const hurtMate = AI.units.find(o => o !== u && o.downT <= 0 && o.hp < o.maxHp * 0.72);
+      if (pLow && distToPl < 18) {
+        const amt = Math.round(14 + u.lv * 3.5);
+        pl.hp = Math.min(pMax, pl.hp + amt);
+        u.healCd = u.archetype === "Medic" ? 5.5 : 8.5;
+        u.castT = 0.55;
+        u.state = "Healing";
+        healRing(D, game.scene, pl.pos.x, pl.pos.y, pl.pos.z);
+        healRing(D, game.scene, u.pos.x, u.pos.y, u.pos.z);
+      } else if (hurtMate) {
+        const amt = Math.round(18 + u.lv * 4);
+        hurtMate.hp = Math.min(hurtMate.maxHp, hurtMate.hp + amt);
+        u.healCd = 6.0;
+        u.castT = 0.5;
+        u.state = "Healing";
+        healRing(D, game.scene, hurtMate.pos.x, hurtMate.pos.y, hurtMate.pos.z);
+      }
+    }
+
+    // Target acquisition & real-time combat
+    const enemy = pickWorldEnemy(u, game, pl);
+    u.target = enemy;
+
+    let goalX = wantX, goalZ = wantZ;
+    let moveSpeed = distToPl > 9 ? 11.5 : 7.5;
+    let moving = false;
+
+    if (enemy) {
+      const ex = enemy.pos.x, ez = enemy.pos.z;
+      const dx = ex - u.pos.x, dz = ez - u.pos.z;
+      const dist = Math.hypot(dx, dz) || 0.001;
+      const isRanged = u.archetype === "Tracker" || u.archetype === "Tactician" || u.archetype === "Medic";
+      const desiredRange = isRanged ? 8.5 : 2.15;
+
+      // Face enemy
+      const targetYaw = Math.atan2(dx, dz);
+      u.yaw = targetYaw;
+      u.state = "Fighting";
+
+      // Take light chip damage if enemy is right on top of squadmate
+      if (dist < 2.5 && Math.random() < dt * 0.75) {
+        const eDmg = Math.max(4, Math.round((enemy.level || 1) * 3.2));
+        u.hp = Math.max(0, u.hp - eDmg);
+        if (u.hp <= 0) { u.downT = 12; toast("⚠ " + u.name + " is down (recovering…)"); continue; }
+      }
+
+      if (dist > desiredRange + 0.5) {
+        // Move toward combat range
+        const sp = isRanged ? 7.8 : 9.6;
+        u.pos.x += (dx / dist) * sp * dt;
+        u.pos.z += (dz / dist) * sp * dt;
+        u.speed = sp;
+        moving = true;
+      } else if (isRanged && dist < 4.2) {
+        // Ranged kiting step back
+        const sp = 5.0;
+        u.pos.x -= (dx / dist) * sp * dt;
+        u.pos.z -= (dz / dist) * sp * dt;
+        u.speed = sp;
+        moving = true;
+      } else {
+        u.speed = 0;
+      }
+
+      // Elemental Jutsu cast
+      if (u.jutsuCd <= 0 && dist < 17) {
+        u.jutsuCd = u.isSensei ? 4.2 : isRanged ? 4.5 : 6.2;
+        u.castT = 0.42;
+        fireSquadJutsu(D, game, u, enemy);
+      }
+      // Melee / close kunai strike
+      else if (u.atkCd <= 0 && dist <= (isRanged ? 9.5 : 2.85)) {
+        u.atkCd = u.archetype === "Duelist" ? 0.85 : u.isSensei ? 0.9 : 1.15;
+        u.swingT = 0.28;
+        if (isRanged && dist > 3.2) {
+          fireSquadJutsu(D, game, u, enemy);
+        } else {
+          const dmg = Math.round((7 + u.lv * 2.1) * (u.isSensei ? 1.4 : u.archetype === "Brawler" ? 1.3 : 1.0));
+          const crit = u.archetype === "Duelist" && Math.random() < 0.28;
+          if (D.applyHit) {
+            D.applyHit(game, enemy, { dmg: crit ? Math.round(dmg * 1.45) : dmg, from: game.player, crit, kind: "melee", knock: u.archetype === "Brawler" ? 5 : 2.5 });
+            if (enemy.dead || enemy.hp <= 0) onSquadAssistKill();
+          }
+          if (D.sfx && D.sfx.hit) try { D.sfx.hit(); } catch {}
+        }
+      }
+    } else {
+      // Follow formation
+      u.state = AI.mode === "hold" ? "Holding" : "Following";
+      const dx = goalX - u.pos.x, dz = goalZ - u.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.65) {
+        const sp = Math.min(moveSpeed, Math.max(3.5, dist * 2.4));
+        u.pos.x += (dx / dist) * sp * dt;
+        u.pos.z += (dz / dist) * sp * dt;
+        u.yaw = Math.atan2(dx, dz);
+        u.speed = sp;
+        moving = true;
+      } else {
+        u.speed = 0;
+        u.yaw = pyaw;
+      }
+    }
+
+    // Soft separation from other squadmates & player so nobody clips inside each other
+    for (let j = 0; j < AI.units.length; j++) {
+      if (i === j) continue;
+      const o = AI.units[j];
+      const sx = u.pos.x - o.pos.x, sz = u.pos.z - o.pos.z;
+      const sd = Math.hypot(sx, sz);
+      if (sd > 0.001 && sd < 1.35) {
+        const push = (1.35 - sd) * 2.5 * dt;
+        u.pos.x += (sx / sd) * push;
+        u.pos.z += (sz / sd) * push;
+      }
+    }
+    const px = u.pos.x - pl.pos.x, pz = u.pos.z - pl.pos.z;
+    const pd = Math.hypot(px, pz);
+    if (pd > 0.001 && pd < 1.25) {
+      const push = (1.25 - pd) * 2.5 * dt;
+      u.pos.x += (px / pd) * push;
+      u.pos.z += (pz / pd) * push;
+    }
+
+    // Snap to terrain height and update mesh
+    u.pos.y = typeof D.groundAt === "function" ? D.groundAt(u.pos.x, u.pos.z) : (pl.pos.y || 0);
+    u.rig.root.position.copy(u.pos);
+    u.rig.root.rotation.y = u.yaw;
+    animateUnit(u, dt, moving);
+  }
+
+  AI.hudTick += dt;
+  if (AI.hudTick >= 0.35) { AI.hudTick = 0; updateSquadHud(); }
+}
+
+function startLoop() {
+  if (AI.raf) return;
+  AI.lastT = performance.now();
+  const loop = (now) => {
+    if (!AI.deployed) { AI.raf = 0; return; }
+    const dt = Math.min(0.08, Math.max(0.001, (now - AI.lastT) / 1000));
+    AI.lastT = now;
+    try { stepWorld(dt); } catch (e) { console.warn("[squad3d]", e); }
+    AI.raf = requestAnimationFrame(loop);
+  };
+  AI.raf = requestAnimationFrame(loop);
+}
+
+function renderSquadHud() {
+  injectCss();
+  if (AI.hudEl) AI.hudEl.remove();
+  if (!AI.deployed) return;
+  const el = hh("div", { id: "sqHud", class: "sqHud" },
+    hh("div", { class: "sqHudTop" },
+      hh("b", {}, "🤝 AI Squad"),
+      hh("div", { class: "sqHudBtns" },
+        hh("button", { class: "sqHBtn" + (AI.mode === "attack" ? " on" : ""), title: "Attack nearby enemies", onclick: () => setMode("attack") }, "⚔️"),
+        hh("button", { class: "sqHBtn" + (AI.mode === "guard" ? " on" : ""), title: "Guard close to you", onclick: () => setMode("guard") }, "🛡"),
+        hh("button", { class: "sqHBtn" + (AI.mode === "hold" ? " on" : ""), title: "Hold position", onclick: () => setMode("hold") }, "✋"),
+        hh("button", { class: "sqHBtn red", title: "Recall squad", onclick: () => recallWorld() }, "✕"))),
+    hh("div", { id: "sqHudList", class: "sqHudList" }));
+  document.body.append(el);
+  AI.hudEl = el;
+  updateSquadHud();
+}
+
+function updateSquadHud() {
+  const list = $q("#sqHudList");
+  if (!list) return;
+  list.textContent = "";
+  for (const u of AI.units) {
+    const pct = Math.max(0, Math.min(100, Math.round((u.hp / u.maxHp) * 100)));
+    list.append(hh("div", { class: "sqHudRow" },
+      hh("div", { class: "sqHudName" },
+        hh("span", {}, u.name.split(" ")[0]),
+        hh("i", {}, u.downT > 0 ? "Down" : u.state)),
+      hh("div", { class: "sqHudBar" }, hh("div", { class: "sqHudBarF" + (u.downT > 0 ? " dn" : ""), style: { width: pct + "%" } }))));
+  }
+}
+
+export function deployWorld(opts = {}) {
+  const c = C();
+  const a = c ? c.acdOf() : null;
+  if (a) {
+    if (!a.squad || !a.squad.generated) genSquad(a);
+    if (typeof opts.includeSensei === "boolean") AI.includeSensei = opts.includeSensei;
+    a.squad.deployed = true;
+    a.squad.includeSensei = AI.includeSensei;
+    a.squad.mode = AI.mode;
+    c.aSave();
+  }
+  AI.deployed = true;
+  const g = getGame();
+  const ok = spawnUnits(g);
+  if (ok) toast("🤝 " + (a && a.squad ? a.squad.number : "Squad") + " deployed in the world! (" + AI.units.length + " allies)");
+  else toast("🤝 Squad queued — will spawn once you're in the world.");
+  return ok;
+}
+
+export function recallWorld() {
+  AI.deployed = false;
+  clearUnits(true);
+  const c = C();
+  const a = c ? c.acdOf() : null;
+  if (a && a.squad) { a.squad.deployed = false; c.aSave(); }
+  toast("🏠 Squad recalled.");
+}
+
+export function setMode(mode) {
+  if (!["attack", "guard", "hold"].includes(mode)) return;
+  AI.mode = mode;
+  const g = getGame();
+  if (mode === "hold" && g && g.player) AI.holdPos = { x: g.player.pos.x, z: g.player.pos.z };
+  const c = C();
+  const a = c ? c.acdOf() : null;
+  if (a && a.squad) { a.squad.mode = mode; c.aSave(); }
+  renderSquadHud();
+  const label = mode === "attack" ? "⚔️ Attack" : mode === "guard" ? "🛡 Guard" : "✋ Hold";
+  toast("🤝 Squad order: " + label);
+}
+
+export function bootWorld(game) {
+  if (game) AI.gameRef = game;
+  const c = C();
+  const a = c ? c.acdOf() : null;
+  if (!a || !a.squad || !a.squad.deployed) return false;
+  AI.includeSensei = !!a.squad.includeSensei;
+  AI.mode = a.squad.mode || "attack";
+  AI.deployed = true;
+  setTimeout(() => { if (AI.deployed) spawnUnits(getGame()); }, 700);
+  return true;
+}
+
+if (typeof window !== "undefined") {
+  window.SL = window.SL || {};
+  window.SL.__squad = {
+    deploy: deployWorld,
+    recall: recallWorld,
+    setMode,
+    boot: bootWorld,
+    step: stepWorld,
+    state: () => ({ deployed: AI.deployed, mode: AI.mode, includeSensei: AI.includeSensei, count: AI.units.length, units: AI.units.map(u => ({ name: u.name, archetype: u.archetype, hp: u.hp, maxHp: u.maxHp, state: u.state, x: +u.pos.x.toFixed(1), z: +u.pos.z.toFixed(1) })) })
+  };
 }
 
 export { rankText, avgBond, genSquad, chuninOpen, battleOverlay };
