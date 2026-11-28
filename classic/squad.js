@@ -1047,6 +1047,16 @@ function animateUnit(u, dt, moving) {
   u.phase += dt * (moving ? (u.speed > 7 ? 12 : 8.5) : 2.2);
   const sw = moving ? Math.sin(u.phase) : 0;
   const bob = moving ? Math.abs(Math.cos(u.phase)) * 0.08 : Math.sin(u.phase) * 0.025;
+  if (pts.hairPhys) {
+    const spN = moving ? Math.min(1, u.speed / 9) : 0;
+    pts.hairPhys.rotation.x = -0.02 - spN * 0.14 + Math.sin(u.phase) * spN * 0.04;
+    pts.hairPhys.rotation.z = Math.cos(u.phase * 0.6) * (0.02 + spN * 0.035);
+  }
+  if (pts.hairTail) {
+    const spN = moving ? Math.min(1, u.speed / 9) : 0;
+    pts.hairTail.rotation.x = 0.08 + spN * 0.42 + Math.sin(u.phase) * spN * 0.12;
+    pts.hairTail.rotation.z = Math.sin(u.phase * 0.7) * (0.04 + spN * 0.14);
+  }
   if (body) {
     body.position.y = bob;
     body.rotation.x = moving && u.speed > 7 ? 0.18 : 0;
