@@ -624,7 +624,14 @@ export function render(body) {
         AI.deployed
           ? hh("button", { class: "sqadBtn ghost", onclick: () => { recallWorld(); refreshTab(); } }, "🏠 Recall Squad")
           : hh("button", { class: "sqadBtn primary", onclick: () => { deployWorld(); closeMenusFor3D(); } }, "⚔️ Deploy Squad in 3D"),
-        hh("button", { class: "sqadBtn", onclick: () => { AI.includeSensei = !AI.includeSensei; if (AI.deployed) deployWorld({ includeSensei: AI.includeSensei }); refreshTab(); } }, AI.includeSensei ? "🥷 Sensei: ON" : "🥷 Sensei: OFF")),
+        hh("button", { class: "sqadBtn", onclick: () => { AI.includeSensei = !AI.includeSensei; if (AI.deployed) deployWorld({ includeSensei: AI.includeSensei }); refreshTab(); } }, AI.includeSensei ? "🥷 Sensei: ON" : "🥷 Sensei: OFF"),
+        hh("button", { class: "sqadBtn", onclick: () => {
+          const order = ["auto", "blocky", "mesh"];
+          AI.modelStyle = order[(order.indexOf(AI.modelStyle) + 1) % order.length];
+          if (a && a.squad) { a.squad.modelStyle = AI.modelStyle; c.aSave(); }
+          if (AI.deployed) deployWorld();
+          refreshTab();
+        } }, "🧍 Model: " + (AI.modelStyle === "mesh" ? "3D Mesh" : AI.modelStyle === "blocky" ? "Blocky" : "Match Me"))),
       AI.deployed ? hh("div", { class: "sqadRow", style: { marginTop: "6px" } },
         hh("button", { class: "sqadBtn" + (AI.mode === "attack" ? " primary" : ""), onclick: () => { setMode("attack"); refreshTab(); } }, "⚔️ Attack"),
         hh("button", { class: "sqadBtn" + (AI.mode === "guard" ? " primary" : ""), onclick: () => { setMode("guard"); refreshTab(); } }, "🛡 Guard"),
@@ -725,6 +732,7 @@ const VILLAGE_VEST = {
 const AI = {
   deployed: false,
   includeSensei: false,
+  modelStyle: "auto", // "auto" | "blocky" | "mesh"
   mode: "attack", // "attack" | "guard" | "hold"
   units: [],
   fx: [],         // pooled/tracked lightweight puffs & rings driven by single loop
@@ -813,13 +821,20 @@ function stepFx(dt) {
   }
 }
 
-function buildUnitAp(member, vid, isSensei) {
+function resolveModelStyle(game) {
+  if (AI.modelStyle === "blocky" || AI.modelStyle === "mesh") return AI.modelStyle;
+  const ps = game && game.profile && game.profile.ap && game.profile.ap.style;
+  return ps === "mesh" ? "mesh" : "blocky";
+}
+
+function buildUnitAp(member, vid, isSensei, style) {
   const ap = (member && member.appearance) || {};
   const hairStyle = ap.sex === "F"
     ? (["long", "ponytail", "swept", "short"][(member.name.length) % 4])
     : (["spiky", "short", "swept", "bandana"][(member.name.length) % 4]);
   return {
     body: ap.sex === "F" ? "female" : "male",
+    style: style || "blocky",
     build: isSensei ? "broad" : (member.archetype === "Brawler" ? "broad" : "normal"),
     hairstyle: hairStyle,
     hair: ap.hair || "#1b1b24",
@@ -859,9 +874,10 @@ function spawnUnits(game) {
 
   roster.forEach((m, idx) => {
     const isSensei = !!m._sensei;
-    const ap = buildUnitAp(m, vid, isSensei);
-    // outline: false cuts draw calls in HALF for smooth 60fps on laptops & phones
-    const rig = D.buildCharacter(ap, { outline: false, scale: isSensei ? 1.06 : 0.98 });
+    const mStyle = resolveModelStyle(game);
+    const ap = buildUnitAp(m, vid, isSensei, mStyle);
+    // Use npc:true for blocky (enables blockyLite 60fps geometry); omit npc for mesh so g3d.applyBody loads 3D anime mesh
+    const rig = D.buildCharacter(ap, { outline: false, npc: mStyle === "blocky", cloak: isSensei ? "#1e2430" : null, scale: isSensei ? 1.06 : 0.98 });
     const sl = slots[idx] || { side: (idx - 1) * 2.4, back: -2.8 };
     const sx = pl.pos.x + rx * sl.side + fx * sl.back;
     const sz = pl.pos.z + rz * sl.side + fz * sl.back;
@@ -1384,6 +1400,7 @@ export function bootWorld(game) {
   const a = c ? c.acdOf() : null;
   if (!a || !a.squad || !a.squad.deployed) return false;
   AI.includeSensei = !!a.squad.includeSensei;
+  if (a.squad.modelStyle) AI.modelStyle = a.squad.modelStyle;
   AI.mode = a.squad.mode || "attack";
   AI.deployed = true;
   setTimeout(() => { if (AI.deployed) spawnUnits(getGame()); }, 700);
