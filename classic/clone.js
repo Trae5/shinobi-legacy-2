@@ -131,7 +131,7 @@ function cast(game, player, mul, id, multi){
   count = Math.min(count, multi ? 999 : CAP_BASIC);
 
   S.clones = S.clones.filter(c=>!c.dead);
-  while(S.clones.length + count > MAX_ALIVE && S.clones.length) poof(S.clones[0], true);
+  while(S.clones.length + count > MAX_ALIVE && S.clones.length){ poof(S.clones[0], true); S.clones.shift(); }
   S.clones = S.clones.filter(c=>!c.dead);
   if(S.clones.length + count > MAX_ALIVE){ toast("Too many clones already standing"); return; }
 
@@ -169,10 +169,10 @@ function enemyTarget(game, enemy){
 
 /* ---------- per-frame update ---------- */
 let lastT = 0;
-function tick(now){
+function tick(now){ try{ tickBody(now); }catch(e){ console.warn("clone tick", e); requestAnimationFrame(tick); } } function tickBody(now){
   const dt = Math.min(0.05, (now - lastT)/1000 || 0.016); lastT = now;
   const g = window.SL && window.SL.game;
-  if(!g || !g.playing || !g.scene){ S.clones.forEach(c=>poof(c, true)); S.bolts.forEach(b=>b.mesh&&b.mesh.parent&&b.mesh.parent.remove(b.mesh)); S.bolts.length=0; }
+  if(!g || !(window.SL&&window.SL.playing) || !g.scene){ S.clones.forEach(c=>poof(c, true)); S.bolts.forEach(b=>b.mesh&&b.mesh.parent&&b.mesh.parent.remove(b.mesh)); S.bolts.length=0; }
   else {
     const prof = window.SL.profile;
     if(prof && prof !== S.lastProfile){ S.lastProfile = prof; grant(prof); }
@@ -215,7 +215,7 @@ function tick(now){
             if(c.meleeCd <= 0){
               c.meleeCd = 1.05 + Math.random()*0.5;
               c.lungeT = 0.18;
-              window.SL.applyHit(g, enemy, {dmg: dmgOf(prof, 1), from:{pos:c.pos}, knock:4, kind:"melee"});
+              window.SL.applyHit(enemy, {dmg: dmgOf(prof, 1), from:{pos:c.pos}, knock:4, kind:"melee"});
             }
           } else if(ed > 3 && ed < 14 && S.Mesh && S.MeshBasic && S.Sphere){
             c.boltCd -= dt;
@@ -256,7 +256,7 @@ function tick(now){
           if(e2.dead) continue;
           const dd = Math.hypot(e2.pos.x-b.pos.x, e2.pos.z-b.pos.z);
           if(dd < 0.9 + (e2.radius||0.45) && Math.abs(e2.pos.y-b.pos.y) < 2){
-            window.SL.applyHit(g, e2, {dmg:b.dmg, from:{pos:b.pos}, knock:3, kind:"jutsu"});
+            window.SL.applyHit(e2, {dmg:b.dmg, from:{pos:b.pos}, knock:3, kind:"jutsu"});
             b.dead = true; break;
           }
         }
@@ -348,14 +348,14 @@ function injectCard(){
 /* ---------- attach ---------- */
 function attach(){
   const g = window.SL && window.SL.game;
-  if(g && g.scene && g.playing && !S.attached){
+  if(g && g.scene && window.SL.playing && !S.attached){
     S.attached = true; S.game = g;
     harvest(g);
     lastT = performance.now();
     requestAnimationFrame(tick);
     return;
   }
-  if(S.tries++ < 120) S.timer = setTimeout(attach, 500);
+  S.tries++; S.timer = setTimeout(attach, 1000);
 }
 
 export const boot = attach;
