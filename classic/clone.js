@@ -65,7 +65,7 @@ function playerRoot(player){
   return (m && m.root) ? m.root : (player && player.mesh) || null;
 }
 
-function cloneModel(player){
+function cloneModel(player){ const bm = buildModel(); if(bm) return bm; return cloneModelOld(player); } function buildModel(){ try{ const p = window.SL && window.SL.profile; const B = window.__SL2buildChar; if(!p || !B) return null; const m = B(Object.assign({}, p.appearance||{}, {village:p.village, rogue:p.rogue?1:0}), {outline:false}); if(!m || !m.root) return null; m.root.traverse(o=>{ if(o.isMesh && o.material && !Array.isArray(o.material) && o.material.clone){ const n = o.material.clone(); n.transparent = true; n.opacity = 0.92; o.material = n; } }); if(m.parts && m.parts.blob) m.parts.blob.visible = false; m.root.userData.slModel = m; return m.root; }catch(e){ return null; } } function cloneModelOld(player){
   const src = playerRoot(player);
   if(!src || typeof src.clone !== "function") return null;
   let root;
@@ -100,7 +100,7 @@ function spawnOne(game, player, prof, x, z, yaw, slot){
     dead:false, invulnT:0, blocking:false, armor:0,
     decoy:true, team:"player",
     born:Date.now(), meleeCd:.9+Math.random()*.6, boltCd:1.6+Math.random(),
-    lungeT:0, followAng:slot*0.8, bob:Math.random()*6.28
+    lungeT:0, atkT:9, model:(root.userData && root.userData.slModel) || null, followAng:slot*0.8, bob:Math.random()*6.28
   };
   try{ game.fx.smoke(new S.V3(x, y+1, z), 14); }catch(e){}
   S.clones.push(c);
@@ -182,12 +182,12 @@ function tick(now){ try{ tickBody(now); }catch(e){ console.warn("clone tick", e)
       // drop clones orphaned by a scene swap (travel)
       for(const c of S.clones) if(c.root && c.root.parent !== g.scene) poof(c, true);
 
-      const enemy = g.nearestEnemy ? g.nearestEnemy(pl.pos, 16) : null;
+      const foes = (g.enemies||[]).filter(e=>e && !e.dead && !e.isDummy && !(e.veiled && !e.rinSeen) && e.pos && Math.hypot(e.pos.x-pl.pos.x, e.pos.z-pl.pos.z) < 40); const pickFoe = cc=>{ let b = null, bd = 1e9; for(const e of foes){ const d = Math.hypot(e.pos.x-cc.pos.x, e.pos.z-cc.pos.z); if(d < bd){ bd = d; b = e; } } return b; }; const alive = S.clones.filter(cc=>!cc.dead).length; if(alive){ pl.chakra = Math.max(0, (pl.chakra||0) - 0.8*alive*dt); if(pl.chakra <= 0){ S.clones.forEach(cc=>poof(cc)); toast("Out of chakra: your shadow clones vanished"); } }
       const t = now/1000;
 
       for(const c of S.clones){
         if(c.dead) continue;
-        if(Date.now() - c.born > LIFE_MS){ poof(c); continue; }
+        if(Date.now() - c.born > LIFE_MS){ poof(c); continue; } const enemy = pickFoe(c);
         let tx, tz, stop;
         if(enemy && !enemy.dead){
           tx = enemy.pos.x; tz = enemy.pos.z; stop = 1.9;
@@ -200,7 +200,7 @@ function tick(now){ try{ tickBody(now); }catch(e){ console.warn("clone tick", e)
         const d = Math.hypot(dx, dz);
         let moving = false;
         if(d > stop + 0.05){
-          const sp = 5.4 * dt;
+          const sp = (enemy && !enemy.dead ? 7.5 : 5.4) * dt;
           c.pos.x += dx/d*sp; c.pos.z += dz/d*sp;
           c.yaw = Math.atan2(dx, dz);
           moving = true;
@@ -214,13 +214,13 @@ function tick(now){ try{ tickBody(now); }catch(e){ console.warn("clone tick", e)
             c.meleeCd -= dt;
             if(c.meleeCd <= 0){
               c.meleeCd = 1.05 + Math.random()*0.5;
-              c.lungeT = 0.18;
+              c.lungeT = 0.18; c.atkT = 0;
               window.SL.applyHit(enemy, {dmg: dmgOf(prof, 1), from:{pos:c.pos}, knock:4, kind:"melee"});
             }
           } else if(ed > 3 && ed < 14 && S.Mesh && S.MeshBasic && S.Sphere){
             c.boltCd -= dt;
             if(c.boltCd <= 0){
-              c.boltCd = 2.2 + Math.random();
+              c.boltCd = 2.2 + Math.random(); c.atkT = 0;
               const m = new S.Mesh(new S.Sphere(0.18, 10, 8), new S.MeshBasic({color:0x9fd8ff, transparent:true, opacity:0.85}));
               const from = new S.V3(c.pos.x, c.pos.y+1.2, c.pos.z);
               const to = new S.V3(enemy.pos.x, enemy.pos.y+1.1, enemy.pos.z);
@@ -242,7 +242,7 @@ function tick(now){ try{ tickBody(now); }catch(e){ console.warn("clone tick", e)
         }
         c.pos.y = gy;
         c.root.position.set(c.pos.x + lx, gy + bob, c.pos.z + lz);
-        c.root.rotation.y = c.yaw;
+        c.root.rotation.y = c.yaw; c.atkT += dt; if(c.model && c.model.animate){ try{ c.model.animate(dt, {speed: moving ? 6 : 0, state: c.atkT < 0.3 ? "light1" : "idle", t: c.atkT, grounded: true}); }catch(e){} }
       }
       S.clones = S.clones.filter(c=>!c.dead);
 
