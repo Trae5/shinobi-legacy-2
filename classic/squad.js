@@ -209,23 +209,109 @@ function aliveEnemies() { return BTL.enemies.filter(e => e.hp > 0); }
 function pickEnemy() { const es = aliveEnemies(); return es.length ? es.reduce((a, b) => (a.hp <= b.hp ? a : b)) : null; }
 function dmgOf(base) { return Math.max(1, Math.round(base * (0.85 + Math.random() * 0.3))); }
 
-function startMission(m, a) {
-  if (BTL) return;
-  const p = prof(), lv = pLv();
-  const sq = a.squad;
-  battleOverlay();
-  BTL = {
-    kind: "mission", mission: m, acd: a,
-    pmax: Math.max(60, (p && p.hp) || 120), php: Math.max(60, (p && p.hp) || 120),
-    pcmax: Math.max(40, (p && p.chakra) || 92), pc: Math.max(40, (p && p.chakra) || 92),
-    allies: sq.members.map(mm => ({ ref: mm, name: mm.name, hp: 70 + (mm.level || 1) * 12, max: 70 + (mm.level || 1) * 12, atk: 6 + (mm.level || 1) * 2, archetype: mm.archetype, nature: mm.nature })),
-    enemies: m.enemies.map(e => ({ name: e.name, lv: e.lv, hp: 55 + e.lv * 14, max: 55 + e.lv * 14, atk: 7 + e.lv * 2 })),
-    turn: 1, coord: 0, cmds: 2, pills: 2, log: [], over: false
-  };
-  logAdd("Mission: <b>" + m.rank + "-rank</b> " + m.title + ". The squad moves out.", "dim");
-  logAdd(sq.sensei.name + " (sensei) watches from overwatch.", "dim");
-  paint();
+function closeMenusFor3D() {
+  try { const ov = $q("#acadOv"); if (ov) ov.remove(); } catch {}
+  try { const gm = $q("#gameMenu"); if (gm && typeof gm.close === "function") gm.close(); else if (gm) gm.remove(); } catch {}
+  try { if (window.SL && typeof window.SL.closeMenu === "function") window.SL.closeMenu(); } catch {}
 }
+
+function finishWorldMission(won) {
+  const wm = AI.mission;
+  if (!wm) return;
+  AI.mission = null;
+  const g = getGame();
+  if (!won && g && g.enemies) {
+    for (const foe of wm.foes) {
+      try {
+        foe.dead = true;
+        if (foe.model && foe.model.root && foe.model.root.parent) foe.model.root.parent.remove(foe.model.root);
+        const idx = g.enemies.indexOf(foe);
+        if (idx >= 0) g.enemies.splice(idx, 1);
+      } catch {}
+    }
+    toast("Mission cancelled.");
+    updateSquadHud();
+    return;
+  }
+  const m = wm.mission, c = C(), a = (c && c.acdOf()) || wm.acd;
+  const p = prof();
+  if (p) p.ryo = (p.ryo || 0) + (m.ryo || 0);
+  if (a && a.squad && a.squad.members) {
+    for (const mm of a.squad.members) {
+      mm.xp = (mm.xp || 0) + (m.xp || 30);
+      const need = memberXpNeed(mm);
+      if (mm.xp >= need) { mm.xp -= need; mm.level = (mm.level || 1) + 1; toast("⬆ " + mm.name + " reached Lv " + mm.level + "!"); }
+      mm.bond = Math.min(100, (mm.bond || 0) + (m.bond || 4));
+      mm.memories = mm.memories || [];
+      mm.memories.push("Cleared " + m.rank + "-rank: " + m.title + " together.");
+      if (mm.memories.length > 8) mm.memories.shift();
+    }
+    if (a.squad.sensei) a.squad.sensei.bond = Math.min(100, (a.squad.sensei.bond || 0) + Math.max(1, Math.floor((m.bond || 4) / 2)));
+  }
+  if (a && a.missions) {
+    a.missions.done = (a.missions.done || 0) + 1;
+    a.missions.board = (a.missions.board || []).filter(x => x.id !== m.id);
+  }
+  if (c) c.aSave();
+  try { if (window.SL && window.SL.saveNow) window.SL.saveNow(); } catch {}
+  toast("🏆 " + m.rank + "-rank cleared: " + m.title + "! +" + fmtN(m.ryo) + " ryo · +" + m.xp + " squad XP");
+  updateSquadHud();
+}
+
+function startMission(m, a) {
+  const g = getGame();
+  const D = getDeps();
+  if (!g || !D || !g.player || !g.scene || !D.Enemy) {
+    toast("Enter the world first to deploy your 3D squad!");
+    return;
+  }
+  // Cancel any previous active 3D squad mission cleanly
+  if (AI.mission) finishWorldMission(false);
+
+  // Close menus so player jumps straight into live 3D combat
+  closeMenusFor3D();
+
+  // Deploy 3D AI Squad right beside the player in Attack mode
+  AI.mode = "attack";
+  deployWorld();
+
+  // Spawn real 3D mission enemies ahead of the player
+  const pl = g.player;
+  const yaw = pl.yaw || 0;
+  const fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const foes = [];
+  const defs = (m.enemies && m.enemies.length) ? m.enemies : [{ name: "Rogue Ninja", lv: Math.max(1, pLv()) }];
+
+  defs.forEach((ed, idx) => {
+    try {
+      const spread = (idx - (defs.length - 1) / 2) * 3.6;
+      const dist = 13 + (idx % 2) * 3.0;
+      const sx = pl.pos.x + fx * dist + rx * spread;
+      const sz = pl.pos.z + fz * dist + rz * spread;
+      const sy = typeof D.groundAt === "function" ? D.groundAt(sx, sz) : (pl.pos.y || 0);
+      const isBoss = m.rank === "S" && idx === 0;
+      const foe = new D.Enemy(g, {
+        kind: isBoss ? "boss" : "rogue",
+        home: new D.T3.Vector3(sx, sy, sz),
+        level: Math.max(1, ed.lv || pLv()),
+        outline: true,
+      });
+      foe.name = ed.name || foe.name;
+      foe.aggro = true;
+      foe._sqMissionId = m.id;
+      if (foe.model && foe.model.root && !foe.model.root.parent) g.scene.add(foe.model.root);
+      if (g.enemies && !g.enemies.includes(foe)) g.enemies.push(foe);
+      smokePuff(D, g.scene, sx, sy, sz, 0xff8080);
+      foes.push(foe);
+    } catch (e) { console.warn("[squad3d] mission foe spawn err", e); }
+  });
+
+  AI.mission = { mission: m, acd: a, foes, total: foes.length };
+  renderSquadHud();
+  toast("⚔️ 3D Squad Mission: " + m.title + " (" + foes.length + " enemies ahead!)");
+}
+
 function paint() {
   const body = $q("#sqadBody"); if (!body || !BTL) return;
   body.textContent = "";
@@ -504,6 +590,8 @@ const SQCSS = `
 .sqHudBar{height:5px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
 .sqHudBarF{height:100%;background:linear-gradient(90deg,#39c96e,#7ef7a8);transition:width .25s}
 .sqHudBarF.dn{background:#e04850}
+.sqHudMiss{display:flex;align-items:center;gap:4px;padding:4px 6px;margin-bottom:3px;border-radius:7px;background:rgba(255,190,90,.14);border:1px solid rgba(255,190,90,.35);font-size:10.5px;color:#ffe2a8}
+.sqHudMiss span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 `;
 function injectCss() {
   if (!$q("#sqadCss")) { const st = document.createElement("style"); st.id = "sqadCss"; st.textContent = SQCSS; document.head.append(st); }
@@ -520,14 +608,14 @@ export function render(body) {
       hh("div", { class: "p1card" },
         hh("p", {}, "Graduate the academy exam to be assigned your three-man squad — or form your field squad right now to fight alongside you in 3D."),
         hh("div", { class: "sqadRow", style: { marginTop: "8px" } },
-          hh("button", { class: "sqadBtn primary", onclick: () => { genSquad(a); c.aSave(); toast("🤝 " + a.squad.number + " formed!"); render($q("#acadBody")); } }, "🤝 Form AI Squad Now"))));
+          hh("button", { class: "sqadBtn primary", onclick: () => { genSquad(a); c.aSave(); toast("🤝 " + a.squad.number + " formed!"); render(body); } }, "🤝 Form AI Squad Now"))));
     return;
   }
   if (!a.squad.generated) { genSquad(a); toast("🤝 " + a.squad.number + " assigned - meet your squad."); }
   a.missions = a.missions || { board: [], refreshedAt: 0, done: 0, best: "" };
   ensureBoard(a);
   const sq = a.squad;
-  const refreshTab = () => { const bEl = $q("#acadBody"); if (bEl) render(bEl); };
+  const refreshTab = () => { render(body); };
   body.append(hh("div", { class: "p1title" }, "🤝 " + sq.number + " · Live 3D Field Squad"),
     hh("div", { class: "p1card" },
       hh("h4", {}, AI.deployed ? "🟢 Deployed in World (" + AI.units.length + " active)" : "⚪ Standing By at Village"),
@@ -535,7 +623,7 @@ export function render(body) {
       hh("div", { class: "sqadRow", style: { marginTop: "8px" } },
         AI.deployed
           ? hh("button", { class: "sqadBtn ghost", onclick: () => { recallWorld(); refreshTab(); } }, "🏠 Recall Squad")
-          : hh("button", { class: "sqadBtn primary", onclick: () => { deployWorld(); refreshTab(); } }, "⚔️ Deploy Squad in 3D"),
+          : hh("button", { class: "sqadBtn primary", onclick: () => { deployWorld(); closeMenusFor3D(); } }, "⚔️ Deploy Squad in 3D"),
         hh("button", { class: "sqadBtn", onclick: () => { AI.includeSensei = !AI.includeSensei; if (AI.deployed) deployWorld({ includeSensei: AI.includeSensei }); refreshTab(); } }, AI.includeSensei ? "🥷 Sensei: ON" : "🥷 Sensei: OFF")),
       AI.deployed ? hh("div", { class: "sqadRow", style: { marginTop: "6px" } },
         hh("button", { class: "sqadBtn" + (AI.mode === "attack" ? " primary" : ""), onclick: () => { setMode("attack"); refreshTab(); } }, "⚔️ Attack"),
@@ -587,7 +675,7 @@ export function render(body) {
     }
   }
   if (!(a.missions.board || []).length) body.append(hh("div", { class: "sqadCard2" }, hh("p", {}, "Board is clear. New postings arrive in the morning."),
-    hh("button", { class: "sqadBtn", style: { marginTop: "8px" }, onclick: () => { a.missions.refreshedAt = 0; ensureBoard(a); render($q("#acadBody")); } }, "Request postings")));
+    hh("button", { class: "sqadBtn", style: { marginTop: "8px" }, onclick: () => { a.missions.refreshedAt = 0; ensureBoard(a); render(body); } }, "Request postings")));
   /* chunin exams */
   body.append(hh("div", { class: "p1title" }, "🏆 Chunin exams"));
   body.append(hh("div", { class: "sqadCard2" },
@@ -648,6 +736,7 @@ const AI = {
   hudEl: null,
   hudTick: 0,
   holdPos: null,
+  mission: null,
 };
 
 function getDeps() {
@@ -835,7 +924,7 @@ function pickWorldEnemy(u, game, pl) {
     if (dp > maxDist) continue;
     const du = Math.hypot(e.pos.x - u.pos.x, e.pos.z - u.pos.z);
     // Prioritize enemies closer to player or already hurt (fighting player)
-    const hurtBonus = (typeof e.maxHp === "number" && e.hp < e.maxHp) ? -6 : 0;
+    const hurtBonus = ((typeof e.maxHp === "number" && e.hp < e.maxHp) ? -6 : 0) + (e._sqMissionId ? -12 : 0);
     const score = dp * 0.65 + du * 0.35 + hurtBonus;
     if (score < bestScore) { bestScore = score; best = e; }
   }
@@ -1141,6 +1230,10 @@ function stepWorld(dt) {
     animateUnit(u, dt, moving);
   }
 
+  if (AI.mission && AI.mission.foes && AI.mission.foes.length) {
+    const alive = AI.mission.foes.filter(f => f && !f.dead && f.hp > 0).length;
+    if (alive === 0) finishWorldMission(true);
+  }
   AI.hudTick += dt;
   if (AI.hudTick >= 0.35) { AI.hudTick = 0; updateSquadHud(); }
 }
@@ -1180,6 +1273,13 @@ function updateSquadHud() {
   const list = $q("#sqHudList");
   if (!list) return;
   list.textContent = "";
+  if (AI.mission && AI.mission.mission) {
+    const alive = (AI.mission.foes || []).filter(f => f && !f.dead && f.hp > 0).length;
+    const done = Math.max(0, AI.mission.total - alive);
+    list.append(hh("div", { class: "sqHudMiss" },
+      hh("span", {}, "📜 " + AI.mission.mission.title + " (" + done + "/" + AI.mission.total + ")"),
+      hh("button", { class: "sqHBtn red", title: "Cancel squad mission", onclick: () => finishWorldMission(false) }, "✕")));
+  }
   for (const u of AI.units) {
     const pct = Math.max(0, Math.min(100, Math.round((u.hp / u.maxHp) * 100)));
     list.append(hh("div", { class: "sqHudRow" },
@@ -1202,6 +1302,7 @@ export function deployWorld(opts = {}) {
     c.aSave();
   }
   AI.deployed = true;
+  if (typeof window !== "undefined") { window.SL = window.SL || {}; window.SL.__squad = window.SL.__squad || { deploy: deployWorld, recall: recallWorld, setMode, boot: bootWorld, step: stepWorld, state: () => ({ deployed: AI.deployed, mode: AI.mode, includeSensei: AI.includeSensei, mission: AI.mission ? AI.mission.mission.title : null, count: AI.units.length, units: AI.units.map(u => ({ name: u.name, archetype: u.archetype, hp: u.hp, maxHp: u.maxHp, state: u.state, x: +u.pos.x.toFixed(1), z: +u.pos.z.toFixed(1) })) }) }; }
   const g = getGame();
   const ok = spawnUnits(g);
   if (ok) toast("🤝 " + (a && a.squad ? a.squad.number : "Squad") + " deployed in the world! (" + AI.units.length + " allies)");
