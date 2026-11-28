@@ -17,7 +17,7 @@ body.bwOn #tjutsu,body.bwOn #s-attack,body.bwOn #s-heavy,body.bwOn #s-block,body
 @keyframes bwT{0%{opacity:0}8%{opacity:1}85%{opacity:1}100%{opacity:0}}
 #bwHud{position:fixed;inset:0;pointer-events:none;z-index:40;font-family:system-ui,sans-serif;color:#f4f1ea;display:none}
 body.bwOn #bwHud{display:block}
-#bwHud .bwChip{position:absolute;left:calc(14px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));background:rgba(12,14,24,.62);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:8px 14px;backdrop-filter:blur(4px)}
+#bwHud .bwChip{position:absolute;left:calc(14px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));background:rgba(12,14,24,.62);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:8px 14px;}
 #bwHud .bwChip b{display:block;font-size:15px;letter-spacing:.06em;text-transform:uppercase}
 #bwHud .bwChip small{opacity:.8;font-size:12px}
 #bwHud .bwBtns{position:absolute;left:calc(14px + env(safe-area-inset-left));top:calc(70px + env(safe-area-inset-top));display:flex;gap:8px;pointer-events:auto}

@@ -529,7 +529,7 @@ function chuninBattleLost() {
 
 /* ---------- CSS ---------- */
 const SQCSS = `
-.sqadOv{position:fixed;inset:0;z-index:9100;display:flex;align-items:center;justify-content:center;background:rgba(2,5,12,.82);backdrop-filter:blur(5px);font-family:"Segoe UI",system-ui,sans-serif;color:#e8f2ff}
+.sqadOv{position:fixed;inset:0;z-index:9100;display:flex;align-items:center;justify-content:center;background:rgba(2,5,12,.82);font-family:"Segoe UI",system-ui,sans-serif;color:#e8f2ff}
 .sqadCard{width:min(760px,94vw);max-height:88vh;display:flex;flex-direction:column;background:linear-gradient(160deg,rgba(9,15,32,.98),rgba(6,10,24,.98));border:1px solid rgba(70,183,255,.45);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.6);overflow:hidden}
 .sqadHead{display:flex;align-items:center;gap:12px;padding:13px 18px;border-bottom:1px solid rgba(70,183,255,.3);font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#a8e4ff}
 .sqadX{all:unset;cursor:pointer;margin-left:auto;color:#a8e4ff;font-size:1.05rem;padding:2px 10px;border:1px solid rgba(70,183,255,.35);border-radius:8px}

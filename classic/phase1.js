@@ -65,7 +65,7 @@ function pVillage() { return (SAVE && (SAVE.village || SAVE.at || "leaf")) || "l
 
 /* ---------- style ---------- */
 const CSS = `
-.p1ov{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:rgba(2,5,12,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-family:"Segoe UI",system-ui,sans-serif;color:#e8f2ff}
+.p1ov{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:rgba(2,5,12,.78);font-family:"Segoe UI",system-ui,sans-serif;color:#e8f2ff}
 .p1m{width:min(860px,94vw);max-height:88vh;display:flex;flex-direction:column;background:linear-gradient(160deg,rgba(9,15,32,.97),rgba(6,10,24,.97));border:1px solid rgba(70,183,255,.45);border-radius:14px;box-shadow:0 0 0 1px rgba(0,0,0,.5),0 18px 60px rgba(0,0,0,.6),0 0 40px rgba(70,183,255,.12);clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));overflow:hidden}
 .p1head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid rgba(70,183,255,.3);background:linear-gradient(90deg,rgba(70,183,255,.08),transparent)}
 .p1head h2{margin:0;font-size:1.05rem;letter-spacing:.14em;text-transform:uppercase;color:#a8e4ff;font-style:italic;font-weight:900}
