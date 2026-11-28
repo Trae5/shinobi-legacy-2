@@ -616,11 +616,12 @@ export function render(body) {
   ensureBoard(a);
   const sq = a.squad;
   const refreshTab = () => { render(body); };
-  body.append(hh("div", { class: "p1title" }, "🤝 " + sq.number + " · Live 3D Field Squad"),
+  body.append(hh("div", { class: "p1title" }, "🤝 " + sq.number + " · Live 3D Field Squad"));
+  const topGrid = hh("div", { class: "sqadTopGrid" },
     hh("div", { class: "p1card" },
       hh("h4", {}, AI.deployed ? "🟢 Deployed in World (" + AI.units.length + " active)" : "⚪ Standing By at Village"),
-      hh("p", {}, "Your squad spawns as real 3D shinobi who run with you, fight enemies using their archetypes & elemental jutsu, and heal you in combat."),
-      hh("div", { class: "sqadRow", style: { marginTop: "8px" } },
+      hh("p", {}, "Spawns your squad in 3D to follow in formation, fight with elemental jutsu, and heal you in combat."),
+      hh("div", { class: "sqadRow", style: { marginTop: "8px", flexWrap: "wrap" } },
         AI.deployed
           ? hh("button", { class: "sqadBtn ghost", onclick: () => { recallWorld(); refreshTab(); } }, "🏠 Recall Squad")
           : hh("button", { class: "sqadBtn primary", onclick: () => { deployWorld(); closeMenusFor3D(); } }, "⚔️ Deploy Squad in 3D"),
@@ -637,12 +638,16 @@ export function render(body) {
         hh("button", { class: "sqadBtn" + (AI.mode === "guard" ? " primary" : ""), onclick: () => { setMode("guard"); refreshTab(); } }, "🛡 Guard"),
         hh("button", { class: "sqadBtn" + (AI.mode === "hold" ? " primary" : ""), onclick: () => { setMode("hold"); refreshTab(); } }, "✋ Hold")) : null),
     hh("div", { class: "p1card" },
-      hh("h4", {}, "Bond " + avgBond(a) + " / 100"),
+      hh("h4", {}, "Squad Bond · " + avgBond(a) + " / 100"),
       hh("div", { class: "sqadBond" }, hh("div", { class: "sqadBondF", style: { width: avgBond(a) + "%" } })),
-      hh("p", {}, "Bonds grow on missions. Higher bonds unlock higher-rank postings and sharper coordination in the field.")));
+      hh("p", {}, "Bonds grow in live combat & missions, unlocking higher-rank postings and sharper teamwork.")));
+  body.append(topGrid);
+
+  body.append(hh("div", { class: "p1title" }, "👥 Roster"));
+  const rosterGrid = hh("div", { class: "sqadGrid" });
   for (const m of sq.members) {
     const need = memberXpNeed(m);
-    body.append(hh("div", { class: "sqadCard2" },
+    rosterGrid.append(hh("div", { class: "sqadCard2" },
       hh("h4", {}, m.name,
         hh("span", { class: "sqadPill" }, m.archetype),
         hh("span", { class: "sqadPill nat" }, (c.NATURE_ICON[m.nature] || "🌀") + " " + (c.NATURE_NAME[m.nature] || m.nature)),
@@ -654,35 +659,40 @@ export function render(body) {
       hh("p", {}, m.blurb || ""),
       m.memories && m.memories.length ? hh("p", { class: "sqadMem" }, "“" + m.memories[m.memories.length - 1] + "”") : null));
   }
-  if (sq.sensei) body.append(hh("div", { class: "sqadCard2" },
+  if (sq.sensei) rosterGrid.append(hh("div", { class: "sqadCard2" },
     hh("h4", {}, "🥷 " + sq.sensei.name + " (sensei)",
       hh("span", { class: "sqadPill nat" }, (c.NATURE_ICON[sq.sensei.nature] || "🌀") + " " + (c.NATURE_NAME[sq.sensei.nature] || ""))),
     hh("div", { class: "sqadStat" }, hh("span", {}, "Level"), hh("b", {}, String(sq.sensei.level || 1))),
     hh("div", { class: "sqadStat" }, hh("span", {}, "Bond"), hh("b", {}, (sq.sensei.bond || 0) + " / 100")),
     hh("p", {}, sq.sensei.personality || "")));
+  body.append(rosterGrid);
+
   /* mission board */
   const b = avgBond(a), lv = pLv();
-  body.append(hh("div", { class: "p1title" }, "📜 Mission board"));
+  body.append(hh("div", { class: "p1title" }, "📜 Mission Board"));
+  const missGrid = hh("div", { class: "sqadMissGrid" });
   for (const def of RANK_DEF) {
     const open = b >= def.minBond && lv >= def.minLv;
     const list = (a.missions.board || []).filter(x => x.rank === def.rank);
     if (!open && !list.length) {
-      body.append(hh("div", { class: "sqadCard2" },
+      missGrid.append(hh("div", { class: "sqadCard2" },
         hh("h4", {}, hh("span", { class: "sqadRank lock" }, def.rank), def.tag),
-        hh("p", {}, "Locked - needs bond " + def.minBond + (def.minLv > 1 ? " and level " + def.minLv : "") + ".")));
+        hh("p", {}, "Locked — needs bond " + def.minBond + (def.minLv > 1 ? " and level " + def.minLv : "") + ".")));
       continue;
     }
     for (const m of list) {
-      body.append(hh("div", { class: "sqadCard2" },
+      missGrid.append(hh("div", { class: "sqadCard2" },
         hh("div", { class: "sqadMiss" },
           hh("div", {},
             hh("h5", {}, hh("span", { class: "sqadRank" }, def.rank), m.title),
-            hh("p", {}, def.tag + " · " + m.enemies.length + " opponent" + (m.enemies.length > 1 ? "s" : "") + " · " + fmtN(m.ryo) + " ryo · +" + m.xp + " squad XP")),
+            hh("p", {}, def.tag + " · " + m.enemies.length + " foe" + (m.enemies.length > 1 ? "s" : "") + " · " + fmtN(m.ryo) + " ryo · +" + m.xp + " XP")),
           hh("button", { class: "sqadBtn primary", onclick: () => startMission(m, a) }, "Deploy"))));
     }
   }
-  if (!(a.missions.board || []).length) body.append(hh("div", { class: "sqadCard2" }, hh("p", {}, "Board is clear. New postings arrive in the morning."),
+  if (!(a.missions.board || []).length) missGrid.append(hh("div", { class: "sqadCard2" }, hh("p", {}, "Board is clear. New postings arrive in the morning."),
     hh("button", { class: "sqadBtn", style: { marginTop: "8px" }, onclick: () => { a.missions.refreshedAt = 0; ensureBoard(a); render(body); } }, "Request postings")));
+  body.append(missGrid);
+
   /* chunin exams */
   body.append(hh("div", { class: "p1title" }, "🏆 Chunin exams"));
   body.append(hh("div", { class: "sqadCard2" },
