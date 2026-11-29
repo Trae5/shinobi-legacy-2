@@ -231,7 +231,7 @@ function renderVillages(body) {
     const disc = villageDiscovered(v.id);
     const card = hh("div", { class: "p1card" + (disc ? "" : " locked") });
     card.append(hh("h4", {}, v.icon + " " + v.name));
-    card.append(hh("p", {}, v.where));
+    card.append(hh("p", {}, v.where), ...(()=>{try{return window.__slLore!==false&&window.SLLore?window.SLLore.lostEls(hh,v.id):[]}catch(e){return[]}})());
     card.append(hh("div", { class: "p1stat" }, hh("span", {}, "Boon"), hh("b", {}, disc ? v.perk : "???")));
     if (!disc) card.append(hh("div", { class: "p1row" }, hh("button", { class: "p1btn", onclick: () => doExpedition(v) }, "Expedition · " + fmtN(v.cost) + " ryo")));
     else card.append(hh("div", { class: "p1timer" }, "Discovered " + new Date(wChar().w2.villages[v.id]).toLocaleDateString()));

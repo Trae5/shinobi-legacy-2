@@ -273,7 +273,7 @@ function renderForge() {
     const card = hh("div", { class: "p1card" + (own ? "" : " locked") });
     card.append(hh("h4", {}, w.icon + " " + w.name + (own ? " +" + p : ""),
       hh("span", { class: "p1rar", style: { color: wTierColor(w.tier), borderColor: wTierColor(w.tier), marginLeft: "auto" } }, w.tier)));
-    card.append(hh("p", {}, w.desc));
+    card.append(hh("p", {}, w.desc), ...(()=>{try{return window.__slLore!==false&&window.SLLore?window.SLLore.itemEls(hh,w.id,"p1lore"):[]}catch(e){return[]}})());
     if (own) {
       card.append(hh("div", { class: "p1stat" }, hh("span", {}, "Power"), hh("b", {}, "+" + (wBonus(c, w) * 100).toFixed(0) + "%")));
       const up = wUpCost(c, w);

@@ -1346,7 +1346,7 @@ var Q=class{
       },"Your blade has not spoken yet."));
       else{
         let h=C[s.type];
-        if(i.append(d("Name",r.named?s.name:"??? (not learned yet)"),d("Element",h?h.label:s.type),d("Bond",(r.trust|0)+" / 100"),d("Shikai",r.shikai?"Awakened"+(n.rel?" · released":""):"Sealed"),d("Mastery",(r.mastery|0)+"%")),r.shikai&&h){
+        if(i.append(d("Name",r.named?s.name:"??? (not learned yet)"),d("Element",h?h.label:s.type),d("Bond",(r.trust|0)+" / 100"),d("Shikai",r.shikai?"Awakened"+(n.rel?" · released":""):"Sealed"),d("Mastery",(r.mastery|0)+"%"),...(()=>{try{return window.__slLore!==false&&window.SLLore?window.SLLore.zpEls(a,s.type):[]}catch(e){return[]}})()),r.shikai&&h){
           i.append(a("h3",{
             
           },"Shikai kit"));
