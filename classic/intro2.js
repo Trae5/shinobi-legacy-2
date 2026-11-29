@@ -59,6 +59,123 @@ export const PILLARS = (() => { const P = [], r = rng(7);
   return P; })();
 export const DIST = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 
+/* ---------------------------------------------------------------- beat sync (up46)
+   The intro's music is synthesized (f_audio.js), so its tempo is ours to set: one fixed tempo for the whole intro
+   (BEAT.bpm) with an 8th-note grid. Every impact (fighter clash, unblocked hit, giant clash, shake beat, Susanoo
+   stage, fox rise/roar) is an ANCHOR. compile() builds a monotone time map  timeline seconds -> music seconds  that
+   puts each anchor exactly on a grid line, by easing the playback rate between anchors (never outside 0.8x to 1.25x,
+   so nobody visibly speeds up or slows down). Slow-mo windows and hit-stop freezes are part of the same map. Every
+   scene starts on a beat, so each music section change lands on a beat too. The map is solved one scene at a time
+   from that scene's own start, so the fighters-only finale (degrade at scene 8) keeps scenes 1 to 7 identical.
+   At runtime the picture follows the music clock (AudioContext.currentTime) and the impact sounds are scheduled on
+   the audio clock ahead of time, so they stay on the beat even when frames drop. */
+export const BEAT = { bpm: 167, sub: 2 };                 // 167 BPM, 8th-note grid (0.1796 s): every impact lands on a beat or an off-beat 8th
+export const beatLen = () => 60 / BEAT.bpm;
+export const gridLen = () => 60 / BEAT.bpm / BEAT.sub;
+const RHO = [.8, 1.25];                                   // allowed playback-rate band between two anchors
+const DRIFT = .5;                                         // an anchor may move at most this far (s) from where the plain cut has it
+/* impact sound for a clash kind (shared by the director's impact and the audio pre-scheduler) */
+export const SND_OF = { fist: "block", kick: "block", aerialKick: "block", draw: "iai", bind: "bind", blast: "boom", crater: "boom", shock: "clangHeavy", heavy: "clangHeavy", heavy2: "clangHeavy", guardBreak: "clangHeavy" };
+export const hitSnd = kind => kind === "cut" ? "cut" : kind === "kick" ? "kick" : kind === "heavy" ? "impact" : "punch";
+/* up46: the speed handed to anim.js for a ground speed v. anim.js's stride was tuned for the game's own walk/run
+   (cadence 3 + 1.5 * speed, full stride from 6 m/s): fed the true speed of a 2 to 5 m/s walk the legs cycle about
+   40% too fast and the planted foot skates. Up to 5 m/s it gets 0.7 v; from 5 to 9 m/s it blends back to v, so the
+   sprint pose (from 5.8 m/s) still comes in for the fast ninja runs; capped at 14 as before. */
+export const gaitSpeed = v => { v = Math.max(0, v); const k = v <= 5 ? 0 : v >= 9 ? 1 : (v - 5) / 4, s = k * k * (3 - 2 * k); return Math.min(14, .7 * v * (1 - s) + v * s); };
+/* hit-stop: big clashes without a slow-mo window freeze for one grid step (an 8th note), starting on the beat */
+export const HITSTOP_K = .08;
+/* an unblocked hit lands on its event time (its beat); kept as a constant for the director and the tests */
+export const HIT_DELAY = 0;
+
+/* anchors in timeline seconds, from the compiled event list (prio 2 = must land on the grid, 1 = nice to have) */
+export function anchorsOf(out){
+  const A = [];
+  for(const e of out.events){
+    if(e.k === "clash") A.push({ t: e.t + strikeOf(out.events, e), id: e.id, kind: e.kind, snd: SND_OF[e.kind] || "clang", big: e.big, prio: 2, k: "clash", scene: e.scene });
+    else if(e.k === "hit") A.push({ t: e.at != null ? e.at : e.t + HIT_DELAY, id: "hit@" + e.t.toFixed(2), kind: e.kind, snd: hitSnd(e.kind), prio: 2, k: "hit", scene: e.scene });
+    else if(e.k === "gclash") A.push({ t: e.t, id: e.id, kind: e.kind, snd: e.kind === "final" ? "finalBoom" : "giantClash", big: 1, prio: 2, k: "gclash", scene: e.scene });
+    else if(e.k === "shake" || (e.k === "sus" && e.cmd === "stage") || (e.k === "fox" && (e.cmd === "rise" || e.kind === "roar"))) A.push({ t: e.t, id: e.k + "@" + e.t.toFixed(2), prio: 1, k: e.k, scene: e.scene });
+  }
+  A.sort((a, b) => a.t - b.t || b.prio - a.prio);
+  const M = []; for(const a of A){ const p = M[M.length - 1]; if(p && a.t - p.t < .03){ if(a.prio > p.prio) M[M.length - 1] = a; continue; } M.push(a); }   // same instant: one anchor
+  return M;
+}
+/* r0: real seconds of the plain cut (slow-mo stretched, no beat warp) */
+export function mkR0(slows){
+  const W = slows.slice().sort((a, b) => a.t0 - b.t0);
+  return t => { let r = t; for(const w of W){ if(t <= w.t0) break; r += (Math.min(t, w.t1) - w.t0) * (1 / w.s - 1); } return r; };
+}
+/* the map: knots [tau, m] (timeline, music seconds); linear in r0 between knots */
+export function beatSync(out, opt = {}){
+  const g = opt.grid || gridLen(), q = g * BEAT.sub, r0 = mkR0(out.slows);
+  const anchors = anchorsOf(out), knots = [[0, 0]], placed = [], skipped = [];
+  let m0 = 0;
+  for(let si = 0; si < out.scenes.length; si++){
+    const sc = out.scenes[si], last = si === out.scenes.length - 1, t0 = sc.t0, a0 = r0(t0);
+    const As = anchors.filter(a => a.t > t0 + 1e-6 && a.t < sc.t1 - 1e-6);
+    // candidates: grid points near where the plain cut has the anchor (relative to this scene's start, which is on a beat)
+    const nodes = As.map(a => { const proj = m0 + r0(a.t) - a0, c = [];
+      for(let k = Math.ceil((proj - DRIFT) / g); k * g <= proj + DRIFT; k++) if(k * g > m0 + 1e-6) c.push({ m: k * g, k, pen: (k % BEAT.sub ? .004 : 0) + .02 * Math.abs(k * g - proj) });
+      return { a, r: r0(a.t), c }; });
+    const endR = r0(sc.t1), endProj = m0 + endR - a0, endC = [];
+    if(last) endC.push({ m: endProj, pen: 0 });
+    else for(let k = Math.ceil((endProj - DRIFT) / q); k * q <= endProj + DRIFT; k++) endC.push({ m: k * q, pen: .02 * Math.abs(k * q - endProj) });
+    const all = [{ a: null, r: a0, c: [{ m: m0, pen: 0 }] }, ...nodes, { a: null, r: endR, c: endC, end: 1 }];
+    // DP over (node, candidate); an anchor may be skipped (prio 2 costs a lot, prio 1 a little)
+    const best = all.map(n => n.c.map(() => ({ cost: 1e18, from: null })));
+    best[0][0].cost = 0;
+    const skipCost = n => n.a ? (n.a.prio > 1 ? 4 : .05) : 1e9;
+    for(let i = 1; i < all.length; i++){ const ni = all[i], free = last && ni.end;
+      for(let ci = 0; ci < ni.c.length; ci++){ const c = ni.c[ci];
+        let sk = 0;
+        for(let j = i - 1; j >= 0; j--){ const nj = all[j], dr = ni.r - nj.r;
+          for(let cj = 0; cj < nj.c.length; cj++){ const b = best[j][cj]; if(b.cost >= 1e17) continue;
+            const dm = c.m - nj.c[cj].m; if(dm <= 1e-6) continue;
+            const rho = dr > 1e-6 ? dm / dr : 0; if(!free && (rho < RHO[0] || rho > RHO[1])) continue;
+            const lr = Math.log(rho || 1), cost = b.cost + sk + lr * lr * (.3 + dr) * 6 + c.pen;
+            if(cost < best[i][ci].cost) best[i][ci] = { cost, from: [j, cj] }; }
+          if(j > 0) sk += skipCost(nj); if(sk > 50) break; }
+      } }
+    const E = all.length - 1; let ce = 0; for(let ci = 1; ci < all[E].c.length; ci++) if(best[E][ci].cost < best[E][ce].cost) ce = ci;
+    if(best[E][ce].cost >= 1e17){ // never leave a hole: plain cut for this scene
+      for(const n of nodes) skipped.push(n.a);
+      const m1 = last ? endProj : Math.round(endProj / q) * q; knots.push([sc.t1, m1]); m0 = m1; continue; }
+    const path = []; let cur = [E, ce]; while(cur){ path.push(cur); cur = best[cur[0]][cur[1]].from; }
+    path.reverse(); const used = new Set(path.map(p => p[0]));
+    for(const [i, ci] of path){ if(i === 0) continue; const n = all[i], m = n.c[ci].m;
+      if(n.a){ knots.push([n.a.t, m]); placed.push(Object.assign({}, n.a, { m })); }
+      else { knots.push([sc.t1, m]); m0 = m; } }
+    for(let i = 1; i < all.length - 1; i++) if(!used.has(i)) skipped.push(all[i].a);
+  }
+  const K = []; for(const k of knots){ const p = K[K.length - 1]; if(p && Math.abs(p[0] - k[0]) < 1e-9){ p[1] = k[1]; continue; } K.push(k); }
+  const R = K.map(k => r0(k[0]));
+  const seg = t => { let lo = 1, hi = K.length - 1; while(lo < hi){ const mid = (lo + hi) >> 1; if(K[mid][0] < t) lo = mid + 1; else hi = mid; } return lo; };
+  const toM = t => { if(t <= 0) return t; const i = Math.min(seg(t), K.length - 1), a = K[i - 1], b = K[i], ra = R[i - 1], rb = R[i];
+    const u = rb > ra ? (r0(t) - ra) / (rb - ra) : 1; return a[1] + (b[1] - a[1]) * u; };
+  // inverse: music seconds -> timeline seconds (bisection inside one knot interval of the monotone map)
+  const toT = m => { if(m <= 0) return m; const L = K[K.length - 1]; if(m >= L[1]) return L[0] + (m - L[1]);
+    let i = 1; while(i < K.length - 1 && K[i][1] < m) i++; let lo = K[i - 1][0], hi = K[i][0];
+    for(let it = 0; it < 40; it++){ const mid = (lo + hi) / 2; if(toM(mid) < m) lo = mid; else hi = mid; } return (lo + hi) / 2; };
+  const rhos = []; for(let i = 1; i < K.length; i++) if(R[i] - R[i - 1] > 1e-6) rhos.push({ t0: K[i - 1][0], t1: K[i][0], rho: (K[i][1] - K[i - 1][1]) / (R[i] - R[i - 1]), dr: R[i] - R[i - 1] });
+  return { bpm: BEAT.bpm, grid: g, beat: q, knots: K, anchors: placed, skipped, toM, toT, rhos, r0, dur: toM(out.dur) };
+}
+/* talk schedule (music seconds): recordings never overlap each other; a subtitle-only line never covers a recording
+   that is still playing (it waits up to 1.2 s, or is left out); a line that is still up when the next one is due is
+   shortened (never below 0.9 s). Writes e.m (start), e.md (on screen) and e.ma (recording end) on every say event. */
+export function scheduleTalk(out){
+  const S = out.sync, L = out.events.filter(e => e.k === "say").sort((a, b) => a.t - b.t); let prev = null; out.talk = [];
+  for(const e of L){ e.m = S.toM(e.t); e.md = e.d; e.ma = e.id ? e.m + (VOICE_LEN[e.id] || e.d) : e.m; e.drop = false;
+    if(prev){
+      const needAudio = prev.id ? prev.ma + .1 : -1e9;                          // never talk over a recording
+      if(e.m < needAudio){ const late = needAudio - e.m; if(!e.id && late > 1.2){ e.drop = true; continue; } e.m += late; e.ma += late; }
+      const minPrev = prev.m + Math.min(.9, prev.md);                           // the previous line stays up at least this long
+      if(e.m < minPrev + .05){ const late = minPrev + .05 - e.m; if(!e.id && late > 1.2){ e.drop = true; continue; } e.m += late; e.ma += late; }
+      if(prev.m + prev.md > e.m - .05) prev.md = Math.max(Math.min(.9, prev.md), e.m - .05 - prev.m);
+    }
+    out.talk.push(e); prev = e; }
+  return out.talk;
+}
+
 /* ---------------------------------------------------------------- timeline
    Data-driven: every scene is a list of timed beats (scene-local seconds) written with a tiny builder.
    compile(profile) flattens them into one absolute, sorted event list plus per-actor motion segments and shots.
@@ -82,8 +199,16 @@ const SUBS = {
   dl2b: ["v", "Fix it? I\u2019m going to remake it."],
   dl5b: ["c", "You\u2019re my brother! I\u2019m not letting you go!"],
   dl6b: ["v", "Then you\u2019ll fall with the old world."],
-  dl7b: ["v", "Come, then. Show me what your bonds are worth."]
+  dl7b: ["v", "Come, then. Show me what your bonds are worth."],
+  // up46: the old intro's other three recordings, back in (text = what the recording says)
+  dl3b: ["c", "That\u2019s not what a Hokage is! A Hokage protects people!"],
+  dl4b: ["v", "Shut up, Crimson. I\u2019ll be Hokage\u2026 and the world will bend to me."],
+  dl8b: ["c", "I\u2019ve dreamed of being Hokage since I was a kid\u2026 to protect everyone. Even you!"]
 };
+/* length of each recording in seconds (measured from the mp3 frames in intro/, encoder padding included) */
+export const VOICE_LEN = { dl1b: 4.62, dl2b: 2.51, dl3b: 3.79, dl4b: 4.99, dl5b: 3.27, dl6b: 2.17, dl7b: 2.90, dl8b: 5.77, b_call: 2.06, b_cry: 1.25, b_pain: .97 };
+/* how long a text-only line stays up (real seconds): readable at a glance in the middle of a fight */
+export const lineLen = text => Math.max(1.1, Math.min(3.2, .45 + text.length * .055));
 export const SPEAKERS = { c: ["CRIMSON", "#ffa04a"], v: ["VIOLET", "#c497ff"] };
 
 class SB {
@@ -107,7 +232,9 @@ class SB {
   cam(t, d, spec){ return this.e(t, { k: "cam", d, spec }); }
   fx(t, name, o = {}){ return this.e(t, Object.assign({ k: "fx", name }, o)); }
   sfx(t, name, o = {}){ return this.e(t, Object.assign({ k: "sfx", name }, o)); }
-  say(t, id, d){ const s = SUBS[id]; return this.e(t, { k: "say", id, who: s[0], text: s[1], d }); }
+  say(t, id, d){ const s = SUBS[id]; return this.e(t, { k: "say", id, who: s[0], text: s[1], d: VOICE_LEN[id] ? VOICE_LEN[id] + .2 : d }); }   // d: real seconds on screen
+  line(t, who, text){ return this.e(t, { k: "say", id: null, who, text, d: lineLen(text) }); }                                        // subtitle-only line (no recording)
+  vox(t, id, a){ return this.e(t, { k: "sfx", name: "vox", id, a, vox: id }); }                                                     // a recorded shout, no subtitle
   slow(t, d, k){ return this.e(t, { k: "slow", d, s: k }); }
   light(t, preset, d = 1){ return this.e(t, { k: "light", preset, d }); }
   shake(t, amp){ return this.e(t, { k: "shake", amp }); }
@@ -167,7 +294,8 @@ function scenes(){
    .sfx(8.9, "dash", { a: "B" }).mv("B", 8.9, .55, 3.0, -4.4, { ease: "lin" })
    .clash(9.5, "c8", { att: "B", B: "heavy", A: "block", dA: .7, kind: "heavy2", shake: .22, big: 1 }).mv("A", 9.85, .45, 5.4, -1.3, { ease: "out", face: "B" }).fx(9.9, "dust", { a: "A", n: 20 }).fx(9.85, "crack", { a: "A", r: 1.3 })
    .cam(9.9, 1.1, { type: "ots", from: "A", to: "B", side: .7, back: 2.2, up: .35, fov: 46 });
-  S.push(s);
+
+  s.line(.25, "c", "Then I\u2019ll stop you myself!").say(2.6, "dl3b").line(6.3, "v", "Still swinging like a child.").say(8.0, "dl4b");  S.push(s);
   /* ======================== 3. Close combat: swords away, fists and kicks across the stone circle ============== */
   s = new SB(3, "close", "Close combat", 9, { cut: [4.4, 6.4] });
   s.wpn("A", 0, "sheathe").wpn("B", 0, "sheathe").sfx(.1, "sheath", { a: "A" }).sfx(.18, "sheath", { a: "B" })
@@ -198,11 +326,12 @@ function scenes(){
    .wpn("A", 6.4, "draw").wpn("B", 6.4, "draw")
    .cam(7.7, 1.3, { type: "track", tgt: "B", side: 3.4, back: -1.5, up: 1.2, fov: 58 })
    .mv("B", 7.1, 1.9, 16, 4, { ease: "lin", face: "move" }).mv("A", 7.5, 1.5, 12, 0, { ease: "lin", face: "move" }).sfx(7.1, "dash", { a: "B" }).sfx(7.5, "dash", { a: "A" });
-  S.push(s);
+
+  s.line(2.8, "c", "I\u2019m not the kid you left behind!").line(6.5, "v", "Catch me, then.").line(7.95, "c", "Violet!");  S.push(s);
   /* ======================== 4. Chase: across the field, along the cliff wall, midair, over the ravine ========== */
   s = new SB(4, "chase", "Chase", 10, { cut: [4.0, 6.2] });
   s.music(0, "chase")
-   .mv("B", 0, 1.1, 24, 14, { ease: "lin", face: "move" }).mv("A", 0, 1.4, 22, 12, { ease: "lin", face: "move" })
+   .mv("B", 0, 1.1, 25.5, 19.7, { ease: "lin", face: "move" }).mv("A", 0, 1.4, 22, 12, { ease: "lin", face: "move" })
    .cam(0, 1.3, { type: "track", tgt: "B", side: -3.6, back: .3, up: 1.3, fov: 58 })
    .mv("B", 1.1, .45, 27.4, 26.9, { ease: "lin", face: "move" }).mv("B", 1.55, 1.6, 42.8, 27.0, { ease: "lin", wall: 1, face: "move" })
    .mv("A", 1.4, .9, 30, 21.5, { ease: "lin", face: "move" }).mv("A", 2.3, 1.0, 43.2, 22.6, { ease: "lin", face: "move" })
@@ -214,7 +343,7 @@ function scenes(){
    .mv("B", 3.8, .25, 46.8, 22.2, { ease: "out", face: "A" }).mv("A", 3.8, .25, 44.6, 21.6, { ease: "out", face: "B" })
    // ---- full-only: zig-zag, thrown kunai deflected, a dash slash that only finds air
    .cam(4.0, 1.1, { type: "track", tgt: "B", side: 3.2, back: -.5, up: 1.1, fov: 56 })
-   .mv("B", 4.0, .5, 48.6, 29, { ease: "lin", face: "move" }).mv("B", 4.5, .7, 48.4, 15.5, { ease: "lin", face: "move" }).mv("A", 4.1, 1.1, 46.5, 19.5, { ease: "lin", face: "B" })
+   .mv("B", 4.0, .5, 48.6, 26, { ease: "lin", face: "move" }).mv("B", 4.5, .7, 48.4, 15.5, { ease: "lin", face: "move" }).mv("A", 4.1, 1.1, 46.5, 19.5, { ease: "lin", face: "B" })
    .st("B", 4.6, "throw", .22).fx(4.64, "kunai", { from: "B", to: "A" }).st("A", 4.76, "block", .4).fx(4.86, "deflect", { a: "A" }).sfx(4.86, "clang", { a: "A", v: .5 })
    .cam(5.1, 1.1, { type: "low", tgt: "A", az: 80, dist: 4, h: .3, fov: 52 })
    .mv("A", 5.3, .4, 48.0, 17.0, { ease: "lin" }).st("A", 5.45, "light1", .32).st("B", 5.45, "dodge", .36).mv("B", 5.45, .36, 49.0, 19.6, { ease: "out", face: "A" })
@@ -229,7 +358,8 @@ function scenes(){
    .clash(8.6, "c13", { att: "A", A: "light1", B: "block", lag: -.06, kind: "catch", shake: .22 })
    .cam(8.6, 1.4, { type: "orbit", tgt: "mid", r: 3.2, h: 1.1, a0: 30, w: -45, fov: 44 })
    .mv("A", 9.1, .45, 68.8, 19.5, { ease: "out", face: "B" }).mv("B", 9.1, .45, 73.6, 21.4, { ease: "out", face: "A" });
-  S.push(s);
+
+  s.line(1.2, "v", "You were always one step behind me.").line(3.5, "c", "Not anymore!").line(5.6, "v", "Missed.").line(6.4, "c", "You\u2019re not getting away!").line(8.7, "v", "Persistent.");  S.push(s);
   /* ======================== 5. Cinematic clashes: the bind, a six-cut exchange, the plunge ===================== */
   s = new SB(5, "clashes", "Cinematic clashes", 10, { cut: [5.9, 7.6] });
   s.music(0, "build")
@@ -263,7 +393,8 @@ function scenes(){
    .cam(7.6, 1.2, { type: "orbit", tgt: "mid", r: 8, h: 2.2, a0: 60, w: 20, fov: 48 })
    .mv("A", 7.6, .5, 66.5, 18.4, { ease: "out", face: "B" }).mv("B", 7.6, .5, 71, 20.6, { ease: "out", face: "A" }).fx(7.62, "dust", { a: "A", n: 10 })
    .cam(8.8, 1.2, { type: "ots", from: "B", to: "A", side: -.7, back: 2.3, up: .35, fov: 44 });
-  S.push(s);
+
+  s.say(.1, "dl8b").line(5.75, "v", "That arm is finished.").line(7.7, "c", "I only need one.").line(9.1, "v", "Then I\u2019ll take that one too.");  S.push(s);
   /* ======================== 6. Escalation: faster, one-handed, the plateau breaking ============================ */
   s = new SB(6, "escalate", "Escalation", 8, { cut: [3.6, 5.4], light: "storm" });
   s.music(0, "peak").light(0, "storm", 1.5)
@@ -293,7 +424,8 @@ function scenes(){
    .cam(6.2, 1.8, { type: "wide", p: [69.5, 6, 36], at: "mid", fov: 56 })
    .fx(6.3, "ring", { at: "mid", r: 22 }).fx(6.3, "debris", { at: "mid", n: 30 }).fx(6.3, "pillarBreak", { pillar: "p6" }).fx(6.3, "pillarBreak", { pillar: "p7" }).flash(6.3, .6, .5)
    .mv("A", 6.45, 1.4, 52, 8, { ease: "out", air: 5, face: "B" }).mv("B", 6.45, 1.4, 88, 30, { ease: "out", air: 5, face: "A" });
-  S.push(s);
+
+  s.line(1.0, "c", "I\u2019m bringing you home, Violet!").line(3.0, "v", "There is no home left.").line(5.4, "c", "Enough!");  S.push(s);
   /* ======================== 7. Chakra and transformations: fire, flicker, eyes, the ember shroud =============== */
   s = new SB(7, "chakra", "Chakra and transformations", 8, { cut: [3.4, 5.2], light: "dusk2" });
   s.music(0, "chakra").light(0, "dusk2", .5).inj("A", 0, { armL: 0 })
@@ -307,15 +439,15 @@ function scenes(){
    // ---- full-only: Violet flickers out of the fire
    .cam(3.4, .9, { type: "wide", p: [86, 4, -70], at: [99.5, 1.5, -84], fov: 46 })
    .st("B", 3.6, "dodge", .36).fx(3.6, "flicker", { a: "B" }).put("B", 3.62, 99.5, -89, "A").fx(3.64, "flicker", { a: "B" })
-   .cam(4.3, .9, { type: "close", tgt: "B.head", dist: 1.2, az: 10, el: 3, fov: 34 })
+   .cam(4.3, .9, { type: "close", tgt: "B.head", dist: 1.2, az: 10, el: 3, fov: 34 }).put("B", 4.3, 99.5, -84, "A")   // up46: back on her mark on the cut, not in shot
    // ---- the eyes awaken, the shroud ignites
-   .put("B", 5.2, 99.5, -84, "A")
    .fx(5.2, "eyes", { a: "B", on: 2 }).sfx(5.2, "eye")
    .cam(5.2, 1.3, { type: "close", tgt: "A.head", dist: 1.6, az: 20, el: 4, fov: 36 })
-   .say(5.25, "dl5b", 3.8).fx(5.4, "shroud", { a: "A" }).sfx(5.4, "charge", { d: 2 })
+   .say(5.2, "dl5b").fx(5.4, "shroud", { a: "A" }).sfx(5.4, "charge", { d: 2 })
    .cam(6.5, 1.5, { type: "close", tgt: "B.head", dist: 1.4, az: -15, el: 3, fov: 34 })
-   .say(6.6, "dl6b", 2.4).fx(6.6, "charge", { a: "B", col: "#a060ff", d: 1.4 });
-  S.push(s);
+   .fx(6.6, "charge", { a: "B", col: "#a060ff", d: 1.4 });
+
+  s.line(.8, "v", "You never learn.").line(2.35, "c", "Crimson Inferno!").line(3.7, "v", "Too slow, brother.");  S.push(s);
   /* ======================== 8. Susanoo reveal: Ribcage, Skeletal, Armored, Complete, Full ====================== */
   s = new SB(8, "susanoo", "Susanoo reveal", 10, { cut: [4.6, 6.0], tags: ["sus"], light: "violet" });
   s.music(0, "rise").light(0, "violet", 2)
@@ -337,7 +469,8 @@ function scenes(){
    .cam(7.6, 1.3, { type: "rise", tgt: "sus", r: 18, az: -10, y0: .05, y1: .45, look0: .5, look1: .58, fov: 62 })
    .fx(8.9, "ring", { at: "sus", r: 30 }).fx(8.9, "dust", { at: "sus", n: 40, ring: 1, big: 1 }).shake(8.9, .3).sfx(8.9, "giantStep", { v: 1 })
    .cam(8.9, 1.1, { type: "ots", from: "A", to: "sus", side: .9, back: 2.6, up: .2, fov: 42, lookY: .75 });
-  S.push(s);
+
+  s.say(.55, "dl6b").line(3.75, "v", "Look at it, Crimson. The power to remake the world.").vox(7.6, "b_call", "B").line(8.95, "c", "Then I\u2019ll answer with everything I have!");  S.push(s);
   /* ======================== 9. Nine-Tails reveal ================================================================ */
   s = new SB(9, "fox", "Nine-Tails reveal", 10, { cut: [5.0, 6.6], tags: ["sus"], light: "ember" });
   s.music(0, "rise2").light(0, "ember", 2)
@@ -354,7 +487,8 @@ function scenes(){
    .cam(6.2, 1.2, { type: "scale", p: [70, 26, -30], at: [70, 6, -84], fov: 56 })
    .say(7.4, "dl7b", 2.6).light(7.4, "split", 1.5)
    .cam(7.4, 2.6, { type: "scale", p: [70, 3.5, -52], at: [70, 12, -84], fov: 64, w: -4 });
-  S.push(s);
+
+  s.line(4.7, "v", "So the beast finally shows itself.");  S.push(s);
   /* ======================== 10. Final battle: Susanoo vs Nine-Tails ============================================= */
   s = new SB(10, "giants", "Final battle", 11, { cut: [5.2, 7.4], tags: ["sus"] });
   s.music(0, "giants")
@@ -384,7 +518,8 @@ function scenes(){
    .cam(8.4, 1.4, { type: "scale", p: [70, 8, -40], at: "giants", fov: 60 })
    .e(10.05, { k: "gclash", id: "g5", kind: "landing", at: "fox", shake: .3 })
    .cam(9.8, .6, { type: "close", tgt: "fox.head", dist: 10, az: 10, el: 2, fov: 38 }).cam(10.4, .6, { type: "close", tgt: "sus.head", dist: 12, az: -10, el: 2, fov: 38 });
-  S.push(s);
+
+  s.line(.7, "c", "Everything I\u2019ve got!").line(2.9, "v", "Fall!").line(4.4, "c", "Not today!").line(6.5, "v", "Disappear!").line(8.5, "v", "One strike to end this!").line(10.1, "c", "Then come on!");  S.push(s);
   /* ======================== 11. Final moment: beast bomb against the heaven-falling blade ======================= */
   s = new SB(11, "finale", "Final moment", 8.6, { tags: ["sus"] });
   s.music(0, "final")
@@ -395,10 +530,11 @@ function scenes(){
    .fx(2.6, "bomb", { d: .7 })
    .e(3.3, { k: "gclash", id: "g6", kind: "final", at: "giants", slow: { d: .5, k: .3 }, shake: .5 }).flash(3.3, 1, 1.6).music(3.3, "silence")
    .cam(3.3, 1.1, { type: "wide", p: [70, 28, -10], at: [70, 8, -84], fov: 62 })
-   .e(4.3, { k: "giantsOff" }).put("A", 4.3, 62, -84, "B").put("B", 4.3, 78, -84, "A").vis("A", 4.3, 1).wpn("A", 4.3, "sheathe").wpn("B", 4.3, "sheathe").light(4.3, "after", 1.2)
+   .e(4.4, { k: "giantsOff" }).put("A", 4.4, 62, -84, "B").put("B", 4.4, 78, -84, "A").vis("A", 4.4, 1).wpn("A", 4.4, "sheathe").wpn("B", 4.4, "sheathe").light(4.4, "after", 1.2)
    .cam(4.4, 4.2, { type: "crane", p0: [70, -7.6, -71], p1: [70, -4, -64], at: [70, -8.7, -84], fov: 50 })
    .title(5.2, 3.4).end(8.6);
-  S.push(s);
+
+  s.line(.2, "c", "VIOLET!").line(1.55, "v", "CRIMSON!").vox(1.55, "b_cry", "B").line(4.8, "c", "\u2026You\u2019re still my brother.").line(6.8, "v", "\u2026Then don\u2019t let go.");  S.push(s);
   /* ======================== 11b. Fighters-only finale (only when susanoo2.js could not load) =================== */
   s = new SB(12, "finale_core", "Final moment (fighters)", 7, { tags: ["core"], light: "dusk2" });
   s.music(0, "final")
@@ -410,13 +546,14 @@ function scenes(){
    .e(2.5, { k: "gclash", id: "g7", kind: "final", at: [70, 1.5, -84], slow: { d: .5, k: .25 }, shake: .4 }).flash(2.5, 1, 1.4).music(2.5, "silence")
    .cam(2.5, 4.5, { type: "crane", p0: [70, 4, -66], p1: [70, 11, -56], at: [70, .5, -84], fov: 52 })
    .title(3.4, 3.4).end(7);
-  S.push(s);
+
+  s.line(.3, "c", "VIOLET!").line(1.3, "v", "CRIMSON!").vox(1.3, "b_cry", "B").line(3.6, "c", "\u2026You\u2019re still my brother.").line(5.4, "v", "\u2026Then don\u2019t let go.");  S.push(s);
   return S;
 }
 
 /* ---------------------------------------------------------------- compile */
 export const SCENE_DEFS = scenes();
-export function compile(profile = "full"){
+export function compile(profile = "full", opt = {}){
   const lite = profile === "lite" || profile === "core-lite", core = profile === "core" || profile === "core-lite";
   const list = SCENE_DEFS.filter(s => core ? !s.tags.includes("sus") : !s.tags.includes("core"));
   const out = { profile, scenes: [], events: [], segs: { A: [], B: [] }, shots: [], dur: 0, slows: [] };
@@ -447,15 +584,31 @@ export function compile(profile = "full"){
   for(let i = 0; i < out.shots.length - 1; i++){ const a = out.shots[i], b = out.shots[i + 1]; if(a.t1 > b.t0) a.t1 = b.t0; if(a.t1 < b.t0) a.t1 = b.t0; }
   if(out.shots.length) out.shots[out.shots.length - 1].t1 = Math.max(out.shots[out.shots.length - 1].t1, out.dur);
   // motion segments per fighter (absolute): mv segments chained from the previous end position
-  for(const a of ACTORS){ let cur = null; const segs = out.segs[a];
-    for(const e of out.events){ if(e.a !== a) continue;
-      if(e.k === "put"){ cur = { x: e.x, z: e.z }; segs.push({ t0: e.t, t1: e.t, x0: e.x, z0: e.z, x1: e.x, z1: e.z, put: 1, face: e.face, ease: "lin", air: 0, wall: 0 }); }
-      else if(e.k === "mv" && cur){ segs.push({ t0: e.t, t1: e.t + e.d, x0: cur.x, z0: cur.z, x1: e.x, z1: e.z, ease: e.ease, air: e.air, wall: e.wall, face: e.face }); cur = { x: e.x, z: e.z }; } } }
+  for(const a of ACTORS) out.segs[a] = chainSegs(out.events, a);
   // slow-mo windows (timeline seconds); real duration = sum of each window stretched by 1/k
   out.slows.push(...out.events.filter(e => (e.k === "clash" || e.k === "gclash") && e.slow).map(e => { const st = e.k === "clash" ? strikeOf(out.events, e) : 0; return { t0: e.t + st, t1: e.t + st + e.slow.d, s: e.slow.k, from: e.id }; }));
+  // hit-stop (up46): a big clash with no slow-mo window freezes for one grid step, starting on its beat
+  for(const e of out.events) if(e.k === "clash") e.at = e.t + strikeOf(out.events, e); else if(e.k === "hit") e.at = e.t + HIT_DELAY;   // strike instant = the anchor
+  for(const e of out.events) if(e.k === "clash" && e.big && !e.slow){ const t = e.t + strikeOf(out.events, e), d = gridLen() * HITSTOP_K; out.slows.push({ t0: t, t1: t + d, s: HITSTOP_K, from: e.id, stop: 1 }); }
   out.slows.sort((a, b) => a.t0 - b.t0);
-  out.realDur = out.dur + out.slows.reduce((n, w) => n + (w.t1 - w.t0) * (1 / w.s - 1), 0);
+  out.plainDur = out.dur + out.slows.reduce((n, w) => n + (w.t1 - w.t0) * (1 / w.s - 1), 0);
+  out.sync = beatSync(out, opt);
+  out.realDur = out.sync.dur;      // music seconds = what the viewer sees
+  scheduleTalk(out);
   return out;
+}
+/* motion segments of one fighter (absolute), chained from where the fighter really is when each move starts.
+   up46: a move that starts while the previous one is still running starts from the previous move's position at that
+   instant (it used to start from the previous move's END point, which teleported the fighter by up to 1.9 m). */
+export function segPos(s, t){ const k = s.t1 > s.t0 ? cl((t - s.t0) / (s.t1 - s.t0)) : 1, q = (EASE[s.ease] || sm)(k); return { x: lerp(s.x0, s.x1, q), z: lerp(s.z0, s.z1, q), k }; }
+export function chainSegs(events, a){
+  const segs = []; let cur = null, prev = null;
+  for(const e of events){ if(e.a !== a) continue;
+    if(e.k === "put"){ cur = { x: e.x, z: e.z }; prev = { t0: e.t, t1: e.t, x0: e.x, z0: e.z, x1: e.x, z1: e.z, put: 1, face: e.face, ease: "lin", air: 0, wall: 0 }; segs.push(prev); }
+    else if(e.k === "mv" && cur){ let x0 = cur.x, z0 = cur.z;
+      if(prev && !prev.put && e.t < prev.t1 - 1e-9){ const p = segPos(prev, e.t); x0 = p.x; z0 = p.z; prev.cut = e.t; }
+      prev = { t0: e.t, t1: e.t + e.d, x0, z0, x1: e.x, z1: e.z, ease: e.ease, air: e.air, wall: e.wall, face: e.face }; segs.push(prev); cur = { x: e.x, z: e.z }; } }
+  return segs;
 }
 /* nominal strike time of the attacker's state (anim.js sword/one-handed/unarmed sets share these to within a frame);
    slow-mo windows open here. The director fires the impact on the real clip's strike frame. */
@@ -463,12 +616,10 @@ export const STRIKE = { light1: .085, light2: .085, light3: .095, heavy: .3, thr
 function strikeOf(evs, c){ const s = evs.find(e => e.k === "st" && e.a === c.att && Math.abs(e.t - c.t) < 1e-6); return s ? (STRIKE[s.state] || .085) : .085; }
 const ORD = { put: 0, mv: 1, face: 2, wpn: 3, vis: 3, inj: 3, st: 4, clash: 5, cam: 6 };
 const ord = e => ORD[e.k] == null ? 7 : ORD[e.k];
-function posAt(ev, a, t){ // full-version position of fighter a at scene time t
-  let cur = null, face = null;
-  for(const e of ev){ if(e.a !== a || e.t > t + 1e-9) continue;
-    if(e.k === "put"){ cur = { x: e.x, z: e.z }; face = e.face; }
-    else if(e.k === "mv" && cur){ const k = cl((t - e.t) / e.d); if(k >= 1) cur = { x: e.x, z: e.z }; else { const f = EASE[e.ease] || sm; const q = f(k); cur = { x: lerp(cur.x, e.x, q), z: lerp(cur.z, e.z, q) }; } if(e.face) face = e.face; } }
-  if(!cur) return null;
+function posAt(ev, a, t){ // full-version position of fighter a at scene time t (same chaining as the director)
+  let face = null; const segs = chainSegs(ev.filter(e => e.t <= t + 1e-9), a); if(!segs.length) return null;
+  for(const e of ev){ if(e.a !== a || e.t > t + 1e-9) continue; if(e.k === "put") face = e.face; else if(e.k === "mv" && e.face) face = e.face; }
+  const s = segs[segs.length - 1], cur = segPos(s, t);
   return { x: cur.x, z: cur.z, face: face === "move" ? (a === "A" ? "B" : "A") : face || (a === "A" ? "B" : "A") };
 }
 /* the shot list, for DESIGN.md and the tests */
@@ -477,6 +628,39 @@ export function shotList(profile = "full"){
   return c.scenes.map(s => ({ n: s.n, name: s.name, t0: +s.t0.toFixed(2), dur: +s.dur.toFixed(2),
     shots: c.shots.filter(x => x.scene === s.n).map(x => (x.t0 - s.t0).toFixed(1) + "-" + (x.t1 - s.t0).toFixed(1) + " " + x.spec.type + (x.spec.tgt ? ":" + (Array.isArray(x.spec.tgt) ? "pt" : x.spec.tgt) : "")),
     clashes: c.events.filter(e => e.scene === s.n && (e.k === "clash" || e.k === "gclash")).map(e => e.id + ":" + e.kind) }));
+}
+
+/* ---------------------------------------------------------------- up46: the original Susanoo (sux.js)
+   With window.__slSusanoo2 === false (the remodel turned off) the intro builds the game's original Susanoo from
+   sux.js, wrapped in the small interface the director uses for susanoo2 (build/update/play/info/crystalPos/dispose).
+   sux.js places and sizes its own model per stage (1 to 4); here it sits at the origin of a holder group that the
+   director moves, turns and scales like the susanoo2 root. If sux.js is missing the intro falls back to the
+   fighters-only finale (Director.degrade), as it always did without susanoo2. */
+export const SUX_COLOR = { id: "violet", name: "Violet", core: "#8a3cff", rim: "#dcc2ff" };
+export const SUX_FIT = .55;            // holder scale: the stage-4 original stands as tall as the remodel's giant
+export const sus2Off = W => !!W && W.__slSusanoo2 === false && !W.__slSus2Load;
+export function suxAdapter(mod, T){
+  if(!mod || typeof mod.build !== "function") return null;
+  return { isSux: true, THEMES: { purple: SUX_COLOR }, ANIMS: {}, fit: SUX_FIT,
+    build(scene, theme, fx, lite){
+      const G = new T.Group(); G.name = "intro2_sux"; scene.add(G);
+      const v = mod.build(G, theme && theme.core ? theme : SUX_COLOR, fx || (() => null), !!lite);
+      const B = new T.Box3(), here = { pos: { x: 0, y: 0, z: 0 }, yaw: 0 }; let stage = 0, n = 0, box = null, side = 1;
+      const A = { root: G, inner: v,
+        update(dt, t, st, pl, mv){ const s = Math.max(1, Math.min(4, st | 0)); if(s !== stage){ stage = s; box = null; }
+          if(pl){ G.position.set(pl.pos.x, pl.pos.y, pl.pos.z); G.rotation.y = pl.yaw || 0; }
+          v.update(dt, t, s, here, mv ? 1 : 0, null); n++; },
+        play(anim){ const a = String(anim || ""); if(/move|walk|idle|guard|rise|stand/i.test(a)) return;
+          try{ v.swing(/heavy|strike|devast|ultimate|slam/i.test(a) ? "heavy" : "light", side = -side); }catch(e){} },
+        info(){ // bounds in holder units (before the holder's own scale), refreshed while the model grows
+          if(!box || n % 15 === 0){ G.updateMatrixWorld(true); const r = v.root || G; B.setFromObject(r); const s = G.scale.x || 1;
+            const lo = [(B.min.x - G.position.x) / s, (B.min.y - G.position.y) / s, (B.min.z - G.position.z) / s], hi = [(B.max.x - G.position.x) / s, (B.max.y - G.position.y) / s, (B.max.z - G.position.z) / s];
+            const h = Math.max(Math.abs(lo[0]), hi[0], Math.abs(lo[2]), hi[2]);   // the holder turns: use a symmetric footprint
+            if(isFinite(h) && isFinite(lo[1]) && hi[1] > lo[1]) box = { lo: [-h, lo[1], -h], hi: [h, hi[1], h] }; else box = box || { lo: [-2, 0, -2], hi: [2, 6, 2] }; }
+          return { bounds: box, stage }; },
+        crystalPos(o){ return v.crystalPos(o); },
+        dispose(){ try{ v.dispose(); }catch(e){} G.parent && G.parent.remove(G); } };
+      return A; } };
 }
 
 /* ---------------------------------------------------------------- lighting presets (interpolated per scene) */
@@ -647,7 +831,7 @@ export class Director {
     this.R = deps.R || new Registry(); const pre = deps.pre || {};
     this.profile = deps.profile || (this.lite ? "lite" : "full");
     this.C = compile(this.profile);
-    this.t = 0; this.frame = 0; this.ei = 0; this.realT = 0; this.done = false;
+    this.t = 0; this.mt = 0; this.frame = 0; this.ei = 0; this.realT = 0; this.done = false; this.sayQ = [];
     this.cues = []; this.impacts = []; this.clipLog = []; this.stateLog = []; this.errors = [];
     this.ui = { sub: null, title: 0, flash: 0, flashCol: "#ffffff", bars: 1, scene: 0, sceneName: "" };
     this.scene = new T.Scene(); this.scene.name = "intro2";
@@ -695,31 +879,51 @@ export class Director {
     if(st.mode !== "sheathed"){ try{ this.d.eqm.state && 0; }catch(e){} } act.stash = u.eqw; u.eqw = undefined; }
   setState(act, state, d){ act.state = state; act.st0 = this.t; act.until = this.t + (d || .35); act.clip = null; act.ent.d.atkT = 0;
     act.ent.blocking = state === "block"; this.stateLog.push({ a: act.id, state, t: this.t, frame: this.frame }); }
-  _actorPose(act, t){
-    const segs = this.C.segs[act.id]; let s = null;
-    for(let i = segs.length - 1; i >= 0; i--) if(segs[i].t0 <= t + 1e-9){ s = segs[i]; break; }
-    if(!s) return null;
+  _rawPose(act, t){ // the authored path: piecewise moves, exact
+    const segs = this.C.segs[act.id]; let i = -1;
+    for(let j = segs.length - 1; j >= 0; j--) if(segs[j].t0 <= t + 1e-9){ i = j; break; }
+    if(i < 0) return null; const s = segs[i];
     const k = s.t1 > s.t0 ? cl((t - s.t0) / (s.t1 - s.t0)) : 1, q = (EASE[s.ease] || sm)(k);
-    const x = lerp(s.x0, s.x1, q), z = lerp(s.z0, s.z1, q);
-    let up = 0; if(s.air && k < 1) up = s.air * 4 * k * (1 - k); if(s.wall && k < 1) up = Math.max(up, 1.1 * Math.sin(PI * k));
-    const moving = k < 1 && Math.hypot(s.x1 - s.x0, s.z1 - s.z0) > .05;
-    return { x, z, up, seg: s, moving, dir: Math.atan2(s.x1 - s.x0, s.z1 - s.z0) };
+    let up = 0, wall = 0; if(s.air && k < 1) up = s.air * 4 * k * (1 - k); if(s.wall && k < 1){ wall = Math.sin(PI * k); up = Math.max(up, 1.1 * wall); }
+    let p0 = segs[i].put ? segs[i].t0 : -1e9; for(let j = i; j >= 0; j--) if(segs[j].put){ p0 = segs[j].t0; break; }
+    let p1 = 1e9; for(let j = i + 1; j < segs.length; j++) if(segs[j].put){ p1 = segs[j].t0; break; }
+    return { x: lerp(s.x0, s.x1, q), z: lerp(s.z0, s.z1, q), up, wall, seg: s, k, p0, p1 };
   }
+  /* up46: what the fighter shows. The authored path has corners (a run that turns instantly) and jumps in speed where
+     two moves meet; a short triangle filter (+-0.07 s, never across a teleport) rounds them off, so the body
+     accelerates and turns like a body. Speed and heading are measured on that path itself, not from last frame. */
+  _actorPose(act, t){
+    const c = this._rawPose(act, t); if(!c) return null;
+    const H = .07, W = [1, 2, 3, 2, 1]; let x = 0, z = 0, up = 0, w = 0;
+    for(let i = 0; i < 5; i++){ const tt = cl(t + (i - 2) * H / 2, c.p0, c.p1 - 1e-6), r = i === 2 ? c : this._rawPose(act, tt); if(!r) continue; x += r.x * W[i]; z += r.z * W[i]; up += r.up * W[i]; w += W[i]; }
+    x /= w; z /= w; up /= w;
+    const s = c.seg, moving = !s.put && c.k < 1 && Math.hypot(s.x1 - s.x0, s.z1 - s.z0) > .05;
+    return { x, z, up, wall: c.wall, seg: s, moving, dir: Math.atan2(s.x1 - s.x0, s.z1 - s.z0), p0: c.p0, p1: c.p1 };
+  }
+  _velAt(act, t, p0, p1){ const e = 1 / 60, a = cl(t - e, p0, p1 - 1e-6), b = cl(t + e, p0, p1 - 1e-6); if(b - a < 1e-4) return { sp: 0, dir: null };
+    const A = this._actorPose(act, a), B = this._actorPose(act, b); if(!A || !B) return { sp: 0, dir: null }; const dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz);
+    return { sp: d / (b - a), dir: d > 1e-3 ? Math.atan2(dx, dz) : null }; }
   _updActor(act, dt){
-    const p = this._actorPose(act, this.t), m = act.model;
+    const p = this._actorPose(act, this.t), m = act.model; act.roll = 0;
     if(p){
-      act.x = p.x; act.z = p.z; act.y = ground(p.x, p.z) + p.up; act.grounded = p.up < .05;
+      act.x = p.x; act.z = p.z; act.y = ground(p.x, p.z) + p.up; act.grounded = p.up < .05 || p.wall > 0;   // a wall run is running, not flying
+      const v = this._velAt(act, this.t, p.p0, p.p1), lead = this._velAt(act, this.t + .1, p.p0, p.p1);
+      act.vNow = v.sp; act.vLead = Math.max(v.sp, lead.sp);       // anim.js eases its own speed in over ~0.12 s: give it the speed 0.1 s ahead
       const o = this.actors[act.id === "A" ? "B" : "A"];
-      let want = act.yaw, f = act.face || p.seg.face;
-      if(f === "move" && p.moving) want = p.dir; else if(f && this.actors[f]) want = Math.atan2(this.actors[f].x - act.x, this.actors[f].z - act.z);
-      else if(o) want = Math.atan2(o.x - act.x, o.z - act.z);
-      if(p.seg.put && this.t - p.seg.t0 < 1e-6) act.yaw = want; else act.yaw += wrapA(want - act.yaw) * Math.min(1, dt * 14);
+      let want = null, f = act.face || p.seg.face;
+      if(f === "move"){ if(v.dir != null && v.sp > .8){ want = v.dir; act.moveHold = this.t + .3; } else if(this.t < (act.moveHold || 0)) want = act.yaw; }
+      if(want == null){ const F = f && f !== "move" && this.actors[f] ? this.actors[f] : o;
+        // facing the other fighter; when they are on top of each other (a pass, a leap over) hold the heading instead of flipping
+        if(F && Math.hypot(F.x - act.x, F.z - act.z) > .9) want = Math.atan2(F.x - act.x, F.z - act.z); else want = act.yaw; }
+      if((p.seg.put && this.t - p.seg.t0 < 1e-6) || act.yawInit == null){ act.yaw = want; act.yawInit = 1; }
+      else { const d = wrapA(want - act.yaw), k = 1 - Math.exp(-dt * 12), mx = 11 * dt; act.yaw += Math.max(-mx, Math.min(mx, d * k)); }   // smooth and at most 11 rad/s
+      if(p.wall > 0){ const W = LAYOUT.wall, side = Math.sign(W.z - act.z) || 1, lx = -Math.sin(act.yaw) * side; act.roll = .42 * p.wall * Math.sign(lx || 1); }
     }
     // Violet rides in the Susanoo's crystal once it has formed past the ribcage
     if(act.id === "B" && this.sus && this.giantsOn && this.susStage >= 2){ const c = this.sus.crystalPos(this._v || (this._v = V(this.T))); act.x = c.x; act.z = c.z; act.y = c.y - .9; act.grounded = true; act.yaw = this.sus.root.rotation.y; }
-    const sp = act.prevX == null || dt <= 0 ? 0 : Math.hypot(act.x - act.prevX, act.z - act.prevZ) / dt; act.prevX = act.x; act.prevZ = act.z;
-    act.speed = lerp(act.speed, Math.min(sp, 14), Math.min(1, dt * 10));
-    m.root.position.set(act.x, act.y, act.z); m.root.rotation.y = act.yaw; m.root.visible = act.vis;
+    act.prevX = act.x; act.prevZ = act.z;
+    act.speed = gaitSpeed(act.vLead != null ? act.vLead : 0);
+    m.root.position.set(act.x, act.y, act.z); m.root.rotation.y = act.yaw; m.root.rotation.z = act.roll || 0; m.root.visible = act.vis;
     if(act.state !== "idle" && this.t >= act.until){ act.state = "idle"; act.ent.blocking = false; }
     if(act.sheatheAt && this.t >= act.sheatheAt){ act.sheatheAt = 0; this._parkSword(act); }
     act.ent.d.atkT += dt;
@@ -752,7 +956,7 @@ export class Director {
     if(!this.d.sus2) return null;
     if(!this.sus){ const t0 = now();
       try{ const S = this.d.sus2, v = S.build(this.scene, S.THEMES[SUS_STYLE.theme] || S.THEMES.purple, () => null, this.lite, { stage, variant: SUS_STYLE.variant });
-        this.sus = v; this.susMod = S; v.root.name = "intro2_susanoo"; this.susPos = { x: LAYOUT.sus[0], z: LAYOUT.sus[1] }; this.susYaw = -PI / 2; this.susMv = null; this.susScale = { from: 1, to: 1, t0: 0, d: 1 };
+        this.sus = v; this.susMod = S; v.root.name = "intro2_susanoo"; this.susPos = { x: LAYOUT.sus[0], z: LAYOUT.sus[1] }; this.susYaw = -PI / 2; this.susMv = null; { const f0 = S.isSux ? S.fit || 1 : 1; this.susScale = { from: f0, to: f0, t0: 0, d: 1 }; v.root.scale.setScalar(f0); }
       }catch(e){ this.errors.push("sus2: " + e.message); this.d.sus2 = null; this.sus = null; }
       this._taskCost(now() - t0); }
     return this.sus;
@@ -800,14 +1004,25 @@ export class Director {
     if(!this.tasks.length || this.tasks[0].at > this.t) return; const k = this.tasks.shift(); const t0 = now(); try{ k.run(); }catch(e){ this.errors.push("task " + k.name + ": " + e.message); } this._taskCost(now() - t0);
   }
   /* switch to the fighters-only finale when susanoo2/bx never arrived (scenes 1-7 are identical in both profiles) */
-  degrade(){ if(this.profile.startsWith("core")) return; this.profile = this.lite ? "core-lite" : "core"; this.C = compile(this.profile); this.ei = this.C.events.findIndex(e => e.t > this.t + 1e-9); if(this.ei < 0) this.ei = this.C.events.length; }
+  degrade(){ if(this.profile.startsWith("core")) return; this.profile = this.lite ? "core-lite" : "core"; this.C = compile(this.profile); this.ei = this.C.events.findIndex(e => e.t > this.t + 1e-9); if(this.ei < 0) this.ei = this.C.events.length; this.sayQ = this.sayQ.filter(e => e.scene < 8); if(this.d.audio && this.d.audio.begin) try{ this.d.audio.begin(this); }catch(e){} }
   /* ------------------------------------------------ the step */
   scaleAt(t){ for(const w of this.C.slows) if(t >= w.t0 && t < w.t1) return w.s; return 1; }
-  update(realDt){
+  /* up46: the timeline follows the music clock. update(realDt) advances the music clock by realDt (tests, seek, the
+     no-audio fallback); advanceTo(mt) is what play() calls with AudioContext time. A long frame is split into steps
+     of at most 1/30 s of timeline so anim.js and the fx never see a huge dt, and the picture catches up with the
+     music instead of falling behind it. */
+  update(realDt){ return this.advanceTo(this.mt + Math.min(.1, Math.max(0, realDt || 0))); }
+  advanceTo(mt){
     if(this.done) return;
+    mt = Math.max(this.mt, Math.min(mt, this.mt + .5));
+    const S = this.C.sync, tgt = Math.min(this.C.dur, S ? S.toT(mt) : this.t + (mt - this.mt));
+    const m0 = this.mt, n = Math.max(1, Math.ceil(Math.max(tgt - this.t, mt - m0) / (1 / 40) - 1e-9));   // steps of at most 1/40 s of music (and of timeline)
+    for(let i = 1; i <= n && !this.done; i++){ const m = m0 + (mt - m0) * i / n, t = i === n ? tgt : S ? Math.min(tgt, S.toT(m)) : this.t + (tgt - this.t) / (n - i + 1); this._step(m - this.mt, t); }
+  }
+  _step(realDt, tNext){
     const t0 = now();
-    realDt = Math.min(.1, Math.max(0, realDt)); this.realT += realDt;
-    this.timeScale = this.scaleAt(this.t); const dt = realDt * this.timeScale; const prev = this.t; this.t = Math.min(this.C.dur, this.t + dt); this.frame++;
+    this.realT += realDt; this.mt += realDt;
+    const prev = this.t; this.t = Math.max(prev, Math.min(this.C.dur, tNext)); const dt = this.t - prev; this.timeScale = realDt > 1e-6 ? dt / realDt : 1; this.frame++;
     // giants scenes need both giants: decide at the start of scene 8 at the latest
     const s8 = this.C.scenes.find(s => s.n === 8); if(s8 && this.t >= s8.t0 - .5 && (!this.d.sus2 || !this.d.bx)) this.degrade();
     // events in (prev, t]
@@ -821,7 +1036,8 @@ export class Director {
     this._updLight();
     this._camera(dt, realDt);
     this._runTasks();
-    if(this.ui.sub && this.t > this.ui.sub.t1) this.ui.sub = null;
+    while(this.sayQ.length && this.sayQ[0].m <= this.mt + 1e-6) this._say(this.sayQ.shift());
+    if(this.ui.sub && this.mt > this.ui.sub.m1) this.ui.sub = null;
     this.ui.flash = Math.max(0, this.ui.flash - realDt / (this.flashD || .5));
     this.stepMs = now() - t0;
     if(this.t >= this.C.dur - 1e-9) this.done = true;
@@ -837,12 +1053,12 @@ export class Director {
       case "wpn": if(A) this._wpn(A, e.op); break;
       case "vis": if(A) A.vis = !!e.on; break;
       case "inj": if(A && this.d.anim && this.d.anim.setInjury) try{ this.d.anim.setInjury(A.model, e.v); }catch(err){} break;
-      case "clash": this.pend.push({ e, att: this.actors[e.att], def: this.actors[e.def], t0: e.t, fired: false }); break;
-      case "hit": this.pend.push({ e, att: this.actors[e.by], def: A, t0: e.t, fired: false, hit: 1 }); break;
+      case "clash": { const att = this.actors[e.att]; this.pend.push({ e, att, def: this.actors[e.def], t0: e.t, at: e.at != null ? e.at : e.t + (STRIKE[att.state] || .085), fired: false }); break; }
+      case "hit": this.pend.push({ e, att: this.actors[e.by], def: A, t0: e.t, at: e.at != null ? e.at : e.t + HIT_DELAY, fired: false, hit: 1 }); break;
       case "cam": break; // shots are evaluated from C.shots
       case "fx": this._fx(e); break;
       case "sfx": this.cue(e.name, e); break;
-      case "say": this.ui.sub = { who: e.who, text: e.text, t0: e.t, t1: e.t + e.d }; this.cue("voice", { id: e.id, d: e.d }); break;
+      case "say": if(!e.drop){ if(e.m != null && e.m > this.mt + 1e-6){ this.sayQ.push(e); this.sayQ.sort((a, b) => a.m - b.m); } else this._say(e); } break;
       case "slow": break;
       case "light": this.light.from = Object.assign({}, this.light.cur); this.light.to = LIGHTS[e.preset] || LIGHTS.dusk; this.light.t0 = e.t; this.light.d = Math.max(.01, e.d); break;
       case "shake": this.shake = Math.max(this.shake, e.amp); break;
@@ -856,12 +1072,13 @@ export class Director {
       case "end": break;
     }
   }
+  _say(e){ this.ui.sub = { who: e.who, text: e.text, t0: e.t, m0: this.mt, m1: this.mt + (e.md || e.d), id: e.id }; if(e.id) this.cue("voice", { id: e.id, d: e.d }); }
   get pend(){ return this._pend || (this._pend = []); }
   _pending(){
-    for(const p of this.pend){ if(p.fired) continue;
-      const strike = p.att ? (p.att.state === "idle" ? (STRIKE[p.e.state] || .085) : this.strikeOf(p.att)) : .085;
-      if(p.strike == null && p.att && (p.att.clip || this.frame - (p.f0 || (p.f0 = this.frame)) > 2)) p.strike = strike;
-      if(this.t - p.t0 + 1e-9 >= (p.strike != null ? p.strike : strike)){ p.fired = true; p.fireT = this.t; p.fireFrame = this.frame; this._impact(p); } }
+    for(const p of this.pend){ if(p.fired) continue; const a = p.att;
+      // once anim.js has picked the clip, line its strike frame up with the anchor (a shift of a few ms: clips share strike times)
+      if(!p.aligned && a && a.clip && a.state !== "idle" && this.t - a.st0 < .5){ const sh = p.at - (a.st0 + this.strikeOf(a)); if(Math.abs(sh) < .08){ a.st0 += sh; a.until += sh; } p.aligned = true; }
+      if(this.t + 1e-9 >= p.at){ p.fired = true; p.fireT = this.t; p.fireFrame = this.frame; p.st0 = a ? a.st0 : p.t0; this._impact(p); } }
     if(this.pend.length > 8) this._pend = this.pend.filter(p => !p.fired);
   }
   _impact(p){
@@ -870,24 +1087,24 @@ export class Director {
       this.bladePt(a, .7, P); d.model.parts && d.model.parts.torso ? d.model.parts.torso.getWorldPosition(q) : q.set(d.x, d.y + CHEST_Y, d.z); P.lerp(q, .6);
       d.ent.hp = Math.max(5, d.ent.hp - (e.kind === "heavy" ? 12 : 5)); this.setState(d, e.react, e.d);
       this._sparks(P, e.kind === "cut" ? 14 : 8, e.kind === "cut" ? [1, .35, .25] : [1, .85, .6], 4); this._dustAt(d.x, d.y, d.z, 5, 1.2);
-      this.shake = Math.max(this.shake, e.shake); this.cue(e.kind === "cut" ? "cut" : e.kind === "kick" ? "kick" : e.kind === "heavy" ? "impact" : "punch", { id: "hit@" + e.t.toFixed(2) });
-      this.impacts.push({ id: "hit@" + e.t.toFixed(2), t: this.t, frame: this.frame, kind: e.kind, att: a.id, clip: a.clip, t0: p.t0 });
+      this.shake = Math.max(this.shake, e.shake); this.cue(hitSnd(e.kind), { id: "hit@" + e.t.toFixed(2) });
+      this.impacts.push({ id: "hit@" + e.t.toFixed(2), t: this.t, mt: this.mt, frame: this.frame, kind: e.kind, att: a.id, clip: a.clip, t0: p.t0, st0: p.st0, at: p.at });
       this.cue("pain", { a: d.id }); return;
     }
     this.bladePt(a, .66, P); this.bladePt(d, .66, q); P.lerp(q, .5);
-    this.impacts.push({ id: e.id, t: this.t, frame: this.frame, kind: e.kind, att: a.id, clip: a.clip, defClip: d.clip, t0: p.t0, pt: [P.x, P.y, P.z] });
+    this.impacts.push({ id: e.id, t: this.t, mt: this.mt, frame: this.frame, kind: e.kind, att: a.id, clip: a.clip, defClip: d.clip, t0: p.t0, st0: p.st0, at: p.at, pt: [P.x, P.y, P.z] });
     d.ent.hp = Math.max(10, d.ent.hp - e.hp);
     const big = e.big, hot = { draw: [1, .9, .6], parry: [1, .95, .8], heavy: [1, .7, .35], shock: [1, .6, .3], bind: [1, .75, .4], blast: [1, .55, .9], crater: [1, .5, .25] }[e.kind] || [1, .88, .55];
     this._sparks(P, big ? 46 : e.kind === "fist" || e.kind === "kick" || e.kind === "aerialKick" ? 6 : 20, hot, big ? 9 : 6);
     if(big){ this._ringAt(P.x, Math.max(ground(P.x, P.z) + .05, P.y - 1.2), P.z, 7, a.L.col); this.world.flashL.position.copy(P); this.world.flashL.color.set(a.L.col); this.world.flashL.intensity = 5; }
     this.shake = Math.max(this.shake, e.shake || .12);
-    const snd = { fist: "block", kick: "block", aerialKick: "block", draw: "iai", bind: "bind", blast: "boom", crater: "boom", shock: "clangHeavy", heavy: "clangHeavy", heavy2: "clangHeavy", guardBreak: "clangHeavy" }[e.kind] || "clang";
+    const snd = SND_OF[e.kind] || "clang";
     this.cue(snd, { id: e.id, v: big ? 1 : .8 }); this.cue("grunt", { a: a.id });
   }
   /* ------------------------------------------------ giant commands */
   _susCmd(e){
     if(e.cmd === "stage"){ const v = this._susEnsure(e.n); if(!v) return; this.susStage = e.n; this.giantsOn = true;
-      if(e.grow){ this.susScale = { from: v.root.scale.x || 1, to: SUS_STYLE.scale, t0: this.t, d: e.grow }; }
+      if(e.grow){ this.susScale = { from: v.root.scale.x || 1, to: this.susMod && this.susMod.isSux ? (this.susMod.fit || 1) : SUS_STYLE.scale, t0: this.t, d: e.grow }; }
       this._ringAt(this.susPos.x, ground(this.susPos.x, this.susPos.z) + .1, this.susPos.z, 4 + e.n * 3, "#a060ff"); this._chakraBurst(this.actors.B, 30 + e.n * 12, [.66, .4, 1]);
       this.world.chakL.position.set(this.susPos.x, 6 + e.n * 2, this.susPos.z); }
     else if(e.cmd === "play" && this.sus){ const A = this.susMod.ANIMS[this.susStage] || {}; this.sus.play(A[e.anim] || e.anim, 1, e.d || 1); if(e.anim === "move") this.susMv = { t0: this.t, d: e.d || 1, x0: this.susPos.x, z0: this.susPos.z, x1: this.susPos.x - 4, z1: this.susPos.z }; }
@@ -918,12 +1135,12 @@ export class Director {
     this._dustAt(P.x, ground(P.x, P.z), P.z, big ? 60 : 36, big ? 14 : 9, true); this._debris(P.x, ground(P.x, P.z) + 1, P.z, big ? 24 : 12, big ? 22 : 14);
     this.world.flashL.position.copy(P); this.world.flashL.color.set(e.kind === "final" ? "#ffffff" : "#ffb070"); this.world.flashL.intensity = big ? 9 : 5;
     this.shake = Math.max(this.shake, e.shake || .3);
-    this.impacts.push({ id: e.id, t: this.t, frame: this.frame, kind: e.kind, giant: 1 });
+    this.impacts.push({ id: e.id, t: this.t, mt: this.mt, frame: this.frame, kind: e.kind, giant: 1 });
     this.cue(e.kind === "final" ? "finalBoom" : "giantClash", { id: e.id, v: 1 });
     if(e.kind === "final"){ if(this.fx.orb) this.fx.orb.until = 0; this._shock(P); }
   }
   /* ------------------------------------------------ audio cues (logged for the tests; audio plays them when it can) */
-  cue(name, o = {}){ const c = { name, t: this.t, frame: this.frame, id: o.id || null, a: o.a || null }; this.cues.push(c); if(this.d.audio) try{ this.d.audio.cue(name, o, this); }catch(e){} }
+  cue(name, o = {}){ const c = { name, t: this.t, mt: this.mt, frame: this.frame, id: o.id || null, a: o.a || null }; this.cues.push(c); if(this.d.audio) try{ this.d.audio.cue(name, o, this); }catch(e){} }
 }
 
 /* ---------------------------------------------------------------- FX (all pooled: built once, reused, disposed once) */
@@ -1083,7 +1300,7 @@ Object.assign(Director.prototype, {
     const [n, part] = String(name).split(".");
     const A = this.actors[n];
     if(A){ o.base.set(A.x, A.y, A.z); o.yaw = A.yaw; o.h = 1.8; if(part === "head"){ const h = A.model.parts && A.model.parts.head; if(h){ h.updateWorldMatrix(true, false); h.getWorldPosition(o.p); o.p.y += .1; } else o.p.set(A.x, A.y + HEAD_Y, A.z); } else o.p.set(A.x, A.y + CHEST_Y, A.z); return o; }
-    if(n === "mid" || n === "clash"){ const a = this.actors.A, b = this.actors.B; o.base.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); o.p.copy(o.base); o.p.y += n === "clash" ? 1.25 : 1.05; o.yaw = Math.atan2(b.x - a.x, b.z - a.z) + PI / 2; o.h = 1.8;
+    if(n === "mid" || n === "clash"){ const a = this.actors.A, b = this.actors.B; o.base.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); o.p.copy(o.base); o.p.y += n === "clash" ? 1.25 : 1.05; o.yaw = this._midYaw(Math.atan2(b.x - a.x, b.z - a.z) + PI / 2); o.h = 1.8;
       if(n === "clash"){ const q = this.bladePt(a, .7, this._cq || (this._cq = V(T))), q2 = this.bladePt(b, .7, this._cq2 || (this._cq2 = V(T))); o.p.copy(q).lerp(q2, .5); } return o; }
     const F = this.fox, S = this.sus;
     if(n === "fox" && F){ const r = F.root; o.base.copy(r.position); o.yaw = r.rotation.y; o.h = F.H; if(part === "head"){ const mp = F.f.mouthPos ? F.f.mouthPos(o.p) : o.p.copy(r.position).setY(r.position.y + F.H * .7); o.p.y += 1.5; } else if(part === "tails"){ o.p.set(r.position.x - Math.sin(r.rotation.y) * F.H * .45, r.position.y + F.H * .6, r.position.z - Math.cos(r.rotation.y) * F.H * .45); } else o.p.set(r.position.x, r.position.y + F.H * .5, r.position.z); return o; }
@@ -1094,7 +1311,15 @@ Object.assign(Director.prototype, {
     if(fb){ return this._tgt(fb.id, o); }
     o.base.set(LAYOUT.basin[0], ground(LAYOUT.basin[0], LAYOUT.basin[1]), LAYOUT.basin[1]); o.p.copy(o.base); o.p.y += 8; o.yaw = 0; o.h = 16; return o;
   },
-  _evalShot(sh, out, look){
+  /* up46: the pair's axis is a line, not a direction: when the fighters swap sides (a cross, a leap over) the raw
+     angle flips by 180 degrees and every orbit/low/close shot on "mid" whipped round in one frame. Within a shot the
+     axis is followed smoothly and the side never flips; a new shot (a cut) takes the authored side again. */
+  _midYaw(raw){ const S = this._mid || (this._mid = { shot: null, y: raw, t: -1 });
+    if(S.shot !== this._curShot){ S.shot = this._curShot; S.y = raw; S.t = this.t; return raw; }
+    if(S.t === this.t) return S.y;
+    let d = wrapA(raw - S.y); if(Math.abs(d) > PI / 2) d = wrapA(d - PI);   // nearest of raw and raw + 180
+    const dt = Math.max(0, this.t - S.t); S.t = this.t; S.y += d * (1 - Math.exp(-dt * 6)); return S.y; },
+  _evalShot(sh, out, look){ this._curShot = sh;
     const s = sh.spec, k = cl((this.t - sh.t0) / Math.max(.01, sh.t1 - sh.t0)), q = sm(k), T = this.T;
     const tg = this._tgt(s.tgt || "mid", this._tg || (this._tg = { p: V(T), base: V(T), yaw: 0, h: 1.8 }));
     const fov = s.fov || 50; let at = null;
@@ -1168,6 +1393,8 @@ Object.assign(Director.prototype, {
    Every cue the director fires is synthesized on the spot (no downloads), so SFX land on the exact frame of the
    anim event that caused them. The recorded voice lines and a few recorded hits from intro/ are used when they
    decode; anything missing falls back to synthesis or silence. Volume follows Settings (muted / master / sfx). */
+/* taiko pattern per music section: which 8th notes of a bar (8 steps from the section's first beat) get a drum */
+const PATTERN = { calm: [], fight: [0, 3, 4], chase: [0, 2, 4, 6], build: [0, 3, 4, 6, 7], peak: [0, 2, 3, 4, 6, 7], chakra: [0], rise: [0, 4], rise2: [0, 2, 4, 6], giants: [0, 3, 4, 7], final: [0] };
 export class I2Audio {
   constructor(settings, base){
     this.s = settings || {}; this.base = base; this.buf = {}; this.ok = false; this.music = null; this.nodes = new Set();
@@ -1186,14 +1413,26 @@ export class I2Audio {
   _env(g, t, a, peak, d){ g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0005, t + a + d); }
   _noise(t, d, f, q, peak, type = "bandpass", f2){ const s = this.ac.createBufferSource(), fl = this.ac.createBiquadFilter(), g = this.ac.createGain(); s.buffer = this.noise; fl.type = type; fl.frequency.setValueAtTime(f, t); if(f2) fl.frequency.exponentialRampToValueAtTime(f2, t + d); fl.Q.value = q; s.connect(fl); fl.connect(g); g.connect(this.bus); this._env(g, t, .004, peak, d); s.start(t, Math.random()); s.stop(t + d + .1); }
   _tone(t, d, f, peak, type = "sine", f2){ const o = this.ac.createOscillator(), g = this.ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if(f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); o.connect(g); g.connect(this.bus); this._env(g, t, .005, peak, d); o.start(t); o.stop(t + d + .1); }
-  _buf(n, v = 1, rate = 1){ const b = this.buf[n]; if(!b) return false; const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; s.connect(g); g.connect(this.bus); s.start(this._t()); return true; }
+  _buf(n, v = 1, rate = 1, at){ const b = this.buf[n]; if(!b) return false; const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; s.connect(g); g.connect(this.bus); s.start(at || this._t()); return true; }
   metal(t, v, base){ for(const [f, d] of [[base, .5], [base * 2.76, .35], [base * 5.4, .2], [base * 8.9, .12]]) this._tone(t, d, f, .12 * v, "triangle"); this._noise(t, .08, 4200, 1.2, .5 * v); }
   boom(t, v, f = 70){ this._tone(t, 1.2, f, .9 * v, "sine", 28); this._noise(t, 1.4, 900, .7, .6 * v, "lowpass", 90); }
-  cue(name, o = {}, dir){
-    if(!this.ok) return; this.out.gain.value = this.vol(); if(!this.out.gain.value) return;
-    const t = this._t(), v = o.v == null ? 1 : o.v, slow = dir && dir.timeScale < 1 ? .8 : 1;
+  /* ---- up46: the music clock. t0 = AudioContext time of music second 0, set once the context runs. Impact sounds
+     (the sync map's anchors) and the recorded lines (the talk schedule) are queued on the audio clock 0.25 s ahead,
+     so they land on their beat whatever the frame rate; the director's own cue for the same impact is then skipped. */
+  begin(dir){ this.dir = dir; this.sync = dir && dir.C && dir.C.sync; this.pre = this.pre || new Set();   // called again after Director.degrade (new timeline): what is already queued stays queued
+    this.q = []; if(this.sync) for(const a of this.sync.anchors) if(a.snd) this.q.push({ m: a.m, key: a.id, name: a.snd, o: { id: a.id, v: a.big ? 1 : .8 } });
+    if(dir && dir.C.talk) for(const e of dir.C.talk) if(e.id) this.q.push({ m: e.m, key: "voice:" + e.id, name: "voice", o: { id: e.id } });
+    this.q = this.q.filter(c => !this.pre.has(c.key)); this.q.sort((a, b) => a.m - b.m); this.qi = 0; this.sync0(); }
+  sync0(){ if(this.dir && this.t0 == null && this.running) this.t0 = this.ac.currentTime + .03 - this.dir.mt; }
+  /* music seconds now, or null when the audio clock can't drive (blocked, missing, closed): the caller uses its timer */
+  clock(){ if(!this.ok || !this.dir) return null; this.sync0(); return this.t0 != null && this.running ? Math.max(0, this.ac.currentTime - this.t0) : null; }
+  keyOf(name, o){ return name === "voice" ? "voice:" + o.id : o.id; }
+  cue(name, o = {}, dir, when){
+    if(!this.ok) return; const k = this.keyOf(name, o); if(when == null && k && this.pre && this.pre.has(k)) return;   // already queued on the beat
+    this.out.gain.value = this.vol(); if(!this.out.gain.value) return;
+    const t = when != null ? Math.max(this._t(), when) : this._t(), v = o.v == null ? 1 : o.v, slow = dir && dir.timeScale < 1 ? .8 : 1;
     switch(name){
-      case "clang": if(!this._buf(Math.random() < .5 ? "clang1" : "clang2", .9 * v, slow)) this.metal(t, v, 820 + Math.random() * 160); break;
+      case "clang": if(!this._buf(Math.random() < .5 ? "clang1" : "clang2", .9 * v, slow, t)) this.metal(t, v, 820 + Math.random() * 160); break;
       case "clangHeavy": this.metal(t, v, 560); this._noise(t, .25, 1200, .8, .4 * v); break;
       case "iai": this._noise(t, .18, 2800, 2, .3, "bandpass", 7000); this.metal(t + .02, v, 980); break;
       case "bind": this.metal(t, v, 640); this._noise(t, .5, 1800, 4, .25); break;
@@ -1201,12 +1440,12 @@ export class I2Audio {
       case "kick": this._tone(t, .16, 110, .6 * v, "sine", 50); this._noise(t, .08, 1200, .8, .45 * v); break;
       case "cut": this._noise(t, .12, 3800, 3, .4 * v, "bandpass", 1500); break;
       case "impact": case "land": this._tone(t, .25, 90, (name === "land" ? .35 : .7) * v, "sine", 40); this._noise(t, .2, 500, .8, .3 * v, "lowpass"); break;
-      case "boom": case "explode": if(!this._buf("boom", v)) this.boom(t, v); break;
+      case "boom": case "explode": if(!this._buf("boom", v, 1, t)) this.boom(t, v); break;
       case "giantStep": this.boom(t, .5 * v, 48); break;
       case "giantClash": this.boom(t, v, 60); this.metal(t, .6 * v, 300); break;
       case "finalBoom": this.boom(t, 1.2, 40); this._noise(t, 3, 300, .5, .7, "lowpass", 60); break;
-      case "dash": if(!this._buf("dash", .7)) this._noise(t, .3, 900, .9, .3, "bandpass", 2600); break;
-      case "whooshBig": if(!this._buf("whoosh", .9, .7)) this._noise(t, .6, 300, .8, .5, "bandpass", 1200); break;
+      case "dash": if(!this._buf("dash", .7, 1, t)) this._noise(t, .3, 900, .9, .3, "bandpass", 2600); break;
+      case "whooshBig": if(!this._buf("whoosh", .9, .7, t)) this._noise(t, .6, 300, .8, .5, "bandpass", 1200); break;
       case "sheath": this._noise(t, .2, 5000, 4, .15, "bandpass", 2400); this._tone(t + .18, .08, 1400, .08, "triangle"); break;
       case "kunai": this._noise(t, .15, 6000, 3, .15); break;
       case "rock": this._noise(t, .5, 400, .6, .5, "lowpass", 120); break;
@@ -1216,16 +1455,16 @@ export class I2Audio {
       case "charge": case "susCharge": case "foxCharge": case "bombCharge": { const d = o.d || 1.6; this._tone(t, d, 70, .25, "sawtooth", 220); this._noise(t, d, 300, 2, .15, "bandpass", 2400); break; }
       case "susStage": this.boom(t, .5 + .1 * (o.n || 1), 55 - (o.n || 1) * 4); this._tone(t, .9, 440 * (1 + (o.n || 1) * .25), .06, "triangle"); break;
       case "foxRise": case "roar": this._tone(t, 1.6, 90, .5, "sawtooth", 50); this._noise(t, 1.8, 300, .6, .6, "lowpass", 120); break;
-      case "fire": if(!this._buf("fire", .9)) this._noise(t, 1.2, 600, .6, .5, "lowpass", 2000); break;
+      case "fire": if(!this._buf("fire", .9, 1, t)) this._noise(t, 1.2, 600, .6, .5, "lowpass", 2000); break;
       case "flicker": this._noise(t, .1, 3000, 2, .2); break;
-      case "shroud": if(!this._buf("crackle", .7)) this._noise(t, 1.5, 1400, 1, .2); break;
+      case "shroud": if(!this._buf("crackle", .7, 1, t)) this._noise(t, 1.5, 1400, 1, .2); break;
       case "volley": for(let i = 0; i < 6; i++) this._noise(t + i * .07, .12, 2600, 3, .2, "bandpass", 900); break;
       case "boltHit": this._tone(t, .3, 120, .3, "sine", 50); break;
       case "waveSlash": this._noise(t, .9, 600, 1.4, .6, "bandpass", 3000); break;
       case "bombFire": this._tone(t, .7, 200, .5, "sawtooth", 40); break;
       case "scrape": this._noise(t, o.d || 1.2, 2400, 6, .12); break;
       case "grunt": case "pain": { const who = o.a === "B" ? "b_" : "a_"; this._buf(who + (name === "pain" ? "pain" : Math.random() < .5 ? "grunt1" : "grunt2"), .55); break; }
-      case "voice": this._buf(o.id, 1); break;
+      case "voice": this._buf(o.id, 1, 1, t); break;
       case "music": this.setMusic(o.sec); break;
     }
   }
@@ -1237,9 +1476,19 @@ export class I2Audio {
     const P = { calm: [55, .05, 0], fight: [65.4, .07, 2], chase: [73.4, .07, 2.6], build: [61.7, .08, 2.2], peak: [58.3, .09, 3], chakra: [49, .08, 1.4], rise: [46.2, .09, 1.6], rise2: [43.7, .1, 1.8], giants: [41.2, .11, 2.4], final: [36.7, .12, 1] }[sec] || [55, .06, 1];
     const g = this.ac.createGain(), o = []; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(P[1], t + 1.5); g.connect(this.bus);
     for(const k of [1, 1.5, 2.01]){ const x = this.ac.createOscillator(); x.type = k === 1 ? "sawtooth" : "sine"; x.frequency.value = P[0] * k; const f = this.ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 600; x.connect(f); f.connect(g); x.start(t); o.push(x); }
-    this.music = { g, o, rate: P[2], next: t + .5 };
+    const pat = PATTERN[sec] || [0, 4], m0 = this.dir ? this.dir.mt : 0, q = this.sync ? this.sync.beat : .36;
+    this.music = { g, o, rate: P[2], pat, start: Math.round(m0 / q) * q, k: null };
   }
-  tick(){ const m = this.music; if(!this.ok || !m || !m.rate) return; const t = this.ac.currentTime; while(m.next < t + .2){ this._tone(m.next, .35, 70, .35 * this.vol(), "sine", 40); this._noise(m.next, .12, 300, .8, .12 * this.vol(), "lowpass"); m.next += 1 / m.rate; } }
+  tick(){
+    if(!this.ok) return; const now = this.clock(); if(now == null) return; const ahead = now + .6;   // queue 0.6 s ahead: a frame hitch shorter than that never makes an impact late
+    while(this.q && this.qi < this.q.length && this.q[this.qi].m <= ahead){ const c = this.q[this.qi++]; if(c.m < now - .03) continue;   // past (a seek): the director plays it
+      this.pre.add(c.key); this.cue(c.name, c.o, this.dir, this.t0 + c.m); }
+    const m = this.music; if(!m || !m.rate || !this.sync) return; const g = this.sync.grid;
+    if(m.k == null) m.k = Math.ceil((Math.max(now, m.start) - 1e-6) / g);
+    for(; m.k * g <= ahead; m.k++){ const step = ((m.k - Math.round(m.start / g)) % 8 + 8) % 8; if(!m.pat.includes(step)) continue;
+      const at = this.t0 + m.k * g, acc = step === 0 ? 1 : .7;
+      this._tone(at, .35, step === 0 ? 62 : 74, .35 * acc * this.vol(), "sine", 38); this._noise(at, .12, 300, .8, .12 * acc * this.vol(), "lowpass"); }
+  }
   close(){ try{ if(this.music) this.music.o.forEach(o => o.stop()); }catch(e){} try{ this.ac && this.ac.close(); }catch(e){} this.ok = false; }
 }
 
@@ -1279,13 +1528,15 @@ export function play(ctx, done){
   catch(e){ root.remove(); D.body.classList.remove("introOn"); done && done(); return null; }
   try{ R.outputColorSpace = T.SRGBColorSpace; R.setPixelRatio(Math.min(W.devicePixelRatio || 1, lite ? 1 : 1.5)); if(!lite && R.shadowMap){ R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; } }catch(e){}
   const audio = new I2Audio(ctx.settings, base);
-  if(audio.ok){ audio.load(["clang1", "clang2", "boom", "dash", "whoosh", "fire", "crackle", "dl1b", "dl2b", "dl5b", "dl6b", "dl7b"]); const st = () => { snd.style.display = audio.running || ended ? "none" : ""; }; try{ audio.ac.onstatechange = st; }catch(e){} st(); }
+  if(audio.ok){ audio.load(["clang1", "clang2", "boom", "dash", "whoosh", "fire", "crackle", "dl1b", "dl2b", "dl3b", "dl4b", "dl5b", "dl6b", "dl7b", "dl8b"]); const st = () => { snd.style.display = audio.running || ended ? "none" : ""; }; try{ audio.ac.onstatechange = st; }catch(e){} st(); }
   snd.addEventListener("click", e => { e.stopPropagation(); audio.resume(); });
   // ---------------- modules: anim (already booted by game.js), swords, the fox, the Susanoo
   const mods = { anim: W.__slA2 || null, eqm: null, bx: null, sus2: null };
   const pG3 = Promise.resolve().then(() => ctx.loadG3 ? ctx.loadG3() : null).then(g => g && g.loadEqm ? g.loadEqm() : null).then(m => { mods.eqm = m; }).catch(e => console.warn("intro2 swords", e));
   const pBx = Promise.resolve().then(() => ctx.loadBx ? ctx.loadBx() : null).then(m => { mods.bx = m && m.buildBx ? m : null; }).catch(e => console.warn("intro2 fox", e));
-  const pSus = (W.__slSusanoo2 === false ? Promise.resolve(null) : ctx.loadSus2 ? Promise.resolve().then(() => ctx.loadSus2()) : import(new URL("susanoo2.js" + (() => { try{ return new URL(import.meta.url).search; }catch(e){ return ""; } })(), import.meta.url).href))
+  // up46: window.__slSusanoo2 === false turns the remodel off: the giant Susanoo is then the game's original (sux.js)
+  const pSus = sus2Off(W) ? Promise.resolve().then(() => ctx.loadSux ? ctx.loadSux() : null).then(m => { mods.sus2 = suxAdapter(m, T); }).catch(e => console.warn("intro2 sux", e))
+    : (ctx.loadSus2 ? Promise.resolve().then(() => ctx.loadSus2()) : import(new URL("susanoo2.js" + (() => { try{ return new URL(import.meta.url).search; }catch(e){ return ""; } })(), import.meta.url).href))
     .then(m => { if(m && m.build){ m.setDeps && m.setDeps({ T3: T, softDot: ctx.softDot }); mods.sus2 = m; } }).catch(e => console.warn("intro2 susanoo2", e));
   const wait = s => new Promise(r => setTimeout(r, s * 1000));
   let dir = null, raf = 0, last = 0, ended = false, finished = false, slowFrames = 0, quality = 1;
@@ -1298,7 +1549,7 @@ export function play(ctx, done){
   const frame = ts => {
     raf = 0; if(finished) return;
     const now2 = ts || (W.performance ? performance.now() : Date.now()); const realDt = last ? Math.min(.1, (now2 - last) / 1000) : 1 / 60; last = now2;
-    try{ dir.update(realDt); if(dir.wantCompile && R.compile){ dir.wantCompile = false; try{ R.compile(dir.scene, dir.cam); }catch(e){} } audio.tick(); R.render(dir.scene, dir.cam); ui(); }catch(e){ console.warn("intro2 frame", e); return end(true); }
+    try{ audio.tick(); const mc = audio.clock(); if(mc != null && Math.abs(mc - dir.mt) < 1.5) dir.advanceTo(mc); else { dir.update(realDt); if(mc != null) audio.t0 = audio.ac.currentTime - dir.mt; } if(dir.wantCompile && R.compile){ dir.wantCompile = false; try{ R.compile(dir.scene, dir.cam); }catch(e){} } R.render(dir.scene, dir.cam); ui(); }catch(e){ console.warn("intro2 frame", e); return end(true); }
     // runtime fallback: sustained slow frames drop resolution, then shadows and half the particles
     if(realDt > .05){ if(++slowFrames > 45 && quality > 0){ quality--; slowFrames = 0; degradeQuality(); } } else slowFrames = Math.max(0, slowFrames - 1);
     if(dir.done) return end(false);
@@ -1314,7 +1565,7 @@ export function play(ctx, done){
     // modules that arrive late are picked up before the scene that needs them
     pBx.then(() => { if(dir && !dir.d.bx && mods.bx) dir.d.bx = mods.bx; }); pSus.then(() => { if(dir && !dir.d.sus2 && mods.sus2) dir.d.sus2 = mods.sus2; });
     pG3.then(() => { if(dir && !dir.d.eqm && mods.eqm) for(const a of ACTORS){ const A = dir.actors[a]; dir.d.eqm = mods.eqm; try{ mods.eqm.attach(A.model, { id: A.wid }, A.wid); }catch(e){} } });
-    resize(); handle.LEN = dir.C.realDur;
+    resize(); handle.LEN = dir.C.realDur; audio.begin(dir);
     if(rec){ W.__intro2 = { dir, LEN: dir.C.realDur, go(t){ while(dir.t < t && !dir.done) dir.update(1 / 30); }, frame(dt){ dir.update(dt || 1 / 30); R.render(dir.scene, dir.cam); ui(); return canvas.toDataURL ? canvas.toDataURL("image/jpeg", .9) : null; } }; return; }
     const at = parseFloat(q.get("introAt")); if(at > 0) while(dir.t < at && !dir.done) dir.update(1 / 30);
     raf = requestAnimationFrame(frame);

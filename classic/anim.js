@@ -19,8 +19,24 @@
 //
 // Flag: window.__slAnimV2 = false (or localStorage slAnimV2 = "0") turns V2 off; it fades out over 0.3 s and the
 // original animation takes over. Any exception inside V2 falls back to the original pose for that model.
+//
+// up47 (a2.3): locomotion source switch + fixes.
+//   Movement style: "classic" = the original animator E's walk / run / ninja run / jump / fall / land / idle (the
+//   pre-up32 movement, byte-identical source in game.js since m16) is the locomotion layer; V2 still layers attacks,
+//   block, cast, throw, dodge, hit reactions, deaths and injuries on top. "new" = the V2 locomotion of a2.2.
+//   Chosen per frame: SL.introActive -> new (the intro is choreographed for it); window.__slOldMove === true ->
+//   classic; === false -> new; otherwise the module default (setLoco; "new" here, mv.js makes "classic" the game
+//   default and drives the Settings toggle). Classic walks clean on hurt legs (window.__slLimp=true adds the limp
+//   overlay there too); New limps (window.__slLimp=false turns limp visuals off in both). Low HP no longer makes anyone limp (window.__slLowHpLimp=true restores it).
+//   Fixes: inertial blend kept a stale joint velocity after a discontinuity, so a joint kept drifting and then sat
+//   at a wrong angle for as long as the target stayed still (the "frozen" knee / sideways forearm); joint limits
+//   (no backward elbow or knee, no sideways forearm unless the arm is raised); NaN guard; elbow/knee/hand local
+//   positions held at their rest offsets (re-captured when g3d swaps the body); remote players' grounded flag
+//   debounced (stairs no longer flash the air pose); the local player settles to idle when the body stops moving
+//   while the game still reports speed (movement locked). lastAnim(model) lets mv.js spot a model the game stopped
+//   animating (menus, exam freezes) and settle it to idle on the ground.
 
-export const VERSION = "a2.2";
+export const VERSION = "a2.3";
 const TAU = Math.PI * 2, PI = Math.PI;
 
 /* ------------------------------------------------------------------ channels */
@@ -58,7 +74,13 @@ try { LSOFF = !!(globalThis.localStorage && globalThis.localStorage.getItem("slA
 const FLAG = () => globalThis.__slAnimV2 !== false && !LSOFF && !DISABLED;
 let DISABLED = false, ERRS = 0, MW = FLAG() ? 1 : 0, MWT = now(), WASON = MW > 0;
 const TRACK = [];                                   // WeakRefs to model states (for the fade-out cleanup)
-export const stats = { frames: 0, models: 0, errors: 0, lastErr: "", posts: 0, absorbed: 0 };
+export const stats = { frames: 0, models: 0, errors: 0, lastErr: "", posts: 0, absorbed: 0, restFix: 0, nanFix: 0, clamped: 0, stalls: 0, classic: 0 };
+/* ------------------------------------------------------------------ locomotion source (up47) */
+let LOCO = "new";
+function locoNow(){
+  try { const g = globalThis.SL; if(g && g.introActive) return "new"; } catch (e) {}
+  const f = globalThis.__slOldMove; return f === true ? "classic" : f === false ? "new" : LOCO;
+}
 function on(){
   const tgt = FLAG() ? 1 : 0, t = now(), dt = cl((t - MWT) / 1000, 0, .25); MWT = t;
   if(MW !== tgt){ MW = tgt > MW ? Math.min(1, MW + dt / .3) : Math.max(0, MW - dt / .3); if(dt === 0 && tgt === 0 && !WASON) MW = 0; }
@@ -608,7 +630,8 @@ function step(S, dt, H, m){
 
   // ---- compose the target pose
   const out = S.raw;
-  locomotion(S, out, dt, st, grounded, swordOut);
+  if(S.loco === "classic" && st !== "dead" && st !== "hurt" && st !== "stunned"){ locoClassic(S, out, dt, st); stats.classic++; }
+  else locomotion(S, out, dt, st, grounded, swordOut);  // reactions and deaths keep the V2 base they were built on (the original has its own and they would double up)
   actionLayer(S, out, dt, st, grounded);
   reactLayer(S, out, dt, st, ent);
   injuryLayer(S, out, dt, st);
@@ -686,7 +709,8 @@ function actTime(S){
 function locomotion(S, o, dt, st, grounded, swordOut){
   const sp = S.spd, g = Math.min(1, sp / 6), s7 = sm(5.8, 7.2, sp) * (1 - .7 * Math.max(S.inj.legL, S.inj.legR, S.hpSev * .6)), t = S.clock;
   const back = S.fwd < -.35, latA = cl(S.lat, -1, 1);
-  const limpL = Math.max(S.inj.legL, S.hpSev * .55), limpR = S.inj.legR, limp = Math.max(limpL, limpR);
+  const LO = globalThis.__slLimp === false ? 0 : 1;
+  const limpL = Math.max(S.inj.legL, globalThis.__slLowHpLimp === true ? S.hpSev * .55 : 0) * LO, limpR = S.inj.legR * LO, limp = Math.max(limpL, limpR);
   // uneven gait: the stride hurries through the stance on the bad leg (phase warp) instead of a symmetric swing
   const lside = limpL >= limpR ? 1 : -1;
   if(dt > 0) S.ph += dt * (3 + sp * 1.5) * (back ? -1 : 1);
@@ -787,6 +811,23 @@ function locomotion(S, o, dt, st, grounded, swordOut){
       o[C.Lsx] += -.35 * w; o[C.Rsx] += -.35 * w; o[C.hdx] += .12 * w; o[C.bsy] += -.06 * w;
     }
   }
+}
+
+// classic: the original animator's pose (read right after it ran) is the locomotion layer. Channels the original
+// never writes stay at rest. Only real leg injuries add a limp, as an overlay that keeps the original stride.
+function locoClassic(S, o, dt, st){
+  const B = S.base;
+  for(let c = 0; c < N; c++) o[c] = BASEW[c] === 2 || (BASEW[c] === 1 && S.blk) ? B[c] : 0;
+  o[C.by] = 0;                                                                              // the original's dodge spin: V2 dodges roll instead
+  const LO = globalThis.__slLimp === true && st !== "dead" ? 1 : 0, limpL = S.inj.legL * LO, limpR = S.inj.legR * LO, limp = Math.max(limpL, limpR);   // classic: no limp unless __slLimp === true
+  if(limp <= 0) return;
+  const mv = sm(.15, 1.3, S.spd), idle = 1 - mv, lside = limpL >= limpR ? 1 : -1;
+  o[C.Llx] *= 1 - .35 * limpL * mv; o[C.Rlx] *= 1 - .35 * limpR * mv;
+  o[C.Lkx] *= 1 - .5 * limpL * mv; o[C.Rkx] *= 1 - .5 * limpR * mv;
+  const stanceBad = cl(-(lside > 0 ? o[C.Llx] : o[C.Rlx]) / .6, 0, 1);
+  o[C.bpy] += (-.07 * limp * stanceBad * mv) - .02 * limp; o[C.bz] += lside * (.06 * limp * mv * stanceBad + .03 * limp);
+  o[C.hpx] += lside * .035 * limp; o[C.trz] += -lside * .05 * limp * mv; o[C.hdx] += .04 * limp * stanceBad * mv;
+  o[C[lside > 0 ? "Lkx" : "Rkx"]] += .12 * limp * idle; o[C[lside > 0 ? "Rkx" : "Lkx"]] += .05 * limp * idle;
 }
 
 function actionLayer(S, o, dt, st, grounded){
@@ -928,7 +969,7 @@ function inertial(S, dt){
   for(let c = 0; c < N; c++){
     let d = raw[c] - P[c]; if(ANG[c]) d = wrapA(d);
     if(dt <= 0) off[c] -= d;                                                                 // frozen frame (hit-stop): never jump
-    else { const ex = d - V[c] * dt; if(Math.abs(ex) > lim) off[c] -= ex; else V[c] = d / dt; }
+    else { const ex = d - V[c] * dt; if(Math.abs(ex) > lim){ off[c] -= ex; V[c] *= Math.exp(-dt * 30); } else V[c] = d / dt; }   // up47: the old velocity fades (was kept forever: drift)
     P[c] += d;
     if(dt > 0 && (off[c] !== 0 || ov[c] !== 0)){ crit(off[c], ov[c], OMEGA, dt); off[c] = CX; ov[c] = CV;
       if(Math.abs(off[c]) < 1e-5 && Math.abs(ov[c]) < 1e-4){ off[c] = 0; ov[c] = 0; } }
@@ -963,6 +1004,50 @@ function post(S, dt){
   swapBlades(S);
 }
 
+/* ------------------------------------------------------------------ guards (up47) */
+// joint limits on the final pose: elbows and knees only bend one way, and a forearm only bends sideways (el.z, the
+// hand-seal bend) once its upper arm is raised forward - the same rule the original animator applies to itself.
+function clampJ(S, v){
+  let n = 0;
+  const lim = (c, a, b) => { const x = v[c]; if(x < a){ v[c] = a; n++; } else if(x > b){ v[c] = b; n++; } };
+  lim(C.Lex, -2.7, .05); lim(C.Rex, -2.7, .05); lim(C.Lkx, -.05, 2.7); lim(C.Rkx, -.05, 2.7);
+  const inL = .3 + 1.05 * sm(.55, 1.05, -v[C.Lsx]), inR = .3 + 1.05 * sm(.55, 1.05, -v[C.Rsx]);
+  lim(C.Lez, -.3, inL); lim(C.Rez, -inR, .3);
+  if(n) stats.clamped++;
+}
+function nanGuard(S, F){
+  for(let c = 0; c < N; c++) if(!Number.isFinite(F[c])){
+    const b = S.base[c]; F[c] = Number.isFinite(b) && (BASEW[c] === 2 || (BASEW[c] === 1 && S.blk)) ? b : 0;
+    S.off[c] = 0; S.offV[c] = 0; S.rawP[c] = F[c]; S.rawV[c] = 0; stats.nanFix++;
+  }
+}
+// limb segments never separate: elbow, knee and hand keep their rest offsets from their parent joint. Re-captured when
+// g3d swaps the body (it moves these pivots on purpose).
+function restGuard(S){
+  const p = S.parts, u = (S.root && S.root.userData) || {}, key = (u.g3bodyOn ? 1 : 0) + ":" + (u.g3body || "");
+  const L = S.restL || (S.restL = [p.armL.el, p.armR.el, p.legL && p.legL.kn, p.legR && p.legR.kn, p.armL.hand, p.armR.hand]);
+  if(S.restKey !== key || !S.rest){ S.restKey = key; S.rest = L.map(o => o && o.position && [o.position.x, o.position.y, o.position.z].every(Number.isFinite) ? [o.position.x, o.position.y, o.position.z] : null); return; }
+  for(let i = 0; i < L.length; i++){
+    const o = L[i], r = S.rest[i]; if(!o || !r) continue; const q = o.position;
+    if(Math.abs(q.x - r[0]) > 1e-4 || Math.abs(q.y - r[1]) > 1e-4 || Math.abs(q.z - r[2]) > 1e-4 || !Number.isFinite(q.x + q.y + q.z)){ q.set(r[0], r[1], r[2]); stats.restFix++; }
+  }
+}
+// what the game hands the animator, cleaned: remote players' grounded flag debounced (stairs and slopes made mpx report
+// a few airborne frames), and the local player's speed dropped to 0 when the body has not moved for .4 s (locked).
+function cleanH(S, H, d){
+  let H2 = H;
+  const remote = "vx" in H;
+  if(remote && H.grounded === false && !S.wasAir){ S.ugT = (S.ugT || 0) + d; if(S.ugT < .15) H2 = Object.assign({}, H2, { grounded: true }); else S.wasAir = true; }
+  else if(H.grounded !== false){ S.ugT = 0; S.wasAir = false; }
+  if(S.local && !remote && globalThis.__slStallIdle !== false){
+    const r = S.root.position, sp = Number(H.speed) || 0;
+    if(S.stx === undefined || sp <= .3 || Math.hypot(r.x - S.stx, r.y - S.sty, r.z - S.stz) > .05){ S.stx = r.x; S.sty = r.y; S.stz = r.z; S.stallT = 0; }
+    else S.stallT += d;
+    if(S.stallT > .4 && H2.grounded !== false){ H2 = Object.assign({}, H2, { speed: 0 }); if(!S.stalled) stats.stalls++; S.stalled = true; } else S.stalled = false;
+  }
+  return H2;
+}
+
 /* ------------------------------------------------------------------ drive (called from game.js) */
 function fail(S, e){ ERRS++; stats.errors++; stats.lastErr = String(e && e.message || e); if(S) S.bad = (S.bad || 0) + 1; if(ERRS > 40) DISABLED = true; if(ERRS === 1) try { console.warn("anim v2", e); } catch (x) {} }
 function drive(m, E, dt, H, parts, body, root){
@@ -972,6 +1057,10 @@ function drive(m, E, dt, H, parts, body, root){
     S = ST.get(parts);
     if(!S){ S = mkState(parts, body, root); ST.set(parts, S); TRACK.push(typeof WeakRef === "function" ? new WeakRef(S) : S); stats.models++; if(TRACK.length % 200 === 0) for(let i = TRACK.length - 1; i >= 0; i--) if(TRACK[i].deref && !TRACK[i].deref()) TRACK.splice(i, 1); }
     unswapBlades(S);                                                                       // eqm.js gets its blade back first
+    restGuard(S);
+    if(!H.__wd) S.gameT = now();                                                            // the game itself animated it
+    S.loco = locoNow();
+    H = cleanH(S, H, cl(Number(dt) || 0, 0, .1));
     if(S.bad > 3) return E(dt, H);
     // something outside the animate chain moved a joint since our last frame: start from where it is now
     readJ(S, S.pre);
@@ -988,6 +1077,7 @@ function drive(m, E, dt, H, parts, body, root){
     inertial(S, d);
     const F = S.fin;
     if(MW < 1){ const B = S.base; for(let c = 0; c < N; c++){ const b = BASEW[c] === 2 || (BASEW[c] === 1 && S.blk) ? B[c] : 0; F[c] = ANG[c] ? lerpA(b, F[c], MW) : lerp(b, F[c], MW); } }
+    nanGuard(S, F); clampJ(S, F);
     writeJ(S, F);
     readJ(S, S.fin2); for(let c = 0; c < N; c++) S.last[c] = S.fin2[c];
     S.init = true;
@@ -1002,8 +1092,10 @@ function setInjury(model, o){ // optional: other systems (future leg injuries, r
 }
 function inspect(model){ const parts = model && (model.parts || model); const S = parts && ST.get(parts); if(!S) return null;
   return { weapon: S.wc, drawn: S.drawn, move: S.a && S.a.name, weight: S.aW, chain: S.chain, reaction: S.rx && S.rx.kind, speed: S.spd, injuries: Object.assign({}, S.inj), hpSev: S.hpSev,
-    lost: S.lost, oneHanded: S.oh, hand: S.ohHand, local: S.local, remote: S.remote, swapped: !!(S.swap && S.swap.length) }; }
-export const API = { version: VERSION, on, drive, setInjury, inspect, stats, MOVES, CHANNELS: CHN,
+    lost: S.lost, oneHanded: S.oh, hand: S.ohHand, local: S.local, remote: S.remote, swapped: !!(S.swap && S.swap.length), loco: S.loco, stalled: !!S.stalled, maxOffset: S.off ? Math.max(0, ...Array.from(S.off, x => Math.abs(x) || 0)) : 0 }; }
+function setLoco(m){ LOCO = m === "classic" ? "classic" : "new"; return LOCO; }
+function lastAnim(model){ const parts = model && (model.parts || model); const S = parts && ST.get(parts); return S && S.gameT ? S.gameT : null; }
+export const API = { version: VERSION, on, drive, setInjury, inspect, stats, MOVES, CHANNELS: CHN, setLoco, lastAnim, get loco(){ return locoNow(); },
   get master(){ return MW; }, _reset(){ DISABLED = false; ERRS = 0; MW = FLAG() ? 1 : 0; WASON = MW > 0; MWT = now(); } };
 export function boot(){ try { globalThis.__slA2 = API; } catch (e) {} return API; }
 boot();
