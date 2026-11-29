@@ -1,346 +1,758 @@
-/* ============================================================
-   Shinobi Legacy: Remastered — SECRET COLOSSUS (non-canon)
-   A fully piloted giant mech hidden behind a sealed cliff-face
-   hangar. Increment 1: exterior, hangar discovery, pilot mount,
-   mech movement, rocket punch. Zero touches to saves/progression.
-   ============================================================ */
-import { hh, toast } from "./phase1.js?v=p1135";
+/* colossus.js (up41b): SECRET COLOSSUS PROJECT, the TETSUGAMI (鉄神, "iron god"). Non-canon giant mech for the SHINOBI open world.
+   It is absent from Soul Society: hidden, paused and unreachable there and while the game is entering it (same test as game.js slBwMB).
+   Entry point, loaded by index.html (<script type="module" src="colossus.js?v=...">). No game.js edits: it hooks the game from outside,
+   the way summon2.js does, on the live objects window.SL exposes:
+     - SL.input.frame   wrapped: sees each frame's input first (only in the normal Shinobi branch) and takes it while you are aboard;
+     - SL.game.render   wrapped: last word before the frame is drawn (mech models, interior, cockpit camera, hiding the pilot's body);
+     - SL.game.powers.preHit  wrapped: hits on the hidden pilot land on the Colossus instead;
+     - SL.game.onEnemyKilled  wrapped: a mech kill gives no XP / ryo / loot / quest credit (respawns still queue);
+     - SL.game.ck.vx    wrapped: the Colossus rides along in the existing multiplayer vx field (no mpx.js or server change);
+     - the game's toast bus, its menu header (a "Colossus" button) and its touch input (all its buttons feed the mech).
+   Pieces:  colossus_lay.js  interior layout + walker      colossus_core.js  the simulation (mech, crew, AI, arms, damage, net)
+            colossus_nav.js  AI crew walking               colossus_gfx.js   models, interior, hangar, effects
+            colossus_ui.js   HUD, touch buttons, sound
+   Off switch: window.__slColossus = false, or localStorage slColossus = "0".
+   Saves only under profile.colossus (and a localStorage mirror "slColossus_v1"); never touches anything else. */
+import * as L from "./colossus_lay.js?v=up41b";
+import * as C from "./colossus_core.js?v=up41b";
+import * as N from "./colossus_nav.js?v=up41b";
+import * as G from "./colossus_gfx.js?v=up41b";
+import * as U from "./colossus_ui.js?v=up41b";
 
-const CS = "cC";
-/* hangar site: leaf outskirts, south field (tweak after eyeballing) */
-const SITE = { x: -30, z: -150, yaw: 0.35 };
+export const BUILD = "up41b";
+/* the hidden hangar, on real Shinobi terrain, checked by up41/test/site_check.mjs (villages, Leaf wall, exam arenas, map spots,
+   camps, summon quiet zones, Eye Lineage sites, sage pond, wai sites, lore mission spots, flat dry apron, road access) */
+export const SITE = { x: 2850, z: -2450, yaw: 0, world: "shinobi", r: 140, region: "Duskpine Forest" };
+export const SEAL_A0 = 0.098;
+export const SEAL_GLYPHS = ["鉄", "巨", "神", "兵"];
+export const SEAL_POS = [230, 250, 240, 260].map((r, i) => [SEAL_A0 + i * Math.PI / 2, r]).map(([a, r], i) => ({ id: "seal" + i, glyph: SEAL_GLYPHS[i], x: SITE.x + Math.sin(a) * r, z: SITE.z + Math.cos(a) * r }));
+const SAVE_KEY = "colossus", LS_KEY = "slColossus_v1";
 
-const S = {
-  on:false, scene:null, game:null, root:null, mech:null, parts:{},
-  door:null, doorT:0, discovered:false, piloting:false,
-  yaw:SITE.yaw, keys:{}, cd:0, cdMax:6, fly:null, raf:0,
-  prevInput:null, playerMesh:null, hud:null, prompt:null, t:0,
-  TH:null, lastScene:null, eWait:false
-};
-
-/* ---------- harvest THREE classes from the live scene ---------- */
-function harvest(g0){
-  const g = g0 || (window.SL && window.SL.game); if(!g || !g.scene) return false;
-  const sc = g.scene;
-  let meshC=null, boxC=null, sphC=null, cylC=null, matC=null, grpC=null, lightC=null;
-  sc.traverse(o=>{
-    if(o.isMesh){
-      if(!meshC) meshC=o.constructor;
-      const gt=o.geometry&&o.geometry.type;
-      if(!boxC&&gt==="BoxGeometry") boxC=o.geometry.constructor;
-      if(!sphC&&gt==="SphereGeometry") sphC=o.geometry.constructor;
-      if(!cylC&&gt==="CylinderGeometry") cylC=o.geometry.constructor;
-      if(!matC&&o.material){ const m=Array.isArray(o.material)?o.material[0]:o.material; matC=m.constructor; }
-    }
-    if(!grpC&&o.isGroup&&o!==sc) grpC=o.constructor;
-    if(!lightC&&o.isPointLight) lightC=o.constructor;
-  });
-  if(!meshC||!boxC||!matC){ console.log("[colossus] harvest missing classes"); return false; }
-  S.TH = { Mesh:meshC, Box:boxC, Sphere:sphC||boxC, Cyl:cylC||boxC, Mat:matC, Group:grpC||meshC, Light:lightC||null, scene:sc };
-  S.scene = sc; S.game = g;
+export function enabled(){
+  try{ if(typeof window !== "undefined" && window.__slColossus === false) return false; }catch(e){}
+  try{ if(typeof localStorage !== "undefined" && localStorage.getItem("slColossus") === "0") return false; }catch(e){}
   return true;
 }
-function mat(color, opts){ const M=S.TH.Mat; const m=new M({ color: color }); if(opts) Object.assign(m, opts); return m; }
-function glowMat(color, intensity){
-  const M=S.TH.Mat; const m=new M({ color: color });
-  try { m.emissive = new m.color.constructor(color); m.emissiveIntensity = intensity==null?1.6:intensity; } catch(e){}
-  return m;
-}
-function box(w,h,d,x,y,z,material,parent){
-  const M=S.TH; const g=new M.Box(w,h,d); const mesh=new M.Mesh(g, material);
-  mesh.position.set(x,y,z); (parent||S.mech).add(mesh); return mesh;
+/* the hangar keeps other world features (wai, summons...) from spawning on it: append, never replace */
+export function registerQuietZone(){
+  try{ const g = typeof window !== "undefined" ? window : globalThis; const z = g.__SLquietZones = Array.isArray(g.__SLquietZones) ? g.__SLquietZones : [];
+    if(!z.some(q => q && q.id === "colossus:hangar")) z.push({ id: "colossus:hangar", x: SITE.x, z: SITE.z, r: SITE.r, world: "shinobi" }); return z; }catch(e){ return null; }
 }
 
-/* ---------- build the mech ---------- */
-function buildMech(x,z,yaw,gy){
-  const T=S.TH, grp=new T.Group(); grp.position.set(x,gy||0,z); grp.rotation.y=yaw; S.mech=grp; S.parts={}; (S.allMechs=S.allMechs||[]).push(grp);
-  const armor=mat(0x2b2f38), armor2=mat(0x3a3f4c), crimson=mat(0x7d1f2a), teal=glowMat(0x2ee8c8,1.8), dark=mat(0x14161c);
-  const P=S.parts;
-  /* legs */
-  for(const side of [-1,1]){
-    box(7,2.4,10, side*6,1.2,0, dark, grp);                     /* foot */
-    box(5,15,5,  side*6,10,0,  armor, grp);                     /* shin */
-    box(4.2,1.1,4.2, side*6,5.5,1.2, teal, grp);                /* knee seam */
-    box(6,14,6,  side*6,24.5,0, armor2, grp);                   /* thigh */
-  }
-  /* hips + torso */
-  box(15,7,9, 0,33,0, crimson, grp);
-  box(17,16,10, 0,45,0, armor, grp);
-  box(11,9,1.4, 0,46,5.2, armor2, grp);                          /* chest plate */
-  box(3.2,3.2,1.2, 0,45,6.1, teal, grp);                         /* reactor core */
-  box(18,.9,.9, 0,51.5,4.6, teal, grp);                          /* collar seam */
-  /* head */
-  box(7.5,6.5,7.5, 0,56.5,0, armor2, grp);
-  box(6.2,1.3,.8, 0,57.2,3.9, teal, grp);                        /* visor slit */
-  box(2.6,2.2,2.2, 0,60.5,-.6, crimson, grp);                    /* crest */
-  /* arms: right arm (x>0) is the rocket-punch arm */
-  const mkArm=(side,rocket)=>{
-    const sh=new T.Group(); sh.position.set(side*11.5,49,0); grp.add(sh);
-    box(5.5,5.5,5.5,0,0,0, crimson, sh);                          /* pauldron */
-    const up=new T.Mesh(new T.Box(4.4,11,4.4), armor); up.position.set(side*1.2,-8,0); sh.add(up);
-    const fore=new T.Group(); fore.position.set(side*1.2,-15.5,0); sh.add(fore);
-    box(3.8,10,3.8,0,-3,0, armor2, fore);
-    box(1,.9,1,0,-7.4,0, teal, fore);
-    box(4.6,4.6,4.6,0,-10.4,0, dark, fore);                       /* fist */
-    P[rocket?"rArm":"lArm"]=sh; P[rocket?"rFore":"lFore"]=fore;
+/* Soul Society, or on the way in: the same test game.js uses for its menus (slBwMB: bw active, bwPending or bw.state.entering
+   less than 20 s ago), plus the body class the Bleach world sets */
+export function inSoulSociety(SL){
+  try{
+    if(!SL) return false; const b = SL.bw, now = Date.now();
+    if(b && b.active) return true;
+    if(SL.bwPending && now - SL.bwPending < 2e4) return true;
+    if(b && b.state && b.state.entering && now - b.state.entering < 2e4) return true;
+    const d = typeof document !== "undefined" ? document : null;
+    return !!(d && d.body && d.body.classList && d.body.classList.contains("bwOn"));
+  }catch(e){ return false; }
+}
+/* what the game is doing this frame: "off" (no game / not playing), "away" (Soul Society), "busy" (paused: menu, cinematic,
+   a building interior, the realm, an exam, the intro), "on" (the normal Shinobi open world) */
+export function mode(SL){
+  if(!SL || !SL.game || !SL.playing || !SL.profile) return "off";
+  if(inSoulSociety(SL)) return "away";
+  try{ const ex = typeof window !== "undefined" && window.__SL2ex2; if(ex && ex.ST && ex.ST.busy) return "exam"; }catch(e){}
+  if(SL.cineActive || SL.introActive || (SL.inside && SL.inside.active) || (SL.realm && SL.realm.active)) return "busy";
+  if(SL.menuOpen) return "menu";
+  return "on";
+}
+/* the game hands modules three.js classes (hr().T3); BufferGeometry / BufferAttribute are not in that list, so take them from it */
+export function three(T3){
+  const T = Object.assign({}, T3);
+  try{ if(!T.BufferGeometry) T.BufferGeometry = Object.getPrototypeOf(T.BoxGeometry.prototype).constructor; }catch(e){}
+  try{ if(!T.BufferAttribute){ const a = new T.BoxGeometry(1, 1, 1).attributes.position; let c = a.constructor; const up = Object.getPrototypeOf(c.prototype); if(up && up.constructor && up.constructor !== Object && up.constructor.name !== "Object") c = up.constructor; T.BufferAttribute = c; } }catch(e){}
+  return T;
+}
+/* an enemy the Colossus may kill: an ordinary open-world rogue or the world boss. Anything a quest, exam, trial, summon,
+   village mission or event owns is never killed by the mech (it stays at 1 HP for you to finish), so no quest can break. */
+export function plainFoe(e, game){
+  if(!e || e.dead) return false;
+  const special = ["isDummy", "rinKind", "examDuel", "tourney", "sbBeast", "adminSpawn", "vxKind", "celSeal", "celGuardian", "celWave", "eqBoss", "ckNoDie", "sm2", "ex2", "slLore", "summonFoe", "squadFoe"];
+  for(const k of special) if(e[k]) return false;
+  return (game && e === game.boss) || typeof e.slot === "number";
+}
+/* the Shinobi host: what create() needs, from the live game */
+export function shinobiHost(SL, ctx){
+  const g = SL.game, T = three(ctx.T3);
+  return {
+    world: "shinobi", T3: T, scene: g.scene, camera: g.camera, MAP_HALF: 3500, lite: !!SL.isTouch,
+    terrain: (x, z) => { try{ return ctx.height(x, z); }catch(e){ return ctx.groundAt(x, z); } },
+    ground: (x, z) => ctx.groundAt(x, z),
+    get player(){ return g.player || null; },
+    showPlayer(on){ try{ const p = g.player; if(p && p.model && p.model.root) p.model.root.visible = !!on; }catch(e){} },
+    toast(text){ try{ ctx.bus.emit("toast", { text: "🤖 " + text, quiet: true }); }catch(e){ try{ U.msg(text); }catch(e2){} } },
+    save(){ try{ window.__SL2saveProfile && window.__SL2saveProfile(); }catch(e){} },
+    enemies: () => g.enemies || [], game: () => g, applyHit: (e, t) => (SL.applyHit ? SL.applyHit(e, t) : ctx.applyHit(g, e, t)),
+    state: { active: false, camOv: null }, app: { get profile(){ return SL.profile; } }
   };
-  mkArm(-1,false); mkArm(1,true);
-  /* teal leg seams */
-  box(.8,10,.8, -8.6,24.5,2.6, teal, grp); box(.8,10,.8, 8.6,24.5,2.6, teal, grp);
-  /* ground shadow disc */
-  const disc=new T.Mesh(new T.Box(26,.3,26), dark); disc.position.set(0,.2,0); grp.add(disc);
-  if(S.TH.Light){ try{ const pl=new S.TH.Light(0x2ee8c8, 2.2, 90); pl.position.set(0,46,8); grp.add(pl);}catch(e){} }
-  S.scene.add(grp); return grp;
 }
 
-/* ---------- build the hangar ---------- */
-function buildHangar(gy){
-  const T=S.TH, grp=new T.Group(); grp.position.set(SITE.x,gy||0,SITE.z); grp.rotation.y=SITE.yaw; S.hangarGrp=grp;
-  const rock=mat(0x4a4038), rock2=mat(0x3a332c), teal=glowMat(0x2ee8c8,1.2), dark=mat(0x0a0c10);
-  /* cliff mass */
-  box(70,42,34, 0,21,-6, rock, grp);
-  box(70,42,10, 0,21,14, rock2, grp);                            /* face */
-  /* doorway */
-  box(13,26,3, 0,0,15.2, dark, grp);                             /* black mouth */
-  box(7,30,6, -13,15,13, rock2, grp); box(7,30,6, 13,15,13, rock2, grp); /* jambs */
-  box(34,6,6, 0,29,13, rock2, grp);                              /* lintel */
-  box(20,1,1, 0,26.2,13.4, teal, grp);                           /* door seam glow */
-  /* sliding door slab */
-  const door=new T.Mesh(new T.Box(20,26,2.4), mat(0x5a5148)); door.position.set(0,13,15.4); grp.add(door);
-  box(18,1,1, 0,0,1.3, teal, door);                              /* seam on door (child of door) */
-  S.door=door;
-  S.scene.add(grp);
-}
+/* ------------------------------------------------------------------ the runtime (one per page) */
+export function create(api, env = {}){
+  if(api && !api.state && env.state) api = Object.create(api, { state: { value: env.state } });   // a host api without its own state can borrow one
+  const T = api.T3, R = {
+    api, env, M: null, X: null, I: null, H: null, seals: [], fx: null, hud: null, touch: null, snd: new U.Sound(), mats: null,
+    me: { where: "out", W: null, on: null, focus: null, view: "cock", yaw: 0, pitch: -0.15, holdE: 0, req: null, repair: null, shake: 0, cmdSeq: 0, q: [], call: null, callSeq: 0 },
+    save: null, seq: null, built: false, inBuilt: false, remotes: new Map(), seen: {}, evN: 0, t: 0, saveT: 0, hintT: 0, lastSync: 0, crewAv: new Map(), foeW: new WeakMap(), foeN: 0, pad: null, hooks: false
+  };
+  const prof = () => (env.profile ? env.profile() : api.app && api.app.profile) || null;
+  const myId = () => { try{ const mp = env.mp ? env.mp() : (window.SL && window.SL.game && window.SL.game.mp); return mp && mp.real ? mp.real.id : mp && mp.id || "solo"; }catch(e){ return "solo"; } };
+  const myName = () => { const p = prof(); return (p && (p.name || p.ninjaName)) || "You"; };
+  const toast = (t, k) => { try{ if(api.toast) api.toast(t); else U.msg(t); }catch(e){} void k; };
+  const terrain = (x, z) => api.terrain ? api.terrain(x, z) : api.ground(x, z);
+  R.ground = (x, z) => { let g = terrain(x, z); if(R.pad){ const lx = x - SITE.x, lz = z - SITE.z, c = Math.cos(SITE.yaw), s = Math.sin(SITE.yaw), u = lx * c - lz * s, v = lx * s + lz * c; if(Math.abs(u) < 46 && Math.abs(v) < 38) g = Math.max(g, R.pad); } return g; };
 
-/* ---------- HUD ---------- */
-const CSS = `
-.colPrompt{position:fixed;left:50%;bottom:18vh;transform:translateX(-50%);z-index:9300;display:none;align-items:center;gap:8px;background:rgba(6,10,24,.9);border:1px solid rgba(46,232,200,.5);border-radius:12px;padding:9px 14px;color:#dffef6;font:600 14px "Segoe UI",system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.5)}
-.colPrompt kbd{background:#12222e;border:1px solid rgba(46,232,200,.6);border-radius:6px;padding:2px 8px;color:#7ff5df;font-weight:800}
-.colHud{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9300;display:none;flex-direction:column;align-items:center;gap:4px;background:rgba(4,8,18,.85);border:1px solid rgba(46,232,200,.5);border-radius:12px;padding:8px 16px;color:#dffef6;font:700 13px "Segoe UI",system-ui,sans-serif;letter-spacing:.08em}
-.colHud .colCd{font-size:11px;color:#8fd8c8;letter-spacing:.04em}
-`;
-function injectCss(){ if(document.getElementById("colCss")) return; const s=document.createElement("style"); s.id="colCss"; s.textContent=CSS; document.head.appendChild(s); }
-function ensureHud(){
-  injectCss();
-  if(!S.prompt){ S.prompt=hh("div",{class:"colPrompt",id:"colPrompt"}); document.body.appendChild(S.prompt); }
-  if(!S.hud){ S.hud=hh("div",{class:"colHud",id:"colHud"}, hh("b",{},"COLOSSUS · PILOT ONLINE"), hh("span",{class:"colCd",id:"colCd"},"")); document.body.appendChild(S.hud); }
-}
-function setPrompt(txt){ if(!S.prompt) return; if(!txt){ S.prompt.style.display="none"; return; } S.prompt.innerHTML="<kbd>"+(S.piloting?"X":"E")+"</kbd> "+txt; S.prompt.style.display="flex"; }
+  /* ---------------------------------------------------------------- save */
+  R.load = () => {
+    const p = prof(); let d = p && p[SAVE_KEY];
+    if(!d){ try{ d = JSON.parse(localStorage.getItem(LS_KEY) || "null"); }catch(e){ d = null; } }
+    R.save = C.sanitizeSave(d); R.me.view = R.save.view; return R.save;
+  };
+  R.persist = () => {
+    if(!R.save) return; const p = prof();
+    const out = { ...R.save, ...(R.M && R.save.deployed ? C.saveData(R.M) : {}), view: R.me.view };
+    if(p) p[SAVE_KEY] = out;
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(out)); }catch(e){}
+    try{ (env.save || api.save)(); }catch(e){}
+  };
 
-/* ---------- piloting ---------- */
-const fwd=()=>({x:Math.sin(S.yaw), z:Math.cos(S.yaw)});
-function mount(){
-  const g=S.game, p=g&&g.player; if(!p) return;
-  S.piloting=true; S.prevInput=window.SL.input.enabled; window.SL.input.enabled=false;
-  S.playerMesh=null;
-  if(p) for(const k of ["mesh","model","root","group","obj","body","avatar","sprite"]){ const v=p[k]; if(v&&v.isObject3D){ S.playerMesh=v; v.visible=false; break; } }
-  if(!S.playerMesh && p && p.meshes) try{ p.meshes.forEach(m=>m.visible=false); S.playerMesh={visible:true,_multi:p.meshes}; }catch(e){}
-  ensureHud(); S.hud.style.display="flex";
-  try{ window.SL.hud && window.SL.hud.banner && window.SL.hud.banner("🤖 COLOSSUS","Pilot link established. The titan answers you.",2600); }catch(e){}
-  try{ toast("COLOSSUS online — WASD walk · A/D turn · Q rocket punch · X dismount"); }catch(e){}
-}
-function dismount(){
-  const g=S.game, p=g&&g.player; if(!p) return;
-  S.piloting=false;
-  try{ window.SL.input.enabled = S.prevInput!==false; }catch(e){}
-  if(S.playerMesh){ if(S.playerMesh._multi) try{ S.playerMesh._multi.forEach(m=>m.visible=true); }catch(e){} else S.playerMesh.visible=true; S.playerMesh=null; }
-  const f=fwd(); p.pos.x=S.mech.position.x + f.x*10; p.pos.z=S.mech.position.z + f.z*10;
-  if(S.hud) S.hud.style.display="none"; setPrompt(null);
-  try{ toast("Dismounted — the Colossus powers down to standby."); }catch(e){}
-}
-function seatPoint(){
-  const f=fwd();
-  return { x:S.mech.position.x + f.x*7, y:57, z:S.mech.position.z + f.z*7 };
-}
-function rocketPunch(){
-  if(S.cd>0||S.fly) return;
-  const F=S.parts.rFore; if(!F) return;
-  S.fly={t:0, phase:"out", home:F.position.z, baseY:F.position.y};
-  S.cd=S.cdMax;
-  try{ toast("ROCKET PUNCH!"); }catch(e){}
-}
+  /* ---------------------------------------------------------------- world: hangar, seals */
+  R.buildWorld = () => {
+    if(R.built) return; R.built = true;
+    R.mats = G.mats(T);
+    let top = -1e9; for(let a = 0; a < 16; a++) for(const r of [0, 20, 40]){ const x = SITE.x + Math.sin(a / 16 * Math.PI * 2) * r, z = SITE.z + Math.cos(a / 16 * Math.PI * 2) * r; top = Math.max(top, terrain(x, z)); }
+    R.pad = top + 0.4;
+    R.H = G.buildHangar(T, R.mats, { x: SITE.x, z: SITE.z, yaw: SITE.yaw, pad: R.pad }, terrain); api.scene.add(R.H.root);
+    R.seals = SEAL_POS.map(s => { const m = G.buildSeal(T, s.glyph); m.position.set(s.x, terrain(s.x, s.z), s.z); api.scene.add(m); return { ...s, m }; });
+    R.fx = G.buildFx(T, api.scene, !!api.lite);
+  };
+  R.termWorld = () => { const c = Math.cos(SITE.yaw), s = Math.sin(SITE.yaw), p = R.H.termLocal; return [SITE.x + p[0] * c + p[2] * s, R.pad, SITE.z - p[0] * s + p[2] * c]; };
+  R.ensureMech = () => {
+    if(R.M) return R.M;
+    R.M = C.makeMech({ owner: myId(), x: SITE.x, z: SITE.z, yaw: SITE.yaw + Math.PI, state: "dormant" });
+    C.applySave(R.M, R.save); R.M.y = R.ground(R.M.x, R.M.z);
+    if(!R.save.deployed){ R.M.x = SITE.x; R.M.z = SITE.z; R.M.yaw = SITE.yaw + Math.PI; }
+    R.mats = R.mats || G.mats(T); R.X = G.buildExterior(T, R.mats); api.scene.add(R.X.root);
+    for(const s of ["L", "R"]) api.scene.add(R.X.rigs[s].rig);
+    R.X.root.visible = !!R.save.deployed;
+    return R.M;
+  };
+  R.buildInside = () => {
+    if(R.inBuilt) return; R.inBuilt = true;
+    R.IN = G.buildInterior(T, { lite: !!api.lite });
+    R.anchor = new T.Group(); R.anchor.add(R.IN.body); api.scene.add(R.anchor); R.anchor.visible = false;
+  };
 
-/* ---------- main loop ---------- */
-function tick(ts){
-  S.raf=requestAnimationFrame(tick);
-  const g=window.SL&&window.SL.game, p=g&&g.player; if(!g||!p){ return; }
-  /* village travel guard: rebuild if the scene was swapped */
-  if(g.scene!==S.scene){ if(harvest()){ console.log("[colossus] scene rebuild"); buildHangar(S.gy); buildMech(SITE.x,SITE.z-14,SITE.yaw,S.gy); if(S.discovered){S.door.position.y=27;} buildInterior(); } else return; }
-  S.t=(ts||0)/1000;
-  /* camera: while inside, drive it ourselves via the game's camOverride hook */
-  if(S.inside){
-    const yaw=(typeof p.yaw==="number")?p.yaw:0, py=(typeof p.pos.y==="number")?p.pos.y:0;
-    p.camOverride={pos:[p.pos.x+Math.sin(yaw)*4.2, py+2.6, p.pos.z+Math.cos(yaw)*4.2],
-                   look:[p.pos.x, py+1.4, p.pos.z]};
-  } else if(p.camOverride){ p.camOverride=null; }
-  if(S.mech){ const wantVis=!S.inside; if(S.mech.visible!==wantVis) S.mech.visible=wantVis; }
-  /* DEBUG: ground truth on where everything really is */ if(false){
-  S.f=(S.f||0)+1;
-  if(S.f%120===1){
+  /* ---------------------------------------------------------------- combat bridge (Shinobi world: game.enemies + applyHit) */
+  R.W = {
+    ground: R.ground, bounds: api.MAP_HALF || 3500,
+    foes: () => {
+      if(!api.enemies) return env.foes ? env.foes() : [];
+      const out = [], M = R.M;
+      for(const f of api.enemies()){
+        if(!f || f.dead || !f.pos) continue;
+        if(M && (Math.abs(f.pos.x - M.x) > 420 || Math.abs(f.pos.z - M.z) > 420)) continue;
+        let w = R.foeW.get(f); if(!w){ w = { id: "f" + (++R.foeN), ref: f, pos: f.pos, radius: Math.max(0.8, (f.scale || 1) * 0.9) }; R.foeW.set(f, w); }
+        w.hp = f.hp; w.dead = f.dead; out.push(w);
+      }
+      return out;
+    },
+    hit: (w, dmg, o) => {
+      const f = w.ref; if(!api.applyHit || !f){ if(env.hit) env.hit(w, dmg, o); return; }
+      if(f.dead) return;
+      const g = api.game ? api.game() : null, plain = plainFoe(f, g);
+      const from = { pos: { x: o.from ? o.from.x : R.M.x, y: R.M.y, z: o.from ? o.from.z : R.M.z }, yaw: R.M.yaw, isPlayer: false, mech: true };
+      const W0 = typeof window !== "undefined" ? window : globalThis, killHook = W0.__SL2kill, noDie = f.ckNoDie;
+      // mech kills give no XP / ryo / loot / quest credit (the Colossus is non-canon and stays out of progression):
+      // ordinary foes are tagged so the onEnemyKilled wrapper only queues their respawn; anything else cannot die to the mech
+      if(plain){ f.__czHit = 1; W0.__SL2kill = null; } else f.ckNoDie = true;
+      try{ api.applyHit(f, { dmg: Math.max(1, Math.round(dmg)), kind: "mech", knock: Math.min(o.knock || 6, 16), from, ignoreBlock: true }); }catch(e){}
+      finally{ if(plain){ W0.__SL2kill = killHook; delete f.__czHit; } else f.ckNoDie = noDie; }
+      if(plain && f.dead && R.M) R.M.stats.kills++;
+    },
+    push: (w, vx, vy, vz) => { const f = w.ref; if(f && f.knock && !f.dead){ f.knock.x += vx; f.knock.z += vz; if(vy > 0){ f.vy = vy; f.grounded = false; } } },
+    hold: w => { const f = w.ref; if(f) f.stunT = Math.max(f.stunT || 0, 0.4); }
+  };
+  /* the game hooks, put on the live objects once each (they stay put if a module re-wraps them later: each wrapper calls on) */
+  R.hooked = typeof WeakSet !== "undefined" ? new WeakSet() : new Set();
+  R.hookCombat = () => {
+    const g = api.game ? api.game() : null; if(!g) return;
+    const pw = g.powers;
+    if(pw && typeof pw.preHit === "function" && !R.hooked.has(pw)){ R.hooked.add(pw); const orig = pw.preHit;
+      // foes that hit the hidden pilot hit the Colossus instead (the section nearest the attacker)
+      pw.preHit = function(t, e){
+        try{ if(t && t === g.player && R.me.where === "in" && enabled()){
+          if(R.M && R.me.on === "own" && e && e.dmg > 0){ const fp = e.from && e.from.pos; const at = fp ? [fp.x, fp.y + 1 + (e.from.scale || 1) * 2, fp.z] : [R.M.x, R.M.y + 5, R.M.z]; C.damage(R.M, C.sectionAt(R.M, at), e.dmg * 1.5, { from: fp ? { x: fp.x, z: fp.z } : null, at, knock: e.knock }); }
+          return "Armor"; } }catch(err){}
+        return orig.apply(this, arguments);
+      };
+    }
+    if(typeof g.onEnemyKilled === "function" && !R.hooked.has(g)){ R.hooked.add(g); const orig = g.onEnemyKilled;
+      g.onEnemyKilled = function(e){
+        if(e && e.__czHit){ // a mech kill: no XP, ryo, loot or quest credit; keep the world's respawns going
+          try{ if(e.isBoss){ this.bossEngaged = false; if(!e.adminSpawn && Array.isArray(this.respawns)) this.respawns.push({ kind: "boss", t: 60 }); }
+            else if(!e.adminSpawn && e.slot !== void 0 && Array.isArray(this.respawns)) this.respawns.push({ kind: "rogue", slot: e.slot, t: 14 }); }catch(err){}
+          return;
+        }
+        return orig.apply(this, arguments);
+      };
+    }
+    const ck = g.ck;
+    if(ck && typeof ck.vx === "function" && !R.hooked.has(ck)){ R.hooked.add(ck); const orig = ck.vx;
+      ck.vx = function(){ const o = orig.apply(this, arguments); try{ const s = {}; R.vx(s); if(s.cz || s.cr) return Object.assign({}, o || {}, s); }catch(err){} return o; };
+    }
+  };
+
+  /* ---------------------------------------------------------------- the local person */
+  R.mechPose = () => { // the mech the local player is around or inside: own, or a remote one
+    if(R.me.on && R.me.on !== "own"){ const r = R.remotes.get(R.me.on); return r ? r.P : null; }
+    return R.M ? { x: R.M.x, y: R.M.y + R.M.lift + R.M.hopY, z: R.M.z, yaw: R.M.yaw } : null;
+  };
+  R.interior = () => R.me.on && R.me.on !== "own" ? (R.remotes.get(R.me.on) || {}).I : R.M && R.M.I;
+  const hatchWorld = (P, side) => { const p = C.HATCH_OUT[side], c = Math.cos(P.yaw), s = Math.sin(P.yaw); return [P.x + p[0] * c + p[2] * s, P.y, P.z - p[0] * s + p[2] * c]; };
+  R.showPlayer = on => { if(api.showPlayer) api.showPlayer(on); else { const P = api.player; if(P && P.model) P.model.visible = !!on; } };
+  R.board = (on, side) => {
+    R.buildInside();
+    R.me.where = "in"; R.me.on = on; R.me.W = L.makeWalker(side === "L" ? "lfoot" : "rfoot", { yaw: Math.PI }); R.me.W.yaw = 0; R.me.yaw = 0; R.me.pitch = -0.1;
+    R.me.focus = null; R.anchor.visible = true; R.hud.show(true); R.touchShow();
+    const P = api.player; if(P){ P.__czLock = true; P.vy = 0; } R.showPlayer(false);
+    R.snd.door(); toast("Aboard the TETSUGAMI · walk to the Command Center (spine lift, hip deck) · H for help");
+    if(!R.save.ever){ R.save.ever = true; R.persist(); }
+  };
+  R.leave = (why) => {
+    const P = api.player, MP = R.mechPose(); const side = R.me.W && R.me.W.room && R.me.W.room[0] === "r" ? "R" : "L";
+    if(R.me.on === "own" && R.M){ C.leaveStation(R.M, myId()); }
+    let out = MP ? hatchWorld(MP, side) : null;
+    // leaving a detached arm: step out next to it
+    const arm = R.me.W && L.armOfRoom(R.me.W.room);
+    if(arm && R.me.on === "own" && R.M && R.M.arms[arm].state !== "docked"){ const A = R.M.arms[arm]; out = [A.x + 6, R.ground(A.x + 6, A.z), A.z]; }
+    R.me.where = "out"; R.me.on = null; R.me.W = null; R.me.req = null; R.me.focus = null; R.me.repair = null;
+    if(R.anchor) R.anchor.visible = false; R.hud && R.hud.show(false); R.touch && R.touch.show(false);
+    R.showPlayer(true);
+    if(P){ P.__czLock = false; P.vy = 0; if(out && P.pos){ P.pos.x = out[0]; P.pos.z = out[2]; P.pos.y = R.ground(out[0], out[2]) + 0.2; } }
+    api.state && (api.state.camOv = null); R.restoreNear(); R.snd.stopHum(); if(why) toast(why);
+    R.persist();
+  };
+  R.touchShow = () => { if(!R.touch) return; const touch = !!(window.SL && window.SL.isTouch) || env.touch; R.touch.show(touch && R.me.where === "in"); };
+
+  /* ---------------------------------------------------------------- frame: update (from the input wrapper, before the game moves) */
+  R.update = (dt, m) => {
+    if(!enabled()) return; R.t += dt;
+    R.buildWorld(); R.hookCombat();
+    if(!R.hud && typeof document !== "undefined"){ R.hud = new U.HUD(); R.touch = new U.Touch(); }
+    if(R.save.deployed || R.seq) R.ensureMech();
+    const P = api.player, pp = P && P.pos;
+    // multiplayer: keep syncing while a Colossus matters here
+    R.net(dt);
+    if(R.me.where === "in"){
+      const t = R.touch ? R.touch.take() : { pressed: {}, held: {} };
+      const inp = { move: { ...m.move }, look: { ...m.look }, pressed: { ...(m.pressed || {}), ...t.pressed }, held: { ...(m.held || {}), ...t.held } };
+      // the game must not act on this input (no attacks / movement of the hidden body)
+      m.move = { x: 0, y: 0 }; m.pressed = {}; m.held = {}; m.look = { x: 0, y: 0 }; m.zoom = 0;
+      R.inside(dt, inp, m.sens || 1);
+      const MP = R.mechPose();
+      if(R.me.where === "in" && MP && P && pp){ const hw = hatchWorld(MP, "L"); pp.x = hw[0]; pp.z = hw[2]; pp.y = R.ground(hw[0], hw[2]); P.vy = 0; P.__czLock = true; R.showPlayer(false); }
+      R.hookCombat();   // hits on the hidden body are absorbed by the Colossus (see hookCombat)
+      if(R.me.where === "in" && !MP) R.leave("The Colossus is gone. You are back outside.");
+    } else if(pp){
+      R.outside(dt, m, pp);
+    }
+    // the simulation
+    if(R.M && (R.save.deployed || R.seq)){
+      const ctx = { ownerOutside: R.me.where !== "in", ownerPos: pp ? [pp.x, pp.y, pp.z] : null, pilotOverride: !!(R.M.st.pilot.who && R.M.st.pilot.who.k !== "ai") };
+      C.crewFill(R.M); C.step(R.M, dt, R.W); C.stepCrew(R.M, dt, R.W, ctx);
+      const near = L.nearDoorFn([...(R.me.on === "own" && R.me.W ? [R.me.W] : []), ...R.M.crew.map(c => c.W), ...R.remoteCrewWalkers()]);
+      L.stepInterior(R.M.I, dt, near);
+      R.events();
+      R.saveT -= dt; if(R.saveT <= 0){ R.saveT = 20; R.persist(); }
+    }
+    if(R.seq) R.stepSeq(dt);
+  };
+  R.remoteCrewWalkers = () => { const out = []; for(const r of R.crewIn()) out.push(r.W); return out; };
+  R.crewIn = () => { const out = []; const mp = R.mp(); if(!mp || !R.M) return out; for(const [id, r] of mp.remotes){ const c = r.vx && r.vx.cr && C.decodeCrew(r.vx.cr); if(c && c.m === R.M.owner && c.w && c.w.length >= 3) out.push({ id, name: r.s && r.s.name || "Player", W: { p: c.w.slice(0, 3), yaw: c.w[3] || 0, mode: c.st && R.M.st[c.st] && R.M.st[c.st].who && R.M.st[c.st].who.id === id ? "seat" : "walk", room: c.rm } }); } return out; };
+
+  /* ---------------------------------------------------------------- outside: hatch, seals, terminal */
+  R.outside = (dt, m, pp) => {
+    let prompt = "";
+    const dS = Math.hypot(pp.x - SITE.x, pp.z - SITE.z), pressed = m.pressed || {};
+    if(dS < 170 && !R.save.unlocked && (R.hintT -= dt) <= 0){ R.hintT = 1e9; toast("A low mechanical hum rises from beneath the ground…", 5000); R.snd.tone("sine", 55, 50, 3, 0.08); }
+    // seals
+    for(const s of R.seals){
+      const d = Math.hypot(pp.x - s.x, pp.z - s.z); const got = R.save.seals.includes(s.id);
+      s.m.userData.glyph && (s.m.userData.glyph.visible = d < 60 || got); s.m.userData.glyph && (s.m.userData.glyph.material.opacity = got ? 1 : 0.5 + 0.5 * Math.sin(R.t * 3));
+      if(d < 5 && !got){ prompt = "E · Touch the iron seal " + s.glyph; if(pressed.interact){ delete m.pressed.interact; R.save.seals.push(s.id); R.snd.announce(); toast(`Iron seal ${s.glyph} awakened (${R.save.seals.length}/4)`); if(R.save.seals.length >= 4 && !R.save.unlocked){ R.save.unlocked = true; toast("All four iron seals answer. Something vast stirs beneath " + (SITE.region || "the valley") + "…", 6000); } R.persist(); } }
+    }
+    // terminal
+    const tw = R.termWorld(), dT = Math.hypot(pp.x - tw[0], pp.z - tw[2]);
+    if(dT < 5){
+      if(!R.save.unlocked) prompt = `Ancient seal · ${R.save.seals.length}/4 iron seals awakened. Seek the stones around this valley.`;
+      else if(!R.save.deployed && !R.seq) prompt = "E · Wake the Colossus (open the hangar)";
+      else if(R.save.deployed && R.M && Math.hypot(R.M.x - SITE.x, R.M.z - SITE.z) > 30) prompt = "E · Recall the Colossus to the hangar (safe reset)";
+      else prompt = "Hangar terminal · the Colossus stands ready";
+      if(pressed.interact && R.save.unlocked){ delete m.pressed.interact;
+        if(!R.save.deployed && !R.seq) R.deploy();
+        else if(R.M && Math.hypot(R.M.x - SITE.x, R.M.z - SITE.z) > 30){ const why = C.safeReset(R.M, [SITE.x, SITE.z, SITE.yaw + Math.PI]); toast(why || "Colossus recalled to the hangar."); } }
+    }
+    // own mech: hatch + keep the player out of its feet
+    const mechs = [];
+    if(R.M && R.save.deployed && !R.seq) mechs.push({ on: "own", P: { x: R.M.x, y: R.M.y, z: R.M.z, yaw: R.M.yaw }, ok: true });
+    for(const [id, r] of R.remotes) if(r.S) mechs.push({ on: id, P: r.P, ok: true, name: r.name });
+    for(const mm of mechs){
+      for(const side of ["L", "R"]){
+        const hw = hatchWorld(mm.P, side), d = Math.hypot(pp.x - hw[0], pp.z - hw[2]);
+        if(d < 4.5 && Math.abs(pp.y - hw[1]) < 6){ prompt = "E · Board the Colossus" + (mm.name ? " (" + mm.name + ")" : "") + " · " + (side === "L" ? "left" : "right") + " heel hatch"; if(pressed.interact){ delete m.pressed.interact; R.board(mm.on, side); return; } }
+        // feet are solid
+        const fc = C.toWorld({ x: mm.P.x, z: mm.P.z, y: mm.P.y, yaw: mm.P.yaw, lift: 0, hopY: 0 }, [side === "L" ? 7 : -7, 0, 1.5]);
+        const dx = pp.x - fc[0], dz = pp.z - fc[2], dd = Math.hypot(dx, dz);
+        if(dd < 6.2 && pp.y < mm.P.y + 6 && dd > 0.01){ pp.x = fc[0] + dx / dd * 6.2; pp.z = fc[2] + dz / dd * 6.2; }
+      }
+    }
+    // detached arms on the ground are solid too
+    if(R.M) for(const l of C.worldLimbs(R.M)){ const dx = pp.x - l.x, dz = pp.z - l.z, dd = Math.hypot(dx, dz); if(dd < 4 && dd > 0.01 && pp.y < l.y + 30){ pp.x = l.x + dx / dd * 4; pp.z = l.z + dz / dd * 4; } }
+    R.outPrompt = prompt;
+    if(R.hud){ R.hud.show(!!prompt); if(prompt) R.hud.render({ mode: "out", M: R.M, prompt }); }
+  };
+
+  /* ---------------------------------------------------------------- deployment sequence (hangar doors, lift) */
+  R.deploy = () => {
+    R.ensureMech(); const M = R.M;
+    M.x = SITE.x; M.z = SITE.z; M.yaw = SITE.yaw + Math.PI; M.state = "dormant"; M.lift = -80; M.y = R.pad;
+    R.X.root.visible = true; R.seq = { t: 0, len: 10 }; R.snd.alarm(); R.snd.tone("sawtooth", 50, 40, 9, 0.05); toast("HANGAR OPENING", 3000);
+  };
+  R.stepSeq = (dt) => {
+    const S = R.seq, M = R.M, H = R.H; S.t += dt;
+    const door = Math.min(1, S.t / 3); H.dl.position.x = -door * H.pw; H.dr.position.x = door * H.pw;
+    const k = Math.max(0, Math.min(1, (S.t - 3) / 6)), e = k * k * (3 - 2 * k);
+    M.lift = -80 * (1 - e); H.platform.position.y = H.top - 80 * (1 - e) - 0.02;
+    for(const l of H.lights) l.material.color.setHex(Math.sin(S.t * 8) > 0 ? 0xff2a2a : 0x551111);
+    if(Math.floor(S.t * 2) !== Math.floor((S.t - dt) * 2)) R.snd.alarm();
+    if(R.fx && S.t > 3 && S.t < 9 && Math.random() < dt * 8) R.fx.smoke(SITE.x + (Math.random() - 0.5) * 40, R.pad, SITE.z + (Math.random() - 0.5) * 30, 2);
+    if(S.t >= S.len){ R.seq = null; M.lift = 0; R.save.deployed = true; M.x = SITE.x; M.z = SITE.z; R.persist(); for(const l of H.lights) l.material.color.setHex(0x22aa55); toast("The TETSUGAMI stands in the open. Board it through a heel hatch.", 5000); }
+  };
+
+  /* ---------------------------------------------------------------- inside */
+  R.inside = (dt, inp, sens) => {
+    const me = R.me, W = me.W, I = R.interior(); if(!W || !I) return;
+    const own = me.on === "own", M = own ? R.M : null, rem = own ? null : R.remotes.get(me.on);
+    const pr = inp.pressed, hd = inp.held;
+    if(pr.pill){ R.panel(); }
+    // hold E: emergency exit from anywhere
+    if(hd.interact) me.holdE += dt; else me.holdE = 0;
+    if(me.holdE > 1.0 || pr.exit){ me.holdE = 0; R.leave("Emergency exit · you drop out through the heel hatch."); return; }
+    if(W.mode === "seat"){
+      R.seated(dt, inp, sens, M, rem);
+    } else {
+      me.yaw -= inp.look.x * 0.0042 * sens; me.pitch = Math.max(-1.3, Math.min(1.3, me.pitch - inp.look.y * 0.0035 * sens));
+      const run = !!hd.dodge;
+      L.walk(W, I, dt, { mx: inp.move.x, my: inp.move.y, yaw: me.yaw, run });
+      W.yaw = me.yaw;
+      L.rescue(W, I);
+      // the lift car: number keys pick a floor
+      const car = L.carOf(W, I); if(car){ for(let i = 0; i < car.stops.length; i++) if(pr["jutsu" + (i + 1)]) R.callLift(car.id, i); }
+      // interact
+      const near = L.nearby(W, I)[0]; me.near = near;
+      if(me.repair){ me.repair.t -= dt; if(me.repair.t <= 0){ if(M){ const got = C.repair(M, me.repair.sec, C.SEC_MAX[me.repair.sec] * 0.35); R.hud.say("You", "Repaired " + L.SEC_NAME[me.repair.sec] + " +" + Math.round(got / C.SEC_MAX[me.repair.sec] * 100) + "%"); } else R.queue("repair", me.repair.sec); me.repair = null; R.snd.beep(); } }
+      if(pr.interact && near) R.use(near, M, rem, I);
+    }
+    if(me.req && rem){ const st = rem.S && rem.S.st[me.req]; if(st === myId()){ L.sit(W, me.req); me.req = null; R.snd.beep(); } else if(rem.reqT && R.t - rem.reqT > 3){ toast("That station is taken."); me.req = null; } }
+  };
+  R.callLift = (id, stop) => { const own = R.me.on === "own"; if(own) L.callElev(R.M.I, id, stop); else { R.me.call = [id, stop, ++R.me.callSeq]; } R.snd.beep(); };
+  R.queue = (cmd, arg) => { R.me.q.push([++R.me.cmdSeq, cmd, arg || ""]); if(R.me.q.length > 4) R.me.q.shift(); };
+  R.use = (near, M, rem, I) => {
+    const W = R.me.W, me = R.me;
+    if(near.kind === "station"){
+      if(M){ const r = C.takeStation(M, near.id, { k: "me", id: myId(), name: myName() }); if(r.ok){ L.sit(W, near.id); R.snd.beep(); me.focus = near.id; if(near.id === "pilot" && M.state === "dormant"){ C.startBoot(M); R.snd.startup(); } } else toast("Station " + L.STATION[near.id].short + ": " + r.why); }
+      else if(rem){ me.req = near.id; rem.reqT = R.t; toast("Requesting " + L.STATION[near.id].name + "…", 1500); }
+    } else if(near.kind === "ladder"){ L.grabLadder(W, near.id); }
+    else if(near.kind === "hatch"){ R.leave(); }
+    else if(near.kind === "call"){ R.callLift(near.id, near.stop); }
+    else if(near.kind === "car"){ const s = I.elevs[near.id], e = L.ELEV[near.id]; R.callLift(near.id, (s.at + 1) % e.stops.length); toast("Lift → " + e.stops[(s.at + 1) % e.stops.length].name, 1200); }
+    else if(near.kind === "door"){ const ds = I.doors[near.id]; if(ds.lock) toast("Locked: " + ds.lock); else if(ds.jam){ if(M){ ds.forced = 1; toast("You force the jammed door open."); R.snd.door(); } else R.queue("force", near.id); } }
+    else if(near.kind === "panel"){
+      const p = L.PANEL[near.id];
+      if(!M){ toast("Only the owner's crew can use this panel from your side right now."); return; }
+      if(p.kind === "repair"){ if(C.ratio(M, p.sec) >= 1) toast(L.SEC_NAME[p.sec] + " is at full strength."); else { me.repair = { t: 3, sec: p.sec }; toast("Repairing " + L.SEC_NAME[p.sec] + "… (3 s)", 2500); R.snd.hydraulic(); } }
+      else if(p.kind === "power"){ const modes = Object.keys(C.POWER_MODES), nx = modes[(modes.indexOf(M.power) + 1) % modes.length]; C.setPower(M, nx); M._powerLock = true; toast("Power distribution: " + nx.toUpperCase()); }
+      else if(p.kind === "shutdown"){ if(M.reactorOn){ C.shutdown(M, "manual"); R.snd.shutdown(); } else { if(C.restart(M)) R.snd.startup(); else toast("Reactor can't restart: repair it first (above 15%)."); } }
+      else if(p.kind === "emergency"){ for(const id in M.I.doors) if(M.I.doors[id].jam) M.I.doors[id].forced = 1; C.vent(M); if(M.state === "fallen") M.fallT = Math.min(M.fallT, 0.3); toast("Emergency controls: jammed doors forced, heat vented."); R.snd.alarm(); }
+      else if(p.kind === "override"){ M.aiOn = !M.aiOn; if(!M.aiOn) C.crewOff(M); toast("Manual override · AI crew " + (M.aiOn ? "ON" : "OFF")); }
+      else if(p.kind === "stabilizer"){ if(M.state === "fallen"){ M.fallT = Math.min(M.fallT, 0.3); toast("Stabilizers reset · standing up"); } else toast("Stabilizers calibrated."); M.alerts = M.alerts.filter(a => a.key !== "fall"); }
+      else if(p.kind === "eject"){ R.leave("Arm emergency hatch · you climb out."); }
+    }
+  };
+  R.seated = (dt, inp, sens, M, rem) => {
+    const me = R.me, W = me.W, st = W.seat, pr = inp.pressed, hd = inp.held, pid = myId();
+    // look around a little (more in the outside view)
+    me.yaw = Math.max(-1.4, Math.min(1.4, me.yaw - inp.look.x * 0.0035 * sens)); me.pitch = Math.max(-0.9, Math.min(0.7, me.pitch - inp.look.y * 0.003 * sens));
+    if(pr.interact && me.holdE < 0.3){ // stand up
+      if(M){ C.leaveStation(M, pid); if(M.arms.L.ctrl === pid) M.arms.L.ctrl = ""; if(M.arms.R.ctrl === pid) M.arms.R.ctrl = ""; }
+      L.stand(W); me.focus = null; me.yaw = W.yaw; me.pitch = -0.1; R.snd.beep(); return;
+    }
+    if(pr.sage) me.view = me.view === "ext" ? "cock" : "ext";
+    if(pr.realm && (st === "pilot" || st === "commander")){ const order = ["pilot", "larm", "rarm"]; me.focus = order[(order.indexOf(me.focus || "pilot") + 1) % 3]; toast("Controlling: " + (me.focus === "pilot" ? "MOVEMENT" : me.focus === "larm" ? "LEFT ARM" : "RIGHT ARM"), 1400); }
+    if(st === "larm" || st === "rarm") me.focus = st;
+    const focus = me.focus || st;
+    const run = (cmd, arg) => { if(M){ const why = C.runCommand(M, pid, cmd, arg, R.W); if(why && why !== "busy") R.hud && R.hud.say("TETSUGAMI", why); return why; } R.queue(cmd, arg); return ""; };
+    const D = { mx: inp.move.x, my: inp.move.y, run: !!hd.dodge, up: hd.jump ? 1 : hd.dodge ? -1 : 0 };
+    me.drive = D;
+    if(focus === "larm" || focus === "rarm"){
+      const side = focus === "larm" ? "L" : "R";
+      if(M){ if(C.mayRun(M, pid, focus)){ C.armDrive(M, side, D); M.arms[side].ctrl = pid; } if(st === "pilot") M.drive = { mx: 0, my: 0, run: false }; }
+      if(pr.light) run("punch", side); if(pr.heavy) run("grab", side); if(pr.jutsu10) run(M && M.arms[side].state === "dead" || M && M.arms[side].state === "wreck" ? "retrieve" : "recall", side);
+      if(pr.jutsu1) run("rocket", side); if(pr.jutsu6) run("launch", side); if(pr.formSkill) run("detach", side);
+      if(M){ const other = side === "L" ? "R" : "L"; if(M.arms[other].ctrl === pid) M.arms[other].ctrl = ""; }
+    } else if(st === "pilot"){
+      if(M){ if(M.arms.L.ctrl === pid) M.arms.L.ctrl = ""; if(M.arms.R.ctrl === pid) M.arms.R.ctrl = ""; M.drive = { mx: D.mx, my: D.my, run: D.run };
+        if(hd.block && !M.guard){ M.guard = true; me.guardHold = true; } else if(!hd.block && me.guardHold){ M.guard = false; me.guardHold = false; } }
+      if(pr.light) run("light"); if(pr.heavy) run("heavy"); if(pr.throw) run("kick"); if(pr.jump) run("hop"); if(pr.baryon) run("dodge", D.mx >= 0 ? 1 : -1); if(pr.formUp) run("kneel");
+    }
+    // abilities by number (any station: the core decides who may run what)
+    const AK = { jutsu1: "rocket", jutsu2: "slam", jutsu3: "cannon", jutsu4: "shield", jutsu5: "burst", jutsu6: "launch", jutsu7: "guard", jutsu8: "overdrive" };
+    if(focus === "pilot" || focus === "commander" || st === "weapons" || st === "defense" || st === "reactor"){
+      if(st === "reactor" && (pr.jutsu1 || pr.jutsu2 || pr.jutsu3 || pr.jutsu4)){ const mode = pr.jutsu1 ? "balanced" : pr.jutsu2 ? "mobility" : pr.jutsu3 ? "weapons" : "defense"; run("power", mode); if(M) M._powerLock = true; }
+      else for(const k in AK) if(pr[k]) run(AK[k]);
+      if(pr.jutsu9) run("vent"); if(pr.jutsu10){ run("recall", "L"); run("recall", "R"); if(M) for(const s of ["L", "R"]) if(M.arms[s].state === "dead" || M.arms[s].state === "wreck") C.retrieveArm(M, s); }
+      if(st === "weapons" && pr.light) run("cannon"); if(st === "defense" && pr.block) run("guard");
+      if(st === "reactor" && pr.realm) run("restart");
+    }
+    if(pr.origin) run("target", "next"); if(pr.gates) run("order"); if(pr.fullbeast) run("ai");
+  };
+
+  /* ---------------------------------------------------------------- events -> sound, effects, HUD log, camera shake */
+  R.events = () => {
+    const M = R.M, list = C.eventsSince(M, R.evN); if(!list.length) return; R.evN = list[list.length - 1].n;
+    const me = R.me, inside = me.where === "in" && me.on === "own", P = api.player && api.player.pos;
+    const dist = (x, z) => P ? Math.hypot(x - P.x, z - P.z) : 0, near = (x, z) => inside ? 1 : Math.max(0, 1 - dist(x, z) / 600);
+    for(const e of list){
+      switch(e.k){
+        case "step": { const n = near(e.x, e.z); if(n > 0.02) R.snd.step(e.pw, n); R.fx && R.fx.ring(e.x, e.y, e.z, 10 + e.pw * 10, 0xd8c8a0, 0.8); if(inside) me.shake = Math.max(me.shake, 0.25 * e.pw + 0.1); if(R.fx && e.pw > 0.4) R.fx.smoke(e.x, e.y, e.z, 2); break; }
+        case "impact": R.snd.impact(e.kind === "heavy" || e.kind === "rocket"); if(R.fx && e.x != null) R.fx.sparks(e.x, e.y, e.z, 26, 22); else if(R.fx){ const f = C.toWorld(M, [0, 30, 26]); R.fx.sparks(f[0], f[1], f[2], 18, 18); } break;
+        case "aoe": if(R.fx) R.fx.ring(e.x, e.y, e.z, e.r, e.kind === "burst" ? 0x7ff6ff : 0xffd8a0, 1.1); R.snd.impact(true); break;
+        case "shake": me.shake = Math.max(me.shake, e.amp * (inside ? 1 : near(M.x, M.z))); break;
+        case "hit": if(R.fx && e.x != null) R.fx.sparks(e.x, e.y, e.z, 10, 12); if(inside) me.shake = Math.max(me.shake, 0.2); break;
+        case "abil": if(e.id === "cannon") R.snd.charge(); if(e.id === "rocket" || e.id === "launch") R.snd.launch(); if(e.id === "shield" || e.id === "overdrive") R.snd.announce(); R.hud && R.hud.say("TETSUGAMI", C.ABIL[e.id].name); break;
+        case "deny": break;
+        case "alert": if(e.lvl >= 2) R.snd.alarm(); break;
+        case "say": R.hud && R.hud.say(e.who, e.text); break;
+        case "boot": R.snd.announce(); break;
+        case "online": R.snd.announce(); R.hud && R.hud.say("TETSUGAMI", "All systems online. Crew, to your stations."); break;
+        case "shutdown": R.snd.shutdown(); break;
+        case "fall": R.snd.impact(true); me.shake = 2; break;
+        case "armLaunch": R.snd.launch(); break;
+        case "armDock": R.snd.hydraulic(); break;
+        case "secDown": R.snd.alarm(); break;
+        case "station": if(e.kind === "ai" || e.kind === "") break; R.hud && e.who && R.hud.say("TETSUGAMI", e.who + " took " + L.STATION[e.id].short); break;
+      }
+    }
+  };
+
+  /* ---------------------------------------------------------------- render: models, interior, camera (last word before the frame) */
+  R.render = () => {
+    if(!enabled() || !R.built) return false;
+    const t = R.t, M = R.M, X = R.X, me = R.me, cam = api.camera;
+    if(R.fx) R.fx.step(1 / 60);
+    if(M && X){
+      X.root.visible = !!(R.save.deployed || R.seq);
+      X.root.position.set(M.x, M.y + M.lift + M.hopY, M.z); X.root.rotation.y = M.yaw;
+      G.pose(X, { ...M, atk: M.atk ? M.atk.kind[0] + (M.atk.arm || "") : "", od: M.odT > 0, vuln: M.vulnT > 0, shield: M.shieldT > 0, slam: !!M.slam, beam: !!M.beam }, t);
+      R.placeArms(X, M.arms, (s) => C.ratio(M, s === "L" ? "larm" : "rarm"));
+      const B = M.beam; if(R.fx){ const on = B && B.t > B.charge && M.beamDir; R.fx.beam(M.beamFrom || [0, 0, 0], M.beamDir || [0, 0, 1], 230, on); }
+      if(R.fx && Math.random() < 0.3) for(const s of C.SEC){ const r = C.ratio(M, s); if(r < 0.5 && Math.random() < (0.5 - r)){ const off = { head: [0, 66, 0], chest: [0, 50, 6], reactor: [0, 50, 8], larm: [15, 45, 0], rarm: [-15, 45, 0], lleg: [7, 20, 0], rleg: [-7, 20, 0] }[s]; const w = C.toWorld(M, off); R.fx.sparks(w[0], w[1], w[2], 4, 10); if(r < 0.25) R.fx.smoke(w[0], w[1], w[2], 1); } }
+    }
+    for(const [, r] of R.remotes) R.renderRemote(r, t);
+    // interior
+    if(me.where === "in" && R.IN){
+      const MP = R.mechPose(); const I = R.interior();
+      if(MP && I){
+        R.anchor.position.set(MP.x, MP.y, MP.z); R.anchor.rotation.y = MP.yaw;
+        const armsState = me.on === "own" ? M.arms : (R.remotes.get(me.on).S || {}).arms || {};
+        const rigs = me.on === "own" ? X.rigs : R.remotes.get(me.on).X.rigs;
+        for(const s of ["L", "R"]){ const g = R.IN.arms[s], docked = !armsState[s] || armsState[s].state === "docked";
+          if(docked){ if(g.parent !== R.IN.body){ R.IN.body.add(g); g.position.set(0, 0, 0); } }
+          else if(g.parent !== rigs[s].inner){ rigs[s].inner.add(g); const pv = C.SHOULDER[s]; g.position.set(-pv[0], -pv[1], -pv[2]); } }
+        R.animInterior(I, t, me.on === "own" ? C.ratios(M) : R.remotes.get(me.on).S.h, me.on === "own" ? M.reactorOn : R.remotes.get(me.on).S.on, me.on === "own" ? M.heat : R.remotes.get(me.on).S.heat);
+        R.renderCrew(t);
+        R.camera(cam, MP, t);
+      }
+      R.renderHud();
+    }
+    return false;
+  };
+  R.placeArms = (X, arms, alive) => {
+    for(const s of ["L", "R"]){
+      const A = arms[s], rig = X.rigs[s], part = X.parts[s === "L" ? "lsh" : "rsh"], docked = !A || A.state === "docked";
+      X.sockets[s].visible = !docked;
+      if(docked){ if(part.parent !== X.parts.torso){ X.parts.torso.add(part); const pv = L.PARTS[s === "L" ? "lsh" : "rsh"].pivot, tp = L.PARTS.torso.pivot; part.position.set(pv[0] - tp[0], pv[1] - tp[1], pv[2] - tp[2]); } rig.rig.visible = false; rig.flame.visible = false; part.visible = alive(s) > 0 || true; continue; }
+      if(part.parent !== rig.inner){ rig.inner.add(part); part.position.set(0, 0, 0); part.rotation.set(0, 0, 0); }
+      rig.rig.visible = true; rig.rig.position.set(A.x, A.y, A.z); rig.rig.rotation.y = A.yaw;
+      const flying = A.state === "flying" || A.state === "remote" || A.state === "returning";
+      if(flying){ rig.inner.rotation.x = -Math.PI / 2; rig.inner.position.set(0, 0, -15); rig.rig.rotation.z = 0; }
+      else { rig.inner.rotation.x = 0; rig.inner.position.set(0, 33.1, 0); rig.rig.rotation.z = A.state === "wreck" ? 0.35 : 0; }
+      rig.flame.visible = flying && A.energy > 0; if(rig.flame.visible) rig.flame.scale.set(1, 0.7 + Math.random() * 0.6, 1);
+      if(R.fx && flying && Math.random() < 0.5) R.fx.smoke(A.x - Math.sin(A.yaw) * 20, A.y, A.z - Math.cos(A.yaw) * 20, 1);
+    }
+  };
+  R.animInterior = (I, t, h, on, heat) => {
+    const IN = R.IN;
+    // doors
+    for(const id in IN.doors){ const g = IN.doors[id], s = I.doors[id], u = g.userData, o = s ? s.open : 0, sl = u.w / 4 + o * u.w / 2;
+      if(u.ax === "x"){ u.p1.position.x = -sl; u.p2.position.x = sl; } else { u.p1.position.z = -sl; u.p2.position.z = sl; }
+      if(s && (s.jam || s.lock)){ u.p1.material.color.setRGB(1, 0.55, 0.45); } else u.p1.material.color.setRGB(1, 1, 1); }
+    for(const id in IN.lifts){ IN.lifts[id].car.position.y = I.elevs[id].y; }
+    // section lighting: power, damage, emergency red
+    const pw = on ? 1 : 0.35;
+    for(const r of L.ROOMS){ const mat = IN.roomMats[r.id]; if(!mat) continue; const v = h[r.sec] == null ? 1 : h[r.sec];
+      if(v <= 0) mat.color.setRGB(0.55 + 0.25 * Math.sin(t * 7), 0.12, 0.1);
+      else if(v < 0.25) mat.color.setRGB(0.8 + 0.2 * Math.sin(t * 5), 0.3, 0.3);
+      else mat.color.setRGB(pw * (0.9 + 0.1 * (v < 0.5 && Math.random() < 0.05 ? -3 : 1)), pw, pw * (1 + 0.05)); }
+    // the reactor core reacts to power, heat and damage
+    const rc = h.reactor == null ? 1 : h.reactor, k = heat / 100;
+    IN.core.material.color.setRGB(on ? 0.18 + k * 0.8 : 0.05, on ? 0.9 - k * 0.5 : 0.05, on ? 0.78 - k * 0.6 : 0.08);
+    IN.core.material.opacity = on ? 0.6 + 0.3 * Math.sin(t * (3 + k * 10)) * (rc < 0.4 && Math.random() < 0.2 ? 0 : 1) : 0.15;
+    IN.core.scale.set(1 + k * 0.2, 1, 1 + k * 0.2);
+    if(R.fx && Math.random() < 0.15) for(const r of L.ROOMS){ const v = h[r.sec]; if(v != null && v < 0.5 && Math.random() < 0.3){ const p = [r.box[0] + Math.random() * (r.box[3] - r.box[0]), r.box[4] - 0.3, r.box[2] + Math.random() * (r.box[5] - r.box[2])]; const g = L.armOfRoom(r.id) ? R.IN.arms[L.armOfRoom(r.id)] : R.IN.body; const w = g.localToWorld(new T.Vector3(...p)); R.fx.sparks(w.x, w.y, w.z, 5, 4, 0xffd36a); if(v < 0.25) R.fx.smoke(w.x, w.y - 1, w.z, 1); } }
+    // command center screens, twice a second
+    if(IN.screen && (R._scrT = (R._scrT || 0) - 1 / 60) <= 0){ R._scrT = 0.5; R.drawScreen(IN.screen, h); }
+  };
+  R.drawScreen = (S, h) => {
+    const c = S.ctx, M = R.M; if(!c) return; c.fillStyle = "#04110f"; c.fillRect(0, 0, 512, 256);
+    c.strokeStyle = "#2ee8c8"; c.lineWidth = 2; c.beginPath(); c.arc(128, 128, 110, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.arc(128, 128, 55, 0, Math.PI * 2); c.stroke();
+    const MP = R.mechPose(); if(MP){ c.fillStyle = "#ff5a5a"; for(const f of R.W.foes()){ const dx = f.pos.x - MP.x, dz = f.pos.z - MP.z, cs = Math.cos(-MP.yaw), sn = Math.sin(-MP.yaw), u = dx * cs + dz * sn, v = -dx * sn + dz * cs; const k = 110 / 240; if(Math.hypot(u, v) < 240){ c.fillRect(128 - u * k - 3, 128 - v * k - 3, 6, 6); } } }
+    if(M) for(const l of C.worldLimbs(M)){ const dx = l.x - MP.x, dz = l.z - MP.z, cs = Math.cos(-MP.yaw), sn = Math.sin(-MP.yaw), u = dx * cs + dz * sn, v = -dx * sn + dz * cs, k = 110 / 240; c.fillStyle = "#8fffb0"; c.fillRect(128 - u * k - 4, 128 - v * k - 4, 8, 8); }
+    c.fillStyle = "#2ee8c8"; c.font = "bold 18px monospace"; c.fillText("TETSUGAMI", 270, 30);
+    let y = 58; for(const s of C.SEC){ const v = h[s] == null ? 1 : h[s]; c.fillStyle = v <= 0 ? "#ff3a3a" : v < 0.5 ? "#ffd36a" : "#2ee8c8"; c.fillText((L.SEC_NAME[s].split(" ·")[0] + "          ").slice(0, 10) + " " + String(Math.round(v * 100)).padStart(3) + "%", 260, y); y += 24; }
+    S.tex.needsUpdate = true;
+  };
+  R.renderCrew = (t) => {
+    const want = new Map();
+    const M = R.M, me = R.me;
+    if(me.on === "own" && M){ for(const c of M.crew){ want.set(c.id, { W: c.W, col: c.station ? parseInt(L.STATION[c.station].col.slice(1), 16) : 0x9aa3ad, seat: c.W.mode === "seat" }); }
+      for(const r of R.crewIn()) want.set("pl:" + r.id, { W: r.W, col: 0xffffff, seat: r.W.mode === "seat" }); }
+    else if(me.on){ const r = R.remotes.get(me.on); if(r && r.S) L.ST_IDS.forEach(id => { const v = r.S.st[id]; if(v && v[0] === "@"){ const s = L.STATION[id]; want.set("ai:" + id, { W: { p: [...s.seat], yaw: s.yaw, room: s.room, mode: "seat" }, col: parseInt(s.col.slice(1), 16), seat: true }); } }); }
+    for(const [id, a] of R.crewAv) if(!want.has(id)){ a.parent && a.parent.remove(a); R.crewAv.delete(id); }
+    for(const [id, o] of want){
+      let a = R.crewAv.get(id); if(!a){ a = G.buildAvatar(T, o.col); R.crewAv.set(id, a); }
+      const arm = L.armOfRoom(o.W.room), g = arm ? R.IN.arms[arm] : R.IN.body; if(a.parent !== g) g.add(a);
+      a.position.set(o.W.p[0], o.W.p[1] - (o.seat ? 0.35 : 0), o.W.p[2]); a.rotation.y = o.W.yaw || 0;
+      const u = a.userData, sw = o.seat ? -1.1 + Math.sin(t * 6 + o.W.p[0]) * 0.25 : Math.sin(t * 8 + o.W.p[0]) * 0.5; u.la.rotation.x = sw; u.ra.rotation.x = o.seat ? -1.1 + Math.cos(t * 5 + o.W.p[2]) * 0.25 : -sw;
+    }
+  };
+  R.camera = (cam, MP, t) => {
+    const me = R.me, W = me.W; if(!W) return;
+    const V = T.Vector3, M = R.M, own = me.on === "own";
+    const arm = L.armOfRoom(W.room), g = arm ? R.IN.arms[arm] : R.IN.body;
+    R.anchor.updateMatrixWorld && R.anchor.updateMatrixWorld(true);
+    me.shake = Math.max(0, me.shake - 1 / 60 * 2.2);
+    const sh = me.shake * 0.12, jx = (Math.random() - 0.5) * sh, jy = (Math.random() - 0.5) * sh;
+    const st = W.mode === "seat" ? W.seat : null, focus = me.focus || st;
+    const armsS = own ? M.arms : (R.remotes.get(me.on).S || {}).arms || {};
+    const armFocus = (focus === "larm" || focus === "rarm") && armsS[focus === "larm" ? "L" : "R"] && armsS[focus === "larm" ? "L" : "R"].state !== "docked";
+    if(st && (me.view === "ext" || armFocus)){
+      let tx, ty, tz, yaw;
+      if(armFocus){ const A = armsS[focus === "larm" ? "L" : "R"]; tx = A.x; ty = A.y; tz = A.z; yaw = A.yaw; }
+      else { tx = MP.x; ty = MP.y + 40; tz = MP.z; yaw = MP.yaw; }
+      const yy = yaw + me.yaw, d = armFocus ? 42 : 105, hgt = armFocus ? 14 : 48;
+      cam.position.set(tx - Math.sin(yy) * d + jx * 20, ty + hgt + jy * 20, tz - Math.cos(yy) * d);
+      cam.lookAt(tx + Math.sin(yy) * 30, ty + (armFocus ? 0 : -6), tz + Math.cos(yy) * 30);
+      api.state && (api.state.camOv = [[cam.position.x, cam.position.y, cam.position.z], [tx, ty, tz]]);
+      return;
+    }
+    let eye, dirYaw, pitch = me.pitch;
+    if(st){ const s = L.STATION[st]; eye = [s.seat[0], s.seat[1] + 1.25, s.seat[2] + 0.1]; dirYaw = s.yaw + me.yaw; }
+    else { eye = [W.p[0], W.p[1] + L.BODY.eye, W.p[2]]; dirYaw = me.yaw; }
+    const e = g.localToWorld(new V(eye[0] + jx, eye[1] + jy, eye[2]));
+    const f = [Math.sin(dirYaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(dirYaw) * Math.cos(pitch)];
+    const l = g.localToWorld(new V(eye[0] + f[0] * 10, eye[1] + f[1] * 10, eye[2] + f[2] * 10));
+    cam.position.copy ? cam.position.copy(e) : cam.position.set(e.x, e.y, e.z); cam.lookAt(l.x, l.y, l.z);
+    if(cam.near !== 0.08 && cam.updateProjectionMatrix){ R._near = R._near || cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
+    api.state && (api.state.camOv = [[e.x, e.y, e.z], [l.x, l.y, l.z]]);
+    void t;
+  };
+  R.restoreNear = () => { const cam = api.camera; if(R._near && cam && cam.updateProjectionMatrix){ cam.near = R._near; cam.updateProjectionMatrix(); R._near = 0; } };
+  R.renderHud = () => {
+    const me = R.me, W = me.W, hud = R.hud; if(!hud || !W) return;
+    const own = me.on === "own", M = own ? R.M : null, rem = own ? null : R.remotes.get(me.on), S = own ? null : rem && rem.S;
+    const I = R.interior(), room = L.ROOM[W.room], st = W.mode === "seat" ? W.seat : null;
+    let prompt = "";
+    if(!st && me.near){ const n = me.near;
+      prompt = n.kind === "station" ? "E · Take the " + L.STATION[n.id].name + " station" + (M ? " (" + C.stationStatus(M, n.id) + ")" : "")
+        : n.kind === "ladder" ? "E · Climb" : n.kind === "hatch" ? "E · Leave through the hatch" : n.kind === "call" ? "E · Call the " + L.ELEV[n.id].name + " to " + L.ELEV[n.id].stops[n.stop].name
+        : n.kind === "car" ? "E · Next floor · " + L.ELEV[n.id].stops.map((s, i) => (i + 1) + " " + s.name).join(" · ")
+        : n.kind === "door" ? (I.doors[n.id].lock ? "Locked · " + I.doors[n.id].lock : "E · Force the jammed door") : n.kind === "panel" ? "E · " + L.PANEL[n.id].name : ""; }
+    if(me.repair) prompt = "Repairing… " + me.repair.t.toFixed(1) + " s";
+    if(me.req) prompt = "Requesting station…";
+    const sec = room ? room.sec : "head", hv = M ? C.ratio(M, sec) : S ? S.h[sec] : 1;
+    const V = { mode: st ? "seat" : W.mode, station: st, focus: me.focus, M, S, roomName: room ? room.name : "", sign: signFor(W.room), prompt, view: me.view,
+      boot: M ? C.bootLines(M) : null, red: hv < 0.25 || (M && M.alerts.some(a => a.lvl >= 3)), static: M && C.ratio(M, "head") < 0.3 && st ? (0.3 - C.ratio(M, "head")) * 2.5 : 0,
+      solo: M ? L.ST_IDS.filter(id => M.st[id].who && M.st[id].who.k !== "ai").length === 1 : false,
+      target: M && M._tpos ? "locked · " + Math.round(Math.hypot(M._tpos[0] - M.x, M._tpos[2] - M.z)) + " m" : "",
+      can: id => M ? C.mayRun(M, myId(), C.abilityStation(id, "R")) || C.mayRun(M, myId(), C.abilityStation(id, "L")) : false, names: {} };
+    if(!M && S){ V.S = { ...S, arms: S.arms }; }
+    hud.render(V);
+    if(R.touch){ R.touch.layout(!st ? "walk" : (me.focus === "larm" || me.focus === "rarm") ? "arm" : st === "pilot" ? "pilot" : "station"); R.touchShow(); }
+    if(M && M.reactorOn) R.snd.humOn(0.7 + M.heat / 200), R.snd.humPitch(1 + M.heat / 250 + (M.odT > 0 ? 0.3 : 0)); else if(S && S.on) R.snd.humOn(0.6); else R.snd.humOn(0);
+  };
+  const SIGNS = { rfoot: "↑ Right leg lift / ladder → Knee → Hip Deck", lfoot: "↑ Left leg lift / ladder → Knee → Hip Deck", rknee: "↑ Hip Deck · ↓ Right Foot (hatch)", lknee: "↑ Hip Deck · ↓ Left Foot (hatch)",
+    hip: "Spine lift → Reactor Hall · Command Center · Leg lifts ↓ feet", chestLo: "Reactor Operator ⟶ front · Spine lift ↑ Command Center · Ladders ↑ Upper Deck", chestUp: "Defense ⟶ front right · Blast doors ⟷ shoulders · Ladder ↑ Command Center",
+    rshoulder: "↓ Right arm lift → Forearm weapon station", lshoulder: "↓ Left arm lift → Forearm weapon station", rfore: "Right Arm Operator · ↑ Shoulder", lfore: "Left Arm Operator · ↑ Shoulder", head: "Pilot (front) · Commander (dais) · Weapons (left)" };
+  const signFor = id => SIGNS[id] || "";
+
+  /* ---------------------------------------------------------------- multiplayer */
+  R.mp = () => { try{ const mp = env.mp ? env.mp() : window.SL && window.SL.game && window.SL.game.mp; return mp && mp.real ? mp.real : mp && mp.remotes ? mp : null; }catch(e){ return null; } };
+  R.vx = (s) => {
+    if(!enabled() || !api.state || !api.state.active && !env.forceNet) return;
+    if(R.M && R.save && R.save.deployed){ R.M.owner !== myId() && R.rekey(); s.cz = C.encode(R.M); }
+    if(R.me.where === "in" && R.me.on && R.me.on !== "own" && R.me.W){ const W = R.me.W, d = R.me.drive || { mx: 0, my: 0, run: false, up: 0 };
+      s.cr = C.encodeCrew({ m: R.me.on, st: W.mode === "seat" ? W.seat : (R.me.req || ""), w: [W.p[0], W.p[1], W.p[2], W.yaw || 0], rm: W.room, d: W.mode === "seat" ? d : null, q: R.me.q, call: R.me.call }); }
+  };
+  R.rekey = () => { const id = myId(), M = R.M; M.owner = id; M.arms.L.id = id + ":L"; M.arms.R.id = id + ":R"; };
+  R.net = (dt) => {
+    const mp = R.mp(); if(!mp) return;
+    const P = api.player && api.player.pos, MP = R.M && R.save.deployed ? R.M : null;
+    const near = (MP && P && Math.hypot(MP.x - P.x, MP.z - P.z) < 1500) || (P && Math.hypot(P.x - SITE.x, P.z - SITE.z) < 900) || R.remotes.size > 0 || R.me.where === "in";
+    void near;   // the Shinobi world already runs multiplayer every frame (game.update -> mp.update)
+    // remote mechs
+    const seen = new Set();
+    for(const [id, r] of mp.remotes || []){
+      const cz = r.vx && r.vx.cz; const S = cz && C.decode(cz); if(!S) continue; seen.add(id);
+      let o = R.remotes.get(id); if(!o){ o = { id, S, P: { x: S.x, y: S.y, z: S.z, yaw: S.yaw }, X: null, I: L.makeInterior(), name: r.s && r.s.name || "Player", at: R.t }; R.remotes.set(id, o); }
+      o.S = S; o.at = R.t; o.name = r.s && r.s.name || o.name;
+    }
+    for(const [id, o] of R.remotes){
+      if(!seen.has(id) && R.t - o.at > 5){ if(o.X){ api.scene.remove(o.X.root); for(const s of ["L", "R"]) api.scene.remove(o.X.rigs[s].rig); } R.remotes.delete(id); if(R.me.on === id) R.leave("Lost the link to that Colossus."); continue; }
+      // follow smoothly
+      const S = o.S, k = Math.min(1, dt * 6); o.P.x += (S.x - o.P.x) * k; o.P.y += (S.y - o.P.y) * k; o.P.z += (S.z - o.P.z) * k; o.P.yaw += Math.atan2(Math.sin(S.yaw - o.P.yaw), Math.cos(S.yaw - o.P.yaw)) * k;
+      // a local mirror of its interior (lifts follow the owner, doors open for us)
+      L.ELEVS.forEach((e, i) => { const s = o.I.elevs[e.id], ty = Number.isFinite(S.el[i]) ? S.el[i] : s.y; s.moving = Math.abs(ty - s.y) > 0.02; s.y += (ty - s.y) * Math.min(1, dt * 8); const at = L.elevStopAt(e.id, s.y); if(at >= 0 && !s.moving){ s.at = at; s.to = at; } });
+      L.applyDamage(o.I, S.h, { L: S.arms.L.state === "docked", R: S.arms.R.state === "docked" });
+      L.stepInterior(o.I, dt, L.nearDoorFn(R.me.on === id && R.me.W ? [R.me.W] : []));
+      for(const s of ["L", "R"]) o.I.elevs && 0;
+    }
+    // owner: crew members from other players
+    if(R.M && R.save.deployed){ const live = new Set();
+      for(const [id, r] of mp.remotes || []){ const c = r.vx && r.vx.cr && C.decodeCrew(r.vx.cr); if(!c || c.m !== R.M.owner){ if(C.stationOf(R.M, id)) C.leaveStation(R.M, id); continue; } live.add(id); C.applyCrew(R.M, id, r.s && r.s.name || "Player", c, R.seen, R.W); }
+      for(const id of L.ST_IDS){ const w = R.M.st[id].who; if(w && w.k === "pl" && !live.has(w.id) && !(mp.remotes && mp.remotes.has(w.id))) { /* the core drops it after 12 s of silence */ } } }
+  };
+  R.renderRemote = (o, t) => {
+    if(!o.X){ o.X = G.buildExterior(T, R.mats || (R.mats = G.mats(T))); api.scene.add(o.X.root); for(const s of ["L", "R"]) api.scene.add(o.X.rigs[s].rig); }
+    const S = o.S; o.X.root.position.set(o.P.x, o.P.y, o.P.z); o.X.root.rotation.y = o.P.yaw;
+    o.gait = (o.gait || 0) + Math.abs(S.vel) * (1 / 60) / C.SPEC.stride;
+    G.pose(o.X, { ...S, gait: o.gait, heat: S.heat, slam: false, beam: S.beam }, t);
+    R.placeArms(o.X, S.arms, () => 1);
+    for(const e of S.ev || []){ if(e.n <= (o.evN || 0)) continue; o.evN = e.n; if(e.k === "step" && e.x != null && R.fx){ R.fx.ring(e.x, o.P.y, e.z, 14, 0xd8c8a0, 0.8); const P = api.player && api.player.pos; const n = P ? Math.max(0, 1 - Math.hypot(e.x - P.x, e.z - P.z) / 600) : 0; if(n > 0.02) R.snd.step(0.6, n); } if(e.k === "aoe" && R.fx && e.x != null) R.fx.ring(e.x, o.P.y, e.z, e.r || 20, 0xffd8a0, 1); if(e.k === "impact") R.snd.impact(false); }
+  };
+
+  /* ---------------------------------------------------------------- the Shinobi driver: before the game moves (input), before the frame is drawn */
+  R.lastMode = "off"; R.hidden = false; R.profRef = prof();
+  R.pre = (P) => {
+    const SL = env.SL ? env.SL() : (typeof window !== "undefined" ? window.SL : null);
+    const md = enabled() ? mode(SL) : "off";
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const dt = Math.min(0.05, Math.max(0, (now - (R.lastT || now)) / 1000)); R.lastT = now;
+    if(md !== R.lastMode){ const was = R.lastMode; R.lastMode = md; R.modeChange(was, md); }
+    api.state.active = md === "on" || md === "menu";
+    if(md === "off" || md === "away" || md === "exam"){ R.hide(true); return md; }
+    if(!R.save) R.load();
+    R.hide(false);
+    if(md !== "on") return md;               // menu / cinematic / building / realm: the world is paused, so is the Colossus
+    try{ R.update(dt, P); }catch(e){ R.err || (R.err = 1, console.warn("colossus", e)); }
+    return md;
+  };
+  R.modeChange = (was, md) => {
+    if(md === "on" || md === "menu") return;
+    // Soul Society (or on the way in), an exam, a cinematic, a building, the realm: step out first, then disappear / pause
+    if(R.me.where === "in") R.leave(md === "away" ? "The Colossus stays behind in the Shinobi world." : "You step out of the Colossus.");
+    if(md !== "busy") R.persist();
+    void was;
+  };
+  /* everything the Colossus shows: gone in Soul Society (and during an exam, whose arenas have their own camera and scene) */
+  R.hide = (h) => {
+    if(R.hidden === h) return; R.hidden = h;
+    const vis = !h, set = (o, v) => { if(o) o.visible = v; };
+    set(R.H && R.H.root, vis); for(const s of R.seals) set(s.m, vis);
+    if(R.X){ set(R.X.root, vis && !!(R.save && (R.save.deployed || R.seq))); for(const k of ["L", "R"]) set(R.X.rigs[k].rig, false); }
+    for(const [, o] of R.remotes) if(o.X){ set(o.X.root, vis); for(const k of ["L", "R"]) set(o.X.rigs[k].rig, false); }
+    if(h){ set(R.anchor, false); R.fx && R.fx.show && R.fx.show(false); R.hud && R.hud.show(false); R.touch && R.touch.show(false); R.snd.stopHum(); try{ U.help(false); }catch(e){} api.state.camOv = null; }
+    else R.fx && R.fx.show && R.fx.show(true);
+  };
+  R.late = () => {
+    if(!enabled() || R.hidden || !R.built) return;
+    R.hookCombat();
+    try{ R.render(); }catch(e){ R.err2 || (R.err2 = 1, console.warn("colossus render", e)); }
+    if(R.me.where === "in") R.showPlayer(false);   // the game shows the body again every update
+    R.menuButton();
+  };
+  /* the actions for the controls panel and the menu button */
+  R.acts = () => {
+    const out = [];
+    if(R.M && R.save && R.save.deployed) out.push(["🛠 Safe reset", () => { const why = C.safeReset(R.M, R.me.where === "in" ? null : [SITE.x, SITE.z, SITE.yaw + Math.PI]); if(R.me.where === "in" && R.me.W){ L.rescue(R.me.W, R.M.I); if(R.me.W.mode !== "seat"){ R.me.W = L.makeWalker(R.me.W.room); } } toast(why || "Colossus reset: arms docked, systems restored, everyone safe."); }]);
+    if(R.me.where === "in") out.push(["🚪 Leave the Colossus", () => R.leave("You step outside.")]);
+    return out;
+  };
+  R.panel = (on) => U.help(on, R.acts());
+  /* a "Colossus" button in the game menu's header (next to Switch World), once the seals are found */
+  R.menuButton = () => {
     try{
-      const cam=g.camera, m=p.mesh||p.model||p.obj;
-      console.log("[colossus] dbg cam",cam?cam.position.x.toFixed(0)+","+cam.position.z.toFixed(0):"-",
-        "p",p.pos.x.toFixed(0)+","+p.pos.z.toFixed(0),
-        "mesh",m&&m.position?m.position.x.toFixed(0)+","+m.position.z.toFixed(0):"-",
-        "mechIn",!!(S.mech&&S.mech.parent===S.scene),"kids",S.scene.children.length,
-        "pY",(function(){try{return p.pos.y.toFixed(1)}catch(e){return "?"}})(),
-        "far",(function(){try{return g.camera.far}catch(e){return "?"}})(),
-        "fog",(function(){try{return g.scene.fog?g.scene.fog.near+"/"+g.scene.fog.far:"none"}catch(e){return "?"}})(),
-        "gSite",(function(){try{return S.groundFn?S.groundFn(SITE.x,SITE.z).toFixed(1):"nofn"}catch(e){return "?"}})(),
-        "gPlayer",(function(){try{return S.groundFn?S.groundFn(p.pos.x,p.pos.z).toFixed(1):"nofn"}catch(e){return "?"}})(),
-        "mechs",(S.allMechs||[]).map(m=>{try{const e=m.matrixWorld.elements;return e[12].toFixed(0)+","+e[14].toFixed(0)+" y"+e[13].toFixed(1)+(m.scale.x!==1?" x"+m.scale.x:"")}catch(e){return "?"}}).join("|"),
-        "hangarY",(function(){try{return S.hangarGrp.matrixWorld.elements[13].toFixed(1)}catch(e){return "?"}})(),
-        "hangar",(S.hangar?(()=>{try{const e=S.hangar.matrixWorld.elements;return e[12].toFixed(0)+","+e[14].toFixed(0)}catch(e){return "?"}})():"-"),
-        "live",(function(){try{return S.scene===g.scene}catch(e){return "?"}})(),
-        "gkids",(function(){try{return g.scene.children.length}catch(e){return "?"}})(),
-        "scr",(S.allMechs||[]).map(function(m){try{const v=new (S.TH.V3||(S.TH.V3=S.TH.Mesh.prototype.constructor.prototype.constructor))();m.getWorldPosition(v);v.project(cam);const sx=(v.x*0.5+0.5)*1280,sy=(1-(v.y*0.5+0.5))*720;return sx.toFixed(0)+","+sy.toFixed(0)+" z"+v.z.toFixed(2)+(m.visible?"":" HIDDEN")}catch(e){return "?"}}).join("|"));
-      try{
-      let d=document.getElementById("coldbg"); if(!d){ d=document.createElement("div"); d.id="coldbg"; d.style.cssText="position:fixed;top:60px;left:8px;z-index:99999;background:#000c;color:#0f0;font:12px monospace;padding:4px 6px;pointer-events:none;white-space:pre"; document.body.appendChild(d); }
-      const V3=((S.mech&&S.mech.position)?S.mech.position.constructor:null)||(S.scene.children[0]&&S.scene.children[0].position?S.scene.children[0].position.constructor:null);
-      const lines=["len "+(S.allMechs||[]).length+" v3 "+(V3?V3.name:"-")+" cam "+(cam?"ok":"no")];
-      (S.allMechs||[]).forEach((m,i)=>{ try{ const v=new V3(); m.getWorldPosition(v); v.project(cam); lines.push("m"+i+" "+((v.x*640+640)|0)+","+((360-v.y*360)|0)+" z"+v.z.toFixed(2)+(m.visible?"":" HIDDEN")); }catch(e){ lines.push("m"+i+" ERR "+e.message); } });
-      if(S.tbox){ try{ const v=new V3(); S.tbox.getWorldPosition(v); v.project(cam); lines.push("box "+((v.x*640+640)|0)+","+((360-v.y*360)|0)+" z"+v.z.toFixed(2)); }catch(e){ lines.push("box ERR "+e.message); } }
-      lines.push("live "+(S.scene===g.scene)+" kids "+S.scene.children.length+"/"+g.scene.children.length);
-      d.textContent=lines.join("\n");
-    }catch(e){ try{const d=document.getElementById("coldbg"); if(d)d.textContent="dbgerr2 "+e.message;}catch(e2){} }
+      const SL = env.SL ? env.SL() : window.SL; if(!SL || !SL.menuOpen || !R.save || !R.save.unlocked || typeof document === "undefined") return;
+      const hd = document.querySelector("#gameMenu header"); if(!hd || hd.querySelector("#czMenuBtn")) return;
+      const x = hd.querySelector(".x"), b = document.createElement("button");
+      b.id = "czMenuBtn"; b.className = "gmExit gmWorld"; b.title = "TETSUGAMI Colossus"; b.innerHTML = "<i>🤖</i><span>Colossus</span>";
+      b.addEventListener("click", () => { try{ SL.closeMenu && SL.closeMenu(); }catch(e){} R.panel(true); });
+      if(x && x.parentNode === hd) hd.insertBefore(b, x); else hd.append(b);
     }catch(e){}
-  }
-  }
-  /* door discovery */
-  const dx=p.pos.x-SITE.x, dz=p.pos.z-SITE.z, dH=Math.hypot(dx,dz);
-  if(!S.discovered && dH<26){ S.discovered=true; S.doorT=0.001; try{ toast("Something massive shifts behind the cliff face..."); }catch(e){} }
-  if(S.doorT>0 && S.doorT<1.15){ S.doorT+=1/60; S.door.position.y=Math.min(27, S.door.position.y+22/60); }
-  /* idle life */
-  if(S.parts && S.mech){
-    const core=S.parts.core; S.mech.position.y=Math.sin(S.t*0.7)*0.35;
-    try{ const cm=S.mech.children.find(o=>o.material&&o.material.emissive); }catch(e){}
-  }
-  if(S.fly){ /* rocket punch flight */
-    const F=S.parts.rFore; S.fly.t+=1/60;
-    const T=S.fly.t;
-    if(S.fly.phase==="out"){ const k=Math.min(1,T/0.45); F.position.y=S.fly.baseY; F.position.z=S.fly.home + k*40; if(k>=1){S.fly.phase="back";S.fly.t=0;} }
-    else { const k=Math.min(1,T/0.5); F.position.z=S.fly.home + 40*(1-k); if(k>=1){ F.position.z=S.fly.home; S.fly=null; } }
-  }
-  if(S.cd>0) S.cd=Math.max(0,S.cd-1/60);
-  /* piloting */
-  if(S.piloting){
-    const f=fwd();
-    const turn=(S.keys.a?1:0)-(S.keys.d?1:0);
-    if(turn) { S.yaw+=turn*1.05/60; S.mech.rotation.y=S.yaw; }
-    const step=(S.keys.w?1:0)-(S.keys.s?1:0);
-    if(step){ const sp=step*11; S.mech.position.x+=f.x*sp/60; S.mech.position.z+=f.z*sp/60; }
-    const seat=seatPoint(); p.pos.x=seat.x; p.pos.y=seat.y; p.pos.z=seat.z;
-    const cdEl=document.getElementById("colCd"); if(cdEl) cdEl.textContent=S.cd>0?("Q Rocket Punch · "+S.cd.toFixed(1)+"s"):"Q Rocket Punch · ready";
-    setPrompt("Dismount");
-  } else {
-    if(S.inside){ if(nearInner(IN_OFF.x,IN_OFF.z-5.5,6)) setPrompt("Take the helm"); else if(nearInner(IN_OFF.x,IN_OFF.z+9,6)) setPrompt("Step outside"); else setPrompt("Walk the deck"); } else if(S.discovered && dH<14 && !S.eWait) setPrompt("Step inside the Colossus");
-    else if(!S.discovered && dH<30) setPrompt("Inspect the cliff face");
-    else setPrompt(null);
-  }
+  };
+  /* a profile switch (or leaving the game) drops this runtime: models out of the scene, pilot body back */
+  R.dispose = () => {
+    try{ if(R.me.where === "in") R.leave(); }catch(e){}
+    const rm = o => { try{ o && o.parent && o.parent.remove(o); }catch(e){} };
+    rm(R.H && R.H.root); for(const s of R.seals) rm(s.m); if(R.X){ rm(R.X.root); for(const k of ["L", "R"]) rm(R.X.rigs[k].rig); } rm(R.anchor);
+    for(const [, o] of R.remotes) if(o.X){ rm(o.X.root); for(const k of ["L", "R"]) rm(o.X.rigs[k].rig); }
+    try{ R.fx && R.fx.dispose(); }catch(e){} try{ R.hud && R.hud.root && R.hud.root.remove(); R.touch && R.touch.remove(); U.help(false); }catch(e){} R.snd.stopHum();
+  };
+  return R;
 }
 
-/* ---------- interior (walkable inside the zord) ---------- */
-const IN_OFF={x:SITE.x,z:SITE.z-14}; /* inside the hull */
-function ipx(dz){ return {x:IN_OFF.x, z:IN_OFF.z+dz}; }
-function buildInterior(){
-  const T=S.TH; if(S.inner) return S.inner;
-  const grp=new T.Group(); grp.position.set(IN_OFF.x,0,IN_OFF.z); S.scene.add(grp); S.inner=grp;
-  try{ const lite=new T.PointLight(0xfff2d8,1.8,70); lite.position.set(0,8,0); grp.add(lite); }catch(e){}
-  const floorM=mat(0x55617a), wallM=mat(0x6b7488), trim=glowMat(0x2ee8c8,1.2), redM=mat(0xa03040);
-  const box2=(w,h,d,x,y,z,m,parent)=>{ const o=new T.Mesh(new T.Box(w,h,d),m); o.position.set(x,y,z); (parent||grp).add(o); return o; };
-  /* main deck: entry bay -> corridor -> cockpit, engine room to the side */
-  box2(22,1,18, 0,-0.4,0, floorM);                 /* deck slab inside the hull */
-  box2(22,0.3,18, 0,0.1,0, trim);
-  /* perimeter walls */
-  for(const [x,z,w,d] of [[0,9.5,22,1],[0,-9.5,22,1],[11.5,0,1,18],[-11.5,0,1,18]]) box2(w,8,d,x,4,z,wallM);
-  /* entry bay (rear, by the door) */
-  box2(6,0.5,3, 0,0.3,7.5, redM);
-  box2(2,6,1, -8,3,7, redM); box2(2,6,1, 8,3,7, redM);
-  /* corridor columns */
-  for(let i=0;i<3;i++){ box2(1.2,7,1.2, -9,3.5,-4+i*6, wallM); box2(1.2,7,1.2, 9,3.5,-4+i*6, wallM); }
-  /* helm console (deep end) */
-  box2(8,2.2,2.4, 0,1.9,-7.5, mat(0x232830));
-  box2(7,1.2,0.4, 0,3.3,-7.5, trim);
-  box2(3,1.4,3, 0,1.4,-5.5, redM);
-  /* engine block (west) */
-  box2(4,5,4, -8,3,3, redM);
-  box2(1.4,1.4,1.4, -8,6.5,3, trim);
-  /* weapon racks (east) */
-  for(let i=0;i<3;i++){ box2(1.2,3,6, 8.5+i*1.4,2.2,3, wallM); }
-  S.innerExit=box2(3,5,0.6, 0,2.5,9.4, redM);      /* exit hatch marker by the door */
-  S.innerSeat={x:IN_OFF.x,y:1.4,z:IN_OFF.z-5.5};
-  console.log("[colossus] interior built v"+CS);
-  return S.inner;
+/* ------------------------------------------------------------------ boot: wait for the Shinobi game, then hook in */
+let RT = null;
+export function runtime(){ return RT; }
+const W_ = () => (typeof window !== "undefined" ? window : globalThis);
+/* hook the live game (each wrapper once; all of them call through, so other modules' wrappers keep working) */
+export function install(SL, ctx, envX = {}){
+  if(RT && SL.input && SL.input.frame && SL.input.frame.__cz && SL.game && SL.game.render && SL.game.render.__cz) return RT;   // already in
+  const W = W_(), host = shinobiHost(SL, ctx);
+  const make = () => create(host, { SL: () => W.SL, profile: () => W.SL && W.SL.profile, mp: () => W.SL && W.SL.game && W.SL.game.mp, ...envX });
+  RT = make(); W.__SLcolossus = RT;
+  const inp = SL.input, g = SL.game;
+  if(!inp.frame.__cz){ const of = inp.frame;
+    const nf = function(){ const P = of.apply(this, arguments);
+      try{ const pf = W.SL && W.SL.profile; if(RT && pf && RT.profRef !== pf){ RT.dispose(); RT = make(); W.__SLcolossus = RT; } RT && P && RT.pre(P); }catch(e){ nf.err || (nf.err = 1, console.warn("colossus input", e)); }
+      return P; };
+    nf.__cz = 1; inp.frame = nf; }
+  if(!g.render.__cz){ const orr = g.render;
+    const nr = function(){ try{ RT && RT.late(); }catch(e){ nr.err || (nr.err = 1, console.warn("colossus late", e)); } return orr.apply(this, arguments); };
+    nr.__cz = 1; g.render = nr; }
+  return RT;
 }
-function enterInterior(){
-  const g=S.game,p=g&&g.player; if(!p) return;
-  if(!S.inner) buildInterior();
-  S.outPos={x:p.pos.x,y:p.pos.y,z:p.pos.z,yaw:p.yaw};
-  const inp=ipx(6); p.pos.x=inp.x; p.pos.z=inp.z; try{ p.pos.y=S.groundFn?S.groundFn(inp.x,inp.z):0.6; }catch(e){}
-  S.inside=true;
-  try{ toast("Aboard the Colossus — the deck hums under your feet."); }catch(e){}
-}
-function exitInterior(){
-  const g=S.game,p=g&&g.player; if(!p||!S.inside) return;
-  const o=S.outPos||ipx(20);
-  p.pos.x=o.x; p.pos.z=o.z; try{p.pos.y=(typeof o.y==="number")?o.y:(S.groundFn?S.groundFn(o.x,o.z):0);}catch(e){}
-  S.inside=false;
-  try{ toast("Back outside — the titan looms over you."); }catch(e){}
-}
-function nearInner(x,z,r){ const g=S.game,p=g&&g.player; if(!p||!S.inside) return false; return Math.hypot(p.pos.x-x,p.pos.z-z)<r; }
-
-/* ---------- input ---------- */
-function onKey(e,down){
-  const k=(e.key||"").toLowerCase(); S.keys[k]=down;
-  if(!down||e.repeat) return;
-  if(k==="e"){
-    const g=S.game,p=g&&g.player; if(!p||S.piloting) return;
-    const dx=p.pos.x-SITE.x, dz=p.pos.z-SITE.z, d=Math.hypot(dx,dz);
-    if(S.inside){ if(nearInner(IN_OFF.x,IN_OFF.z-5.5,6)){ S.eWait=true; mount(); setTimeout(()=>{S.eWait=false;},400); } else if(nearInner(IN_OFF.x,IN_OFF.z+9,6)){ S.eWait=true; exitInterior(); setTimeout(()=>{S.eWait=false;},400); } } else if(S.discovered && d<14 && !S.eWait){ S.eWait=true; enterInterior(); setTimeout(()=>{S.eWait=false;},400); }
-  }
-  if(k==="x" && S.piloting) dismount(); if(k==="x" && S.inside && !S.piloting) exitInterior();
-  if(k==="q" && S.piloting) rocketPunch();
-}
-const kd=e=>onKey(e,true), ku=e=>onKey(e,false);
-
-/* ---------- boot ---------- */
-function ensure(game){
-  const g = game || (window.SL && window.SL.game);
-  if(!g || !g.scene) return false;
-  if(!harvest(g)) return false;
-  if(S.on && S.scene === g.scene && !S.needRebuild) return true;
-  let gy = 0; try{ gy = S.groundFn ? S.groundFn(SITE.x, SITE.z) : 0; }catch(e){ gy = 0; }
-  S.gy = gy || 0;
-  buildHangar(S.gy); buildMech(SITE.x, SITE.z-14, SITE.yaw, S.gy); buildInterior();
-  if(!S.on){
-    S.on = true; ensureHud();
-    addEventListener("keydown",kd,true); addEventListener("keyup",ku,true);
-    S.raf = requestAnimationFrame(tick);
-    startDevTeleport();
-  }
-  S.needRebuild = false;
-  console.log("[colossus] scene ok v"+CS,"mech @",SITE.x,(SITE.z-14),"gy",S.gy);
+export function boot(){
+  if(!enabled() || typeof window === "undefined") return null;
+  registerQuietZone();
+  let tries = 0;
+  const tick = () => {
+    tries++;
+    try{
+      const SL = window.SL, g = SL && SL.game;
+      if(enabled() && g && g.scene && g.camera && SL.input && typeof SL.input.frame === "function" && typeof g.render === "function" && window.__SL2cctx){
+        const ctx = window.__SL2cctx(); if(ctx && ctx.T3 && ctx.groundAt){ install(SL, ctx); return; }
+      }
+    }catch(e){ console.warn("colossus boot", e); }
+    setTimeout(tick, tries < 120 ? 500 : 2000);
+  };
+  tick();
   return true;
 }
-function onScene(game, api){ try{ S.groundFn = api && api.ground; }catch(e){} S.needRebuild = true; ensure(game); }
-function startDevTeleport(){
-  const dev = new URLSearchParams(location.search).get("colossus");
-  if(dev !== "1") return;
-  let ticks = 0;
-  const wait = setInterval(() => { const p = S.game && S.game.player; if(p && p.pos){ ticks++;
-    p.pos.x = SITE.x; p.pos.z = SITE.z+14;
-    if(S.door){ S.discovered = true; S.door.position.y = 27; S.doorT = 1.2; }
-    if(ticks === 1){ try{ toast("\u{1F916} COLOSSUS dev teleport \u2014 hangar ahead"); }catch(e){} setTimeout(()=>{ try{ if(!S.inside && /enter=1/.test(location.search)){ enterInterior(); } }catch(e){} }, 1400); }
-    console.log("[colossus] tp", ticks, p.pos.x.toFixed(0), p.pos.z.toFixed(0), "live:", !!(window.SL.game && window.SL.game.player === p));
-    if(ticks > 24) clearInterval(wait); } }, 250);
-  setTimeout(() => clearInterval(wait), 20000);
-}
-function boot(){
-  S.needRebuild = true;
-  if(!ensure()){ setTimeout(boot, 700); }
-}
-function waitGame(){ const g=window.SL&&window.SL.game; if(g&&g.scene&&g.player){ boot(); } else setTimeout(waitGame,600); }
-waitGame();
-
-const Colossus = { boot, onScene, state:S, mount, dismount, rocketPunch, buildMech, buildHangar };
-export { Colossus };
+if(typeof window !== "undefined" && !window.__slColossusNoBoot) boot();
