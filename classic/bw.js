@@ -1727,12 +1727,12 @@ function se(t,n){
       }
       return
     }
-    x.active||(k(),t.input.enabled=!1,I("Opening the Veil Gate…",()=>{
+    x.active||(x.entering=Date.now(),k(),t.input.enabled=!1,I("Opening the Veil Gate…",()=>{
       try{
         h||s()
       }catch(v){
-        console.warn("bleach world",v),t.input.enabled=!0,b("⚔️ The Bleach world could not start on this device","warn");return
-      }l();let d=To(t.profile);o.pos||(o.pos=new at.Vector3),o.lock=!1,o.vy=0,x.camOv=null;let sp=Qs(d.x,d.z);gt(sp[0],sp[1],d.yaw),a.pitch=.28,a.dist=7,x.zone="",x.t=0,x.active=!0,SLbwGuard(t),n.WORLD&&(n.WORLD.id="bleach"),document.body.classList.add("bwOn"),t.hud&&t.hud.show(!1),t.touchUi&&t.touchUi.show(!!t.isTouch),t.input.enabled=!0;let m=document.getElementById("bwHint");m.style.opacity=.95,setTimeout(()=>{
+        console.warn("bleach world",v),x.entering=0,t.input.enabled=!0,b("⚔️ The Bleach world could not start on this device","warn");return
+      }x.entering=0;l();let d=To(t.profile);o.pos||(o.pos=new at.Vector3),o.lock=!1,o.vy=0,x.camOv=null;let sp=Qs(d.x,d.z);gt(sp[0],sp[1],d.yaw),a.pitch=.28,a.dist=7,x.zone="",x.t=0,x.active=!0,SLbwGuard(t),n.WORLD&&(n.WORLD.id="bleach"),document.body.classList.add("bwOn"),t.hud&&t.hud.show(!1),t.touchUi&&t.touchUi.show(!!t.isTouch),t.input.enabled=!0;let m=document.getElementById("bwHint");m.style.opacity=.95,setTimeout(()=>{
         m.style.opacity=0
       },9e3),y(!0);for(let v of x.plugins)v.onEnter&&Et(()=>v.onEnter());x.tried["bw_sr3.js"]||Vt("bw_sr3.js"),x.tried["bwhud3.js"]||Vt("bwhud3.js"),x.tried["bwmenu.js"]||Vt("bwmenu.js"),x.tried["bwcrowd.js"]||Vt("bwcrowd.js")
     }))
@@ -2027,7 +2027,7 @@ function SLbwGuard(t){
       s.id="bwGuardCss",s.textContent="body.bwOn.bwModal #bwhRoot,body.bwOn.bwModal #srHud,body.bwOn.bwModal #srHint{visibility:hidden}body.bwOn #wheel{display:none!important}"+SLbwHide.map(q=>"body.bwOn "+q).join(",")+"{display:none!important}",document.head.append(s)
     }
     try{
-      let g=document.getElementById("gameMenu");g&&(t.closeMenu?t.closeMenu():g.remove())
+      for(let id of["gameMenu","shopModal","slotModal"]){let g=document.getElementById(id);g&&(t.closeMenu&&t.closeMenu(),g.remove())}t.menuOpen=!1,t.input&&(t.input.enabled=!0,t.input.relock&&t.input.relock())
     }catch(e){
       
     }

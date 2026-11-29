@@ -5,6 +5,7 @@
 // display text only (hints, how-to-obtain, art choice) and is used when live data is missing.
 
 const VER = "up15-1";
+const RES_VER = "up33-1";
 
 // ---------------------------------------------------------------- static display text
 // art: which drawing to use. hint: one line for undiscovered eyes. how: how it is obtained.
@@ -161,6 +162,24 @@ function evoRows(deps, id, d){
 }
 
 // ---------------------------------------------------------------- entries (pure, read-only)
+// up31: eye slots + the Eternal Mangekyo / Rinnegan synergy (same rules as game.js slEyeOwn / slEyeSyn)
+export function slotsOf(p, owned){
+  const q = p && p.eyeEq, f = x => typeof x === "string" && x ? x : null;
+  const s = typeof q === "string" ? { L: f(q), R: f(q) } : q && typeof q === "object" ? { L: f(q.L), R: f(q.R) } : { L: null, R: null };
+  const has = i => !!i && (!owned || owned.includes(i));
+  return { L: has(s.L) ? s.L : null, R: has(s.R) ? s.R : null };
+}
+export function closureOf(D, id){
+  const a = new Set(), g = [id];
+  while(g.length){ const k = g.pop(); if(!k || a.has(k)) continue; a.add(k); const d = D && D[k]; if(d && d.implies) for(const j of Object.keys(d.implies)) g.push(j); }
+  return a;
+}
+export function synergyOf(D, sl){
+  if(!sl || !sl.L || !sl.R) return false;
+  const a = closureOf(D, sl.L), b = closureOf(D, sl.R);
+  return (a.has("eternal") && b.has("rinnegan")) || (a.has("rinnegan") && b.has("eternal"));
+}
+export const SYNERGY_TEXT = "Synergy: Susanoo without backlash";
 export function buildEntries(deps, app){
   const D = deps.DOJUTSU || {}, p = (app && app.profile) || null, eyes = profEyes(p), owner = isOwner(app);
   const live = Object.keys(D).filter(id => D[id] && (D[id].wave === undefined || D[id].wave === 1));
@@ -172,8 +191,9 @@ export function buildEntries(deps, app){
   const owned = ids.filter(has);
   const top = owned.filter(i => !owned.some(s => s !== i && D[s] && D[s].implies && D[s].implies[i]));
   // up26: the equipped eye (profile.eyeEq). Only an owned eye counts; none picked = every awakened eye works together (the old behaviour).
-  const pick = p && typeof p.eyeEq === "string" && owned.includes(p.eyeEq) ? p.eyeEq : null;
-  const worn = pick ? [pick] : top;
+  // up31: two eye slots, profile.eyeEq = {L, R} (an old single id counts for both). Only owned eyes count; none = every awakened eye.
+  const sl = slotsOf(p, owned);
+  const worn = sl.L || sl.R ? [...new Set([sl.L, sl.R].filter(Boolean))] : top;
   const ckey = (app && app.settings && app.settings.keys) || {}, dkeys = (deps.S && deps.S.DEFAULT_KEYS) || {};
   const out = [];
   for(const id of ids){
@@ -192,7 +212,7 @@ export function buildEntries(deps, app){
       tier: t.tier, tierRank: t.rank, tierColor: tierColor(deps, t.tier), clans: t.list,
       stage, maxStage, stageNames: (d && d.stageNames) || null,
       discovered, owned: has(id), sealed: discovered && !has(id), locked: hidden,
-      equipped: worn.includes(id), active: on && worn.includes(id), picked: id === pick,
+      equipped: worn.includes(id), active: on && worn.includes(id), picked: id === sl.L || id === sl.R, inL: id === sl.L, inR: id === sl.R,
       unobtainable: !!st.unobtainable && !discovered, ownerOnly: !!st.owner,
       hint: st.hint || "A dojutsu not yet seen.", how: st.how || (d && d.desc) || "",
       desc: st.desc || (d && d.desc) || "",
@@ -203,6 +223,7 @@ export function buildEntries(deps, app){
       key: keyLabel(ckey.eyes || dkeys.eyes || "KeyO", deps.fmtKey),
       extraKeys: [], acts: (st.acts || []).map(a => ({ ...a, keyLabel: keyLabel(a.setting in ckey ? ckey[a.setting] : a.key, deps.fmtKey) || "no key set" }))
     };
+    { const LN = globalThis.SLDojutsu; if(LN && LN.flagOn && LN.flagOn()) try{ e.origin = LN.originOf(p, id); e.att = LN.attInfo(p, id); e.lin = LN.hintFor(id, p); if(e.lin && e.lin.how && id !== "customeye"){ e.unobtainable = false; e.how = (st.how ? st.how + " " : "") + e.lin.how; } }catch(err){} }
     if(id === "eternal") e.extraKeys.push({ label: "Susanoo", key: keyLabel(ckey.susanoo || dkeys.susanoo || "KeyP", deps.fmtKey) });
     for(const [k, def, label] of st.keys || []) e.extraKeys.push({ label, key: keyLabel(ckey[k] || dkeys[k] || def, deps.fmtKey) || "no key set" });
     if(id === "rinshogan"){
@@ -381,6 +402,25 @@ const CSS = `
 .ecEq{display:flex;gap:.35rem;justify-content:center;align-items:center;flex-wrap:wrap}
 .ecEqB{min-height:32px;padding:.25rem .8rem;border-radius:999px;border:1px solid #e8c66a;background:rgba(20,20,26,.9);color:#e8c66a;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
 .ecEqd{font-size:.78rem;font-weight:800;color:#e8c66a}
+.ecEq .ecEqB{min-height:34px;padding:.25rem .6rem;flex:1 1 0;min-width:0}.ecEqB.on{background:#e8c66a;color:#1a1408}
+.ecSide{font-size:.66rem;font-weight:800;letter-spacing:.04em;color:#1a1408;background:#e8c66a;border-radius:999px;padding:.05rem .45rem}
+.ecEqBar{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}.ecEqBar .ecEqTxt{flex:1 1 220px}
+.ecSyn,.ecSynNote{font-weight:800;color:#e8c66a}.ecSyn{flex-basis:100%}
+.ecRes{margin:0 0 .7rem;padding:.7rem .8rem;border-radius:14px;background:rgba(18,18,22,.78);border:1px solid rgba(255,255,255,.1);color:#ececec}
+.ecRes h4{margin:0 0 .45rem;font-size:.95rem;letter-spacing:.04em}.ecRes .muted{opacity:.7}
+.ecResSlots{display:flex;align-items:center;justify-content:center;gap:.6rem}.ecResSlot{display:flex;flex-direction:column;align-items:center;gap:.25rem;min-width:96px}
+.ecResSlot b{font-size:.72rem;letter-spacing:.08em;opacity:.75}.ecResSlot span{font-size:.8rem;font-weight:700;text-align:center}
+.ecResEmpty{width:84px;height:84px;border-radius:50%;border:2px dashed rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:.75rem;opacity:.6}
+.ecResMid{display:flex;flex-direction:column;align-items:center;gap:.2rem;min-width:110px;text-align:center}.ecResMid i{font-style:normal;font-size:.95rem;letter-spacing:.2em}
+.ecResMid b{font-size:.78rem}.ecResMid[data-tier="0"] b{color:#d8433a}.ecResMid[data-tier="2"] b{color:#f2f2f2}.ecResMid[data-tier="3"] b{color:#fff;text-shadow:0 0 8px rgba(200,40,58,.7)}
+.ecResName{font-weight:800;font-size:1rem;margin:.5rem 0 .15rem;text-align:center}.ecResDesc{font-size:.82rem;opacity:.85;text-align:center;margin:0 0 .4rem}
+.ecResCols{display:grid;grid-template-columns:1fr 1fr;gap:.4rem .8rem;font-size:.78rem}.ecResCols ul{margin:.1rem 0;padding-left:1rem}.ecResCols .bad li{color:#e7a0a0}
+.ecResAb{margin:.45rem 0;padding:.4rem .55rem;border-radius:10px;background:rgba(255,255,255,.05);font-size:.8rem}.ecResAb.lk{opacity:.75}
+.ecResMeter{height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin:.25rem 0}.ecResMeter i{display:block;height:100%;background:#e8e8e8}
+.ecResMeter[data-t="1"] i{background:#e8c66a}.ecResMeter[data-t="2"] i,.ecResMeter[data-t="3"] i{background:#c8283a}
+.ecResLine{font-size:.78rem;opacity:.9}.ecResBtns{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.45rem}.ecResBtns .ecEqB{border-color:rgba(255,255,255,.35);color:#eee}
+.ecResCmp{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:.45rem;font-size:.8rem}.ecResCmp select{background:#1b1b20;color:#eee;border:1px solid rgba(255,255,255,.25);border-radius:8px;min-height:30px}
+.ecNarrow .ecResCols{grid-template-columns:1fr}.ecNarrow .ecResSlot{min-width:76px}.ecNarrow .ecResEmpty{width:64px;height:64px}
 `;
 function ensureCss(){
   if(typeof document === "undefined" || document.getElementById("ecCss")) return;
@@ -431,13 +471,20 @@ export function eyeCatalog(deps, app, root, go){
     const eqBar = h("div", { class: "ecEqBar", "data-eqbar": "eye", style: canEq ? {} : { display: "none" } });
     let eqMsg = "";
     wrap.insertBefore(eqBar, grid);
+    // up33: Eye Resonance (needs dojutsu2.js; deps.D2 in tests, the booted module in the game)
+    const D2 = deps.D2 || (typeof globalThis !== "undefined" && globalThis.__SL2d2) || null;
+    const res = h("div", { class: "ecRes", "data-res": "1" });
+    let cmp = null;
+    if(D2) wrap.insertBefore(res, eqBar);
     root.append(wrap);
     let list = [];
-    function doEq(id, nm){
+    const SIDE = { L: "left eye", R: "right eye", B: "both eyes" };
+    function doEq(id, side, nm){
       sfx();
       let r = null;
-      try{ r = app.equip("eye", id); }catch(err){ r = { ok: false, msg: "Could not save. Try again." }; }
-      if(r && r.ok){ if(r.profile) app.profile = r.profile; eqMsg = id ? `Equipped ${nm}. It is used when you play.` : "Unequipped. All your awakened eyes work together again."; }
+      try{ r = app.equip("eye", id, side); }catch(err){ r = { ok: false, msg: "Could not save. Try again." }; }
+      if(r && r.ok){ if(r.profile) app.profile = r.profile;
+        eqMsg = side === "A" ? "All your awakened eyes work together again." : id ? `Equipped ${nm} in the ${SIDE[side] || SIDE.B}.` : `Cleared the ${SIDE[side] || SIDE.B}.`; }
       else eqMsg = (r && r.msg) || "Could not equip that eye.";
       const was = detail && detail.getAttribute && detail.getAttribute("data-ecdet");
       paint(); if(was) open(was);
@@ -445,11 +492,86 @@ export function eyeCatalog(deps, app, root, go){
     function eqRow(e){
       if(!canEq || !(app && app.profile) || !e.owned) return null;
       const stop = ev => { try{ ev && ev.stopPropagation && ev.stopPropagation(); }catch(err){} };
-      if(e.picked) return h("div", { class: "ecEq" }, h("span", { class: "ecEqd", "data-eqstate": "equipped" }, "Equipped"),
-        h("button", { type: "button", class: "ecEqB", "data-unequip": e.id, onclick: ev => { stop(ev); doEq(null, e.name); } }, "Unequip"));
-      return h("div", { class: "ecEq" }, h("button", { type: "button", class: "ecEqB", "data-equip": e.id, onclick: ev => { stop(ev); doEq(e.id, e.name); } }, "Equip"));
+      const btn = (side, lb, on) => h("button", { type: "button", class: "ecEqB" + (on ? " on" : ""), "data-equip": e.id, "data-side": side, "aria-pressed": String(on),
+        "aria-label": `${on ? "Unequip" : "Equip"} ${e.name} ${on ? "from" : "in"} the ${SIDE[side]}`, onclick: ev => { stop(ev); doEq(on ? null : e.id, side, e.name); } }, lb);
+      return h("div", { class: "ecEq" }, btn("L", "Left", !!e.inL), btn("R", "Right", !!e.inR), btn("B", "Both", !!(e.inL && e.inR)));
     }
     const data = () => { list = buildEntries(deps, app); return list; };
+    function swapEq(sl){
+      sfx();
+      try{
+        const L = sl.L, R = sl.R;
+        let r1 = app.equip("eye", R || null, "L"); if(r1 && r1.profile) app.profile = r1.profile;
+        let r2 = app.equip("eye", L || null, "R"); if(r2 && r2.profile) app.profile = r2.profile;
+        eqMsg = r1 && r1.ok && r2 && r2.ok ? "Swapped your left and right eyes." : ((r2 && r2.msg) || (r1 && r1.msg) || "Could not swap.");
+      }catch(err){ eqMsg = "Could not swap. Try again."; }
+      paint();
+    }
+    function resPaint(){
+      if(!D2) return;
+      while(res.firstChild) res.removeChild(res.firstChild);
+      const p = app && app.profile;
+      res.append(h("h4", {}, "\u25c9 Eye Resonance"));
+      if(!p){ res.append(h("p", { class: "muted" }, "Load or create a character to see your eye pair.")); return; }
+      const own = list.filter(x => x.owned).map(x => x.id), ent = i => list.find(x => x.id === i);
+      let sl = slotsOf(p, own), auto = false;
+      if(!sl.L && !sl.R && own.length){
+        auto = true;
+        const rank = own.filter(i => D2.EYES.includes(i)).sort((x, y) => (D2.POWER[y] || 0) - (D2.POWER[x] || 0));
+        const L = rank[0], cl = closureOf(deps.DOJUTSU, L);
+        sl = { L, R: rank.find(x => x !== L && !cl.has(x)) || L };
+      }
+      const c = (sl.L || sl.R) ? D2.combo(sl.L, sl.R) : null;
+      const st = D2.state ? (() => { try{ return D2.state(p); }catch(e){ return null; } })() : null;
+      const o = D2.ocu(p), strain = Math.round(o.s), ti = D2.tierIdx(o.s);
+      const disc = c ? (c.single || !!(o.disc[c.key] && o.disc[c.key].d)) : false;
+      const slot = (side, id) => { const e = id && ent(id);
+        return h("div", { class: "ecResSlot", "data-resslot": side }, h("b", {}, side === "L" ? "LEFT" : "RIGHT"),
+          e ? eyeCanvas(h, e, narrow ? 64 : 84, false) : h("div", { class: "ecResEmpty" }, "Empty"), h("span", {}, e ? e.name : "No eye")); };
+      res.append(h("div", { class: "ecResSlots" }, slot("L", sl.L),
+        h("div", { class: "ecResMid", "data-tier": c ? String(c.tier) : "", "data-restier": c ? c.tierName : "" },
+          h("i", {}, c ? "\u25c6".repeat(c.tier + 1) + "\u25c7".repeat(3 - c.tier) : "\u25c7\u25c7\u25c7\u25c7"),
+          h("b", {}, c ? (c.single ? "Single eye" : c.tierName) : "No pair"), auto ? h("small", { class: "muted" }, "Auto pair (nothing equipped)") : null),
+        slot("R", sl.R)));
+      if(!c){ res.append(h("p", { class: "muted" }, "Awaken an eye to start building resonance.")); }
+      else {
+        res.append(h("div", { class: "ecResName", "data-resname": disc ? c.name : "???" }, disc ? c.name : "Unknown resonance"),
+          h("p", { class: "ecResDesc" }, disc ? c.desc : `Fight with this pair (eyes on) for ${D2.CFG.discoverSec} s to learn what it does. Its numbers already apply.`));
+        res.append(h("div", { class: "ecResCols" },
+          h("div", {}, h("b", {}, "Combo passives"), c.passives.length ? h("ul", {}, c.passives.map(t => h("li", {}, t))) : h("p", { class: "muted" }, "None")),
+          h("div", {}, h("b", {}, "Drawbacks"), c.drawbacks.length ? h("ul", { class: "bad" }, c.drawbacks.map(t => h("li", {}, t))) : h("p", { class: "muted" }, "None"))));
+        if(c.ability){
+          const d = o.disc[c.key] || {}, on = !!d.on;
+          res.append(h("div", { class: "ecResAb" + (on ? "" : " lk"), "data-resab": on ? "on" : "locked" }, h("b", {}, (on ? "\u2726 " : "\u25cb ") + (disc ? c.ability.name : "Hidden combo ability")),
+            h("div", {}, disc ? c.ability.desc : "Discover this pair first."),
+            !on && disc && c.trial ? h("small", { class: "muted" }, `To unlock: ${c.trial.txt} (${Math.min(c.trial.n, Math.floor(d.u || 0))} / ${c.trial.n})`) : null));
+        } else if(!c.single) res.append(h("div", { class: "ecResAb lk" }, "No combo ability for this pair: its passives are its strength."));
+        const eyeT = [sl.L, sl.R].filter((x, i, a) => x && a.indexOf(x) === i).map(ent).filter(Boolean);
+        const techs = eyeT.flatMap(e => e.techs.map(t => t.name));
+        if(techs.length) res.append(h("p", { class: "ecResLine" }, "Eye abilities: " + techs.join(" \u00b7 ")));
+      }
+      res.append(h("div", { class: "ecResLine", "data-resstrain": String(strain) }, `Ocular strain: ${D2.CFG.tiers[ti][1]} ${strain}%` + (o.lk > 0 ? ` \u00b7 eyes locked ${Math.ceil(o.lk)} s` : "")),
+        h("div", { class: "ecResMeter", "data-t": String(ti) }, h("i", { style: { width: strain + "%" } })),
+        h("div", { class: "ecResLine", "data-resrisk": "1" }, "Backlash risk: " + D2.backlashRisk(o.s, c)));
+      const btns = h("div", { class: "ecResBtns" });
+      if(canEq && !auto){
+        if(sl.L) btns.append(h("button", { type: "button", class: "ecEqB", "data-resun": "L", onclick: () => doEq(null, "L", "") }, "Unequip left"));
+        if(sl.R) btns.append(h("button", { type: "button", class: "ecEqB", "data-resun": "R", onclick: () => doEq(null, "R", "") }, "Unequip right"));
+        if(sl.L !== sl.R) btns.append(h("button", { type: "button", class: "ecEqB", "data-resswap": "1", onclick: () => swapEq(sl) }, "Swap"));
+      }
+      btns.append(h("button", { type: "button", class: "ecEqB", "data-rescmp": "1", onclick: () => { sfx(); cmp = cmp ? null : { a: sl.L || own[0] || "", b: sl.R || "" }; resPaint(); } }, cmp ? "Close compare" : "Compare"));
+      res.append(btns);
+      if(cmp){
+        const opts = list.filter(x => x.discovered && D2.EYES.includes(x.id));
+        const sel = (k) => { const el = h("select", { "data-rescmpsel": k, onchange: ev => { cmp[k] = ev.target.value; resPaint(); } },
+          h("option", { value: "" }, k === "b" ? "(no second eye)" : "Pick an eye"), ...opts.map(x => h("option", { value: x.id }, x.name)));
+          try{ el.value = cmp[k] || ""; }catch(e){} return el; };
+        const cc = cmp.a || cmp.b ? D2.combo(cmp.a || null, cmp.b || null) : null;
+        const cd = cc && (cc.single || !!(o.disc[cc.key] && o.disc[cc.key].d));
+        res.append(h("div", { class: "ecResCmp", "data-rescmpout": cc ? cc.key : "" }, sel("a"), "+", sel("b"),
+          cc ? h("span", {}, `${cc.single ? "Single eye" : cc.tierName} \u00b7 ${cd ? cc.name : "unknown resonance"} \u00b7 ${cc.passives.slice(0, 3).join(", ") || "no bonuses"}${cc.drawbacks.length ? " \u00b7 " + cc.drawbacks[0] : ""}`) : null));
+      }
+    }
     function card(e){
       const dim = !e.discovered;
       const badge = e.active ? h("span", { class: "ecBadge" }, "ACTIVE") : e.equipped ? h("span", { class: "ecBadge eq" }, "EQUIPPED")
@@ -463,6 +585,7 @@ export function eyeCatalog(deps, app, root, go){
         "aria-label": dim ? `Undiscovered ${e.tier} eye` : `${e.name}, ${e.tier}`, onclick: () => { sfx(); open(e.id); } },
         h("span", { class: "ecRar" }, e.tier), badge, eyeCanvas(h, e, cardPx, dim),
         h("div", { class: "ecName" }, dim ? "???" : e.name), pips,
+        e.picked ? h("div", { class: "ecSide", "data-sides": (e.inL ? "L" : "") + (e.inR ? "R" : "") }, e.inL && e.inR ? "L + R" : e.inL ? "L" : "R") : null,
         h("div", { class: "ecLine" }, dim ? e.hint : e.unobtainable ? "Unobtainable right now" : e.owned ? (e.maxStage > 1 ? (e.stageNames && e.stageNames[e.stage - 1]) || "Stage " + e.stage : "Owned") : e.sealed ? "Sealed: cannot be used right now" : "Seen"),
         dim ? null : h("div", { class: "ecLine ecKey" }, `Key ${e.key} · no chakra upkeep`), chips);
       return canEq ? h("div", { class: "ecCell", "data-eyecell": e.id }, b, eqRow(e)) : b;
@@ -472,10 +595,18 @@ export function eyeCatalog(deps, app, root, go){
       const own = list.filter(e => e.owned).length, und = list.filter(e => !e.discovered).length;
       sum.textContent = `${list.length - und} of ${list.length} discovered · eyes ${eyesOnOf(deps, app && app.profile) ? "active" : "off"}`;
       if(canEq){
-        const pk = list.find(x => x.picked);
-        eqBar.textContent = !(app && app.profile) ? "Load or create a character to equip eyes."
-          : (eqMsg ? eqMsg + " " : "") + (pk ? `Equipped: ${pk.name}. Only it (and the eyes it includes) work in battle.` : own ? "No eye picked: all your awakened eyes work together. Equip one to wear only that eye." : "Awaken an eye to equip it.");
+        while(eqBar.firstChild) eqBar.removeChild(eqBar.firstChild);
+        const sl = slotsOf(app && app.profile, list.filter(x => x.owned).map(x => x.id)), nmOf = i => { const x = list.find(y => y.id === i); return x ? x.name : i; };
+        if(!(app && app.profile)) eqBar.append(h("span", { class: "ecEqTxt" }, "Load or create a character to equip eyes."));
+        else {
+          eqBar.append(h("span", { class: "ecEqTxt" }, (eqMsg ? eqMsg + " " : "") + (sl.L || sl.R
+            ? `Left eye: ${sl.L ? nmOf(sl.L) : D2 ? "empty" : "same as right"} \u00b7 Right eye: ${sl.R ? nmOf(sl.R) : D2 ? "empty" : "same as left"}. Only these (and the eyes they include) work in battle.`
+            : own ? "No eye picked: all your awakened eyes work together. Equip one per eye, or the same eye in both." : "Awaken an eye to equip it.")));
+          if(sl.L || sl.R) eqBar.append(h("button", { type: "button", class: "ecEqB", "data-eqreset": "1", onclick: () => doEq(null, "A", "") }, "All awakened"));
+          if(synergyOf(deps.DOJUTSU, sl)) eqBar.append(h("div", { class: "ecSyn", "data-syn": "1" }, SYNERGY_TEXT));
+        }
       }
+      try{ resPaint(); }catch(err){ try{ console.warn("eye resonance", err); }catch(e){} }
       while(fil.firstChild) fil.removeChild(fil.firstChild);
       for(const [k, lb, n] of [["all", "All", list.length], ["owned", "Owned", own], ["undiscovered", "Undiscovered", und]])
         fil.append(h("button", { type: "button", role: "tab", "aria-selected": String(filter === k), class: filter === k ? "on" : "", "data-ecf": k,
@@ -520,9 +651,12 @@ export function eyeCatalog(deps, app, root, go){
         h("header", {}, eyeCanvas(h, e, bigPx, dim), h("div", {},
           h("h2", {}, dim ? "???" : e.name + (e.jp ? " " + e.jp : "")),
           h("div", { class: "ecLine", style: { color: e.tierColor, fontWeight: "800" } }, e.tier + (e.unobtainable ? " · Unobtainable" : "")),
-          clanTxt ? h("div", { class: "ecLine" }, clanTxt) : null,
+          clanTxt ? h("div", { class: "ecLine" }, (e.lin ? "Native to: " : "") + clanTxt) : null,
+          !dim && e.origin ? h("div", { class: "ecLine", "data-origin": e.origin, style: { color: e.origin === "native" ? "#59d18a" : "#b46bff", fontWeight: "700" } }, e.origin === "native" ? "Native eye: your clan's own (better compatibility, less strain)" : `Acquired eye \u00b7 Attunement ${e.att.name} (${e.att.level}/5)${e.att.next != null ? ` \u00b7 ${e.att.xp}/${e.att.next}` : " \u00b7 max"}`) : null,
+          e.lin && e.lin.steps && e.lin.steps.length && !e.owned ? h("div", { class: "ecLine ecAcq", "data-acq": e.id }, h("b", {}, "Acquire it: "), e.lin.how, ...e.lin.steps.map((s, i) => h("div", { class: "ecLine", style: { opacity: s.done ? ".6" : "1" } }, `${s.done ? "\u2714" : s.cur ? "\u25b6" : (i + 1) + "."} ${s.txt}`))) : null,
           !dim && e.maxStage > 1 ? h("div", { class: "ecLine" }, e.owned ? `Stage ${e.stage} / ${e.maxStage}` : `${e.maxStage} stages`) : null,
-          e.active ? h("div", { class: "ecLine", style: { color: "#2ad07a" } }, "Active now") : e.equipped ? h("div", { class: "ecLine", style: { color: "#e8c66a" } }, "Equipped (eyes off)") : null, eqRow(e))),
+          e.active ? h("div", { class: "ecLine", style: { color: "#2ad07a" } }, "Active now") : e.equipped ? h("div", { class: "ecLine", style: { color: "#e8c66a" } }, "Equipped (eyes off)") : null, eqRow(e),
+          !dim && (e.id === "eternal" || closureOf(deps.DOJUTSU, e.id).has("rinnegan")) ? h("div", { class: "ecLine ecSynNote" }, synergyOf(deps.DOJUTSU, slotsOf(app && app.profile, list.filter(x => x.owned).map(x => x.id))) ? SYNERGY_TEXT + " (active)" : `Pair it with ${e.id === "eternal" ? "a Rinnegan" : "the Eternal Mangekyo"} in your other eye: Susanoo without backlash.`) : null)),
         ...body,
         shown.length > 1 && idx >= 0 ? h("div", { class: "ecNav" },
           h("button", { type: "button", "data-ecnav": "-1", onclick: () => { sfx(); open(shown[(idx - 1 + shown.length) % shown.length].id); } }, "‹ Previous"),
