@@ -175,7 +175,7 @@
       r.target && r.target.set && r.target.set(x, y, z);
       r.speed = +m.sp || 0;
       if (typeof m.st === "string" && m.st && m.st !== r.state) { r.state = m.st; r.t = 0; }
-      if (typeof m.c === "string") r.fc = { c: m.c, p: Array.isArray(m.cp) ? m.cp : [], t: NOW() };
+      if (typeof m.c === "string") r.fc = { c: m.c, p: Array.isArray(m.cp) ? m.cp : [], t: NOW() }; try { var X = W.__SLfastX; X && X.rx && X.rx(r, m); } catch (e) {}
     } catch (e) { F.bad++; }
   }
   // called by mpx.js every frame: send our state when it changed (10/s, 15/s when fighting), push a jutsu/hit out at once
@@ -197,7 +197,7 @@
       if (!ch && !cc && !cm && !F.settle && !(F.idleHz && t - F.lastAt > 1000 / F.idleHz)) return;
       F.settle = ch || cc || cm;
       if (cc || cm || (cs && cs.c && ch)) { o.c = cs ? cs.c : ""; o.cp = cs && cs.c ? cs.p || [] : []; F.cloneAt = t; }
-      ws.send(JSON.stringify(o));
+      try { var X = W.__SLfastX; X && X.tx && X.tx(o); } catch (e) {} ws.send(JSON.stringify(o));
       F.sent++; mark("tx"); F.lastAt = t - F.lastAt < 2 * per ? F.lastAt + per : t;   // keeps 10 or 15/s on a 60 fps frame grid
       F.last = { x: o.x, y: o.y, z: o.z, yaw: o.yaw, st: o.st, sp: o.sp, c: cs ? cs.c : "", cp: cs && cs.c ? cs.p || [] : (L && !cc ? L.cp : []) };
     } catch (e) {}
