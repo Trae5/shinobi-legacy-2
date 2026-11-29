@@ -242,6 +242,7 @@ function Io(t,n){
   let h=wo(t);
   return!h||h.seen[n]?!1:(h.seen[n]=1,!0)
 }
+var LZG=null;
 var co=class{
   constructor(){
     this.b=new Map,this.cols=[],this.hash=new Map,this.foot=[]
@@ -1351,7 +1352,7 @@ function se(t,n){
   });
   function s(){
     let d=performance.now();
-    P=Bo(),B=new co,i=new at.Scene,q=i.fog={
+    LZG=LZG||new at.BufferGeometry,P=Bo(),B=new co,i=new at.Scene,q=i.fog={
       isFog:!0,name:"",color:new at.Color(12572648),near:200,far:1800,clone(){
         return this
       },toJSON(){
@@ -1365,7 +1366,7 @@ function se(t,n){
     let m=_t,v=32,_=ut.toon(16777215,{
       vertexColors:!0
     });
-    for(let K=0;K<(m-1)/v;K++)for(let F=0;F<(m-1)/v;F++){
+    for(let K=0;K<(m-1)/v;K++)for(let F=0;F<(m-1)/v;F++){let zt=new at.Mesh(LZG,_);zt.matrixAutoUpdate=!1,zt.userData.c=[-Y+(F+.5)*v*Wt,-Y+(K+.5)*v*Wt],zt.userData.ter=1,zt.visible=!1,zt.userData.lz=()=>{
       let et=v+1,E=new Float32Array(et*et*3),D=new Float32Array(et*et*3),nt=new Float32Array(et*et*3),tt=[];
       for(let dt=0;dt<et;dt++)for(let it=0;it<et;it++){
         let bt=F*v+it,lt=K*v+dt,kt=(dt*et+it)*3,Yt=-Y+bt*Wt,lo=-Y+lt*Wt,Zt=P[lt*m+bt],Jt=P[lt*m+Math.max(0,bt-1)],eo=P[lt*m+Math.min(m-1,bt+1)],no=P[Math.max(0,lt-1)*m+bt],ao=P[Math.min(m-1,lt+1)*m+bt],$t=Jt-eo,Ht=2*Wt,Kt=no-ao,to=Math.hypot($t,Ht,Kt);
@@ -1379,8 +1380,7 @@ function se(t,n){
       }
       let yt=new at.BufferGeometry;
       yt.setAttribute("position",new at.BufferAttribute(E,3)),yt.setAttribute("normal",new at.BufferAttribute(D,3)),yt.setAttribute("color",new at.BufferAttribute(nt,3)),yt.setIndex(tt),yt.computeBoundingSphere();
-      let zt=new at.Mesh(yt,_);
-      zt.matrixAutoUpdate=!1,zt.userData.c=[-Y+(F+.5)*v*Wt,-Y+(K+.5)*v*Wt],zt.userData.ter=1,i.add(zt),ot.push(zt)
+      return yt};i.add(zt),ot.push(zt)
     }
     {
       let K=[];
@@ -1416,10 +1416,10 @@ function se(t,n){
     });
     for(let[K,F]of B.b){
       if(!F.p.length)continue;
-      let et=new at.BufferGeometry;
-      et.setAttribute("position",new at.BufferAttribute(new Float32Array(F.p),3)),et.setAttribute("color",new at.BufferAttribute(new Float32Array(F.c),3)),et.computeVertexNormals(),et.computeBoundingSphere();
-      let E=new at.Mesh(et,ht);
-      E.matrixAutoUpdate=!1,E.userData.c=[F.x/F.n,F.z/F.n],E.userData.always=K==="L",E.userData.det=K[0]==="d",i.add(E),ot.push(E),F.p=F.c=null
+      let fp=new Float32Array(F.p),fc=new Float32Array(F.c),mk=()=>{let et=new at.BufferGeometry;
+      et.setAttribute("position",new at.BufferAttribute(fp,3)),et.setAttribute("color",new at.BufferAttribute(fc,3)),et.computeVertexNormals(),et.computeBoundingSphere();return et};
+      let E=new at.Mesh(K==="L"?mk():LZG,ht);
+      E.matrixAutoUpdate=!1,E.userData.c=[F.x/F.n,F.z/F.n],E.userData.always=K==="L",E.userData.det=K[0]==="d",E.userData.nv=fp.length/3,K!=="L"&&(E.userData.lz=mk,E.visible=!1),i.add(E),ot.push(E),F.p=F.c=null
     }
     {
       let K=new at.SphereGeometry(2600,32,16),F=K.attributes.position.count;
@@ -1715,7 +1715,7 @@ function se(t,n){
     return[io.crossroads[0],io.crossroads[1]]
   }
   function gt(d,m,v){
-    (!isFinite(d)||!isFinite(m))&&(d=io.crossroads[0],m=io.crossroads[1]),d=Math.max(-Y+80,Math.min(Y-80,d)),m=Math.max(-Y+80,Math.min(Y-80,m)),o.pos.set(d,u(d,m)+.05,m),o.vy=0,v!==void 0&&isFinite(v)&&(a.yaw=v,o.yaw=v+Math.PI),x.zone=""
+    (!isFinite(d)||!isFinite(m))&&(d=io.crossroads[0],m=io.crossroads[1]),d=Math.max(-Y+80,Math.min(Y-80,d)),m=Math.max(-Y+80,Math.min(Y-80,m)),o.pos.set(d,u(d,m)+.05,m),o.vy=0,v!==void 0&&isFinite(v)&&(a.yaw=v,o.yaw=v+Math.PI),x.zone="",x.labT=0
   }
   function St(){
     if(slBwLk()){
@@ -1834,14 +1834,18 @@ function se(t,n){
       ar!==x.area&&zc&&Ut[pt]&&(x.area=ar,zc.lastChild.textContent=Ut[pt].sub+(ar?" · "+ar:""))
     }
     if(x.labT-=d,x.labT<=0){
-      x.labT=.3;
+      x.labT=.3,x.lzi=0;
       let pt=p.position.x,Tt=p.position.z;
       for(let Bt of X)Bt.visible=Math.hypot(Bt.position.x-pt,Bt.position.z-Tt)<Bt.userData.far;
       let so=LITE?Math.min(q.far+400,1700):q.far+400,mr=Math.min(so,LITE?850:1500),dr=LITE?320:700,cand=[];
+      let lq=[];
       for(let Bt of ot){
         let dd=Math.hypot(Bt.userData.c[0]-pt,Bt.userData.c[1]-Tt);
-        Bt.visible=Bt.userData.always||dd<(Bt.userData.ter?so:Bt.userData.det?dr:Bt.userData.water?900:mr),Bt.visible&&!Bt.userData.always&&!Bt.userData.ter&&cand.push([dd,Bt])
+        Bt.visible=Bt.userData.always||dd<(Bt.userData.ter?so:Bt.userData.det?dr:Bt.userData.water?900:mr);
+        if(Bt.userData.lz){Bt.visible&&lq.push([dd,Bt]),Bt.visible=!1;continue}
+        Bt.visible&&!Bt.userData.always&&!Bt.userData.ter&&cand.push([dd,Bt])
       }
+      x.lzq=lq.sort((A2,B2)=>A2[0]-B2[0]);
       let cap=LITE?60:150;
       if(cand.length>cap){
         cand.sort((A2,B2)=>A2[0]-B2[0]);
@@ -1849,10 +1853,20 @@ function se(t,n){
       }
       x.drawn=cand.length
     }
+    LZstep();
     x.hudT-=d,x.hudT<=0&&(x.hudT=.12,$()),x.saveT-=d,x.saveT<=0&&(x.saveT=2,yo(t.profile,o.pos.x,o.pos.z,a.yaw))
   }
   function zo(){
     x.active&&i&&!x.plugins.some(d=>d.render&&Et(()=>d.render()))&&t.renderer.render(i,p)
+  }
+  function LZstep(){
+    let q=x.lzq;if(!q||(x.lzi|0)>=q.length)return;
+    let t0=performance.now(),bud=LITE?3:5,nr=LITE?200:260;
+    while((x.lzi|0)<q.length){
+      let[dd,Bt]=q[x.lzi|0];if(dd>nr&&performance.now()-t0>bud)break;x.lzi=(x.lzi|0)+1;
+      if(Bt.userData.lz){let f=Bt.userData.lz;Bt.userData.lz=null;try{Bt.geometry=f(),x.lzBuilt=(x.lzBuilt|0)+1}catch(e){Bt.geometry=LZG,x.err||(x.err=1,console.warn("bleach lazy",e))}}
+      Bt.geometry!==LZG&&(Bt.visible=!0)
+    }
   }
   function No(d){
     let m=t.input.frame();
@@ -1903,7 +1917,7 @@ function se(t,n){
       x.camOv=d?[d,m]:null
     },plugin:Vt,api:Lo,state:x,openMap:W,openMenu:wt,teleport:gt,get stats(){
       return h?{
-        buildMs:x.buildMs,lite:LITE,drawn:x.drawn,tiles:ot.length,cols:B.cols.length,labels:X.length,tris:ot.reduce((d,m)=>d+(m.userData.ter?2048:m.geometry.attributes.position.count/3),0)
+        buildMs:x.buildMs,lite:LITE,drawn:x.drawn,tiles:ot.length,cols:B.cols.length,labels:X.length,tris:ot.reduce((d,m)=>d+(m.userData.ter?2048:m.userData.nv!=null?m.userData.nv/3:m.geometry.attributes.position?m.geometry.attributes.position.count/3:0),0),lazyLeft:ot.filter(m=>m.userData.lz).length,lazyBuilt:x.lzBuilt|0
       }
       :null
     }

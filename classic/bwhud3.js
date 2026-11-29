@@ -416,7 +416,7 @@ var at=[{
 },{
   id:"shikai",label:"Release / seal Shikai",act:"formUp"
 },{
-  id:"bankai",label:"Bankai",act:null,never:"not in the game yet"
+  id:"bankai",label:"Bankai · release / seal (in Shikai)",act:"formDown"
 },{
   id:"realm",label:"Meditate · Inner World",act:"realm"
 },{
@@ -437,8 +437,12 @@ var at=[{
   id:"talk",label:"Talk",act:"interact"
 }];
 function it(o,t,a){
-  return o==="bankai"?{
-    on:!1,why:"not in the game yet"
+  return o==="bankai"?t&&t.bankai?a?{
+    on:!0
+  }:{
+    on:!1,why:"release Shikai first"
+  }:{
+    on:!1,why:"needs Lieutenant + 70 mastery"
   }
   :!t||!t.race?{
     on:o==="travel",why:"choose your path"
@@ -474,7 +478,7 @@ function nt(o,t){
   return t.never?"":t.ui==="map"?a("map"):t.range?a(t.range[0])+"–"+a(t.range[1]):t.pair?a(t.act)+" / "+a(t.pair):a(t.act)
 }
 var kt={
-  map:"M",formUp:"Y",realm:"R",throw:"F",jutsu1:"1",jutsu3:"3",jutsu4:"4",jutsu6:"6",sage:"V",light:"J",heavy:"K",block:"Q",dodge:"Shift",interact:"E"
+  map:"M",formUp:"Y",formDown:"U",realm:"R",throw:"F",jutsu1:"1",jutsu3:"3",jutsu4:"4",jutsu6:"6",sage:"V",light:"J",heavy:"K",block:"Q",dodge:"Shift",interact:"E"
 };
 var g=o=>`<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${o}</svg>`,z=(o,t)=>`<defs><radialGradient id="${o}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${t}"/><stop offset="1" stop-color="${t}" stop-opacity="0"/></radialGradient></defs>`,F={
   orb:(o="#ff3b2f")=>g(z("go",o)+`<path d="M6 40 C14 34 18 30 22 26" stroke="${o}" stroke-width="5" stroke-linecap="round" fill="none" opacity=".55"/><path d="M9 44 C17 37 21 33 24 29" stroke="#ffb27a" stroke-width="2" stroke-linecap="round" fill="none" opacity=".7"/><circle cx="30" cy="20" r="15" fill="url(#go)"/><circle cx="30" cy="20" r="7" fill="#fff6e8"/>`),rope:(o="#ffd34a")=>g(`<g fill="none" stroke="${o}" stroke-width="3.2" stroke-linecap="round"><ellipse cx="24" cy="15" rx="15" ry="5"/><ellipse cx="24" cy="24" rx="15" ry="5"/><ellipse cx="24" cy="33" rx="15" ry="5"/></g><path d="M9 15 L9 33 M39 15 L39 33" stroke="#7a5a10" stroke-width="2"/><circle cx="24" cy="24" r="3" fill="#fff3c0"/>`),bolt:(o="#dfe9ff")=>g(z("gb","#9fc8ff")+`<circle cx="34" cy="14" r="12" fill="url(#gb)"/><path d="M36 6 L24 21 L30 22 L14 42 L20 26 L14 25 Z" fill="${o}" stroke="#6a8cff" stroke-width="1.6" stroke-linejoin="round"/>`),step:(o="#dff3ff")=>g(`<g stroke-linecap="round"><path d="M4 18 H22 M2 26 H18 M6 34 H20" stroke="${o}" stroke-width="2.6" opacity=".55"/></g><path d="M26 10 C34 10 38 16 36 22 C35 26 38 30 42 32 L36 38 C30 34 27 30 27 26 C27 22 22 18 20 14 Z" fill="${o}" opacity=".95"/><path d="M28 13 C33 14 35 18 33 22" stroke="#6aa9d8" stroke-width="2" fill="none"/>`),flare:(o="#b9a6ff")=>g(z("gf",o)+`<circle cx="24" cy="24" r="21" fill="url(#gf)"/><g fill="none" stroke="${o}" stroke-width="2.4"><circle cx="24" cy="24" r="9"/><circle cx="24" cy="24" r="15" stroke-dasharray="4 4"/></g><path d="M24 2 V9 M24 39 V46 M2 24 H9 M39 24 H46" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>`),blade:(o="#e8e8f0")=>g(`<path d="M41 5 L15 31 L12 30 L39 4 Z" fill="${o}" stroke="#20232e" stroke-width="1.2"/><path d="M38 6 L15 29" stroke="#fff" stroke-width="1" opacity=".8"/><rect x="9" y="29" width="11" height="4" rx="1.5" transform="rotate(-45 14.5 31)" fill="#c8a64a"/><path d="M13 33 L6 40" stroke="#1a1a1a" stroke-width="5" stroke-linecap="round"/><path d="M12 34 L7 39" stroke="#b02020" stroke-width="1.6" stroke-dasharray="2 2"/>`),proj:(o="#ff3b2f")=>g(`<path d="M8 40 C10 20 24 8 42 6 C30 12 22 22 20 40 Z" fill="${o}" opacity=".9"/><path d="M12 38 C15 22 26 12 38 9" stroke="#fff" stroke-width="2" fill="none" opacity=".85"/><path d="M4 44 C6 30 12 22 18 17" stroke="${o}" stroke-width="2" fill="none" opacity=".45"/>`),nova:(o="#ff6a1f")=>g(z("gn",o)+`<circle cx="24" cy="24" r="22" fill="url(#gn)"/><path d="M24 4 L27 18 L40 10 L31 22 L45 26 L30 28 L37 41 L24 32 L12 42 L18 28 L3 25 L17 21 L9 9 L21 18 Z" fill="${o}" opacity=".85"/><circle cx="24" cy="24" r="5" fill="#fff"/>`),dash:(o="#9fd8ff")=>g(`<path d="M6 16 H20 M3 24 H18 M6 32 H20" stroke="${o}" stroke-width="2.4" stroke-linecap="round" opacity=".6"/><path d="M20 10 L44 24 L20 38 L26 24 Z" fill="${o}"/><path d="M24 15 L38 24" stroke="#fff" stroke-width="1.6"/>`),beam:(o="#ffd27a")=>g(z("gm",o)+`<circle cx="10" cy="24" r="9" fill="url(#gm)"/><path d="M10 18 L46 13 L46 35 L10 30 Z" fill="${o}" opacity=".85"/><path d="M12 22 L46 21 L46 27 L12 26 Z" fill="#fff"/>`),field:(o="#2fa8ff")=>g(`<path d="M24 24 m0 -3 a3 3 0 1 1 -3 3 a7 7 0 0 1 7 -7 a11 11 0 0 1 11 11 a15 15 0 0 1 -15 15 a19 19 0 0 1 -19 -19" fill="none" stroke="${o}" stroke-width="3.2" stroke-linecap="round"/><circle cx="24" cy="24" r="2.5" fill="#fff"/>`),buff:(o="#ffd34a")=>g(`<path d="M24 4 L36 16 L30 16 L30 22 L18 22 L18 16 L12 16 Z" fill="${o}"/><path d="M10 30 L24 22 L38 30 M10 38 L24 30 L38 38" fill="none" stroke="${o}" stroke-width="3.2" stroke-linejoin="round" opacity=".8"/><path d="M8 46 H40" stroke="${o}" stroke-width="2" opacity=".5"/>`),clone:(o="#c8b6ff")=>g(`<g fill="${o}"><circle cx="17" cy="13" r="6" opacity=".45"/><path d="M8 42 C8 28 12 22 17 22 C22 22 26 28 26 42 Z" opacity=".45"/><circle cx="30" cy="13" r="6"/><path d="M21 42 C21 28 25 22 30 22 C35 22 39 28 39 42 Z"/></g>`),warp:(o="#7fe3ff")=>g(`<ellipse cx="24" cy="24" rx="12" ry="19" fill="none" stroke="${o}" stroke-width="3.2"/><ellipse cx="24" cy="24" rx="6" ry="12" fill="${o}" opacity=".35"/><path d="M4 24 H16 M32 24 H44" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 3"/>`),rune:(o="#ff3b2f")=>g(`<path d="M24 4 L42 24 L24 44 L6 24 Z" fill="none" stroke="${o}" stroke-width="3"/><path d="M24 13 V35 M15 24 H33" stroke="${o}" stroke-width="2.4"/>`)
@@ -1150,7 +1154,7 @@ var Q=class{
       
     },r=!!(t&&t.rel),n=at.map(s=>({
       c:s,s:it(s.id,a,r),k:nt(e,s)
-    })),i=n.map(s=>s.c.id+s.s.on+s.k).join()+this.ctlMin;
+    })),i=n.map(s=>s.c.id+s.s.on+(s.s.why||"")+s.k).join()+this.ctlMin;
     if(i===this.ctlK)return;
     this.ctlK=i;
     let l=this.h.bind(this);
@@ -1167,9 +1171,9 @@ var Q=class{
       
     },s.s.why)));
     this.tq.innerHTML="";
-    for(let s of["travel","shikai","bankai","realm"]){
+    for(let s of["travel","shikai","bankai","realm","talk"]){
       let h=n.find(c=>c.c.id===s),p={
-        travel:"Travel",shikai:r?"Seal":"Shikai",bankai:"Bankai",realm:"Realm"
+        travel:"Travel",shikai:r?"Seal":"Shikai",bankai:"Bankai",realm:"Realm",talk:"Talk"
       }
       [s],f=l("button",{
         class:h.s.on?"":"lk","data-c":s,"aria-label":h.c.label+(h.s.on?"":" ("+h.s.why+")")

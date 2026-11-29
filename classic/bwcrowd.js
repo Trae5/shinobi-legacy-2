@@ -77,8 +77,24 @@ class Crowd {
     }
     return false;
   }
-  mkLanes() {
-    const W = this.host.WALK || [], lanes = [];
+  // all lanes at once (tests); in play the same work runs a few ms per frame, nearest walk lines first
+  mkLanes() { this.laneGen = null; this.lanesDone = false; this.stepLanes(1e9); }
+  stepLanes(budget) {
+    if (this.lanesDone) return;
+    if (!this.laneGen) {
+      const P = this.host.player, px = P && P.pos ? P.pos.x : 0, pz = P && P.pos ? P.pos.z : 0;
+      const d = w => { let m = 1e9; for (const p of w.pts) m = Math.min(m, Math.hypot(p[0] - px, p[1] - pz)); return m };
+      const W = (this.host.WALK || []).map(w => [d(w), w]).sort((a, b) => a[0] - b[0]).map(e => e[1]);
+      this.lanes = []; this.samples = 0; this.laneGen = this.genLanes(W, this.lanes);
+    }
+    const t0 = performance.now();
+    for (;;) {
+      const r = this.laneGen.next();
+      if (r.done) { this.lanesDone = true; this.laneGen = null; this.samples = this.lanes.reduce((a, l) => a + l.pts.length, 0); return }
+      if (performance.now() - t0 > budget) return;
+    }
+  }
+  *genLanes(W, lanes) {
     for (const w of W) {
       const offs = w.w >= 6 ? [-w.w / 3, 0, w.w / 3] : w.w >= 3 ? [-w.w / 4, w.w / 4] : [0];
       for (const off of offs) {
@@ -96,9 +112,9 @@ class Crowd {
           }
         }
         flush();
+        yield 1;
       }
     }
-    this.lanes = lanes; this.samples = lanes.reduce((a, l) => a + l.pts.length, 0);
   }
   pickLane(px, pz) {
     const c = [], R = this.near;
@@ -139,7 +155,7 @@ class Crowd {
     const hidden = !!(sr && sr.inRealm);
     for (const m of this.meshes) m.visible = !hidden;
     if (hidden) return;
-    if (!this.lanes) { this.mkLanes(); }
+    if (!this.lanesDone) { this.stepLanes(this.lite ? 2 : 3); if (!this.lanes) return; }
     dt = Math.min(dt, .05); this.t += dt;
     const px = P.pos.x, pz = P.pos.z;
     // spawn a couple per tick, retire far ones
