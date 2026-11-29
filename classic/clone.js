@@ -1,5 +1,6 @@
 /* ============================================================
-   Shinobi Legacy: Remastered - SHADOW CLONE SYSTEM v2.4 (up30: remote clones over a second channel)
+   Shinobi Legacy: Remastered - SHADOW CLONE SYSTEM v2.5 (up35: remote clones ride the fast lane with real positions;
+   remote clones fall back to full models when the instanced batch can't be built)
    Slot 6: Shadow Clone. One clone per cast, shared cap 10,
    upfront chakra cost, upkeep that climbs steeply with count.
    Slot 7: sealed technique (see clx.js). Multi summon with a
@@ -62,7 +63,11 @@ export const CFG = {
             staleMs: 4000, packetMs: 15000, legacyLifeMs: 120000, evSettleMs: 400, evGapMs: 1200,
             // up30: the clone state also rides as a short alphanumeric ck event ("clx" + 5 chars) re-sent every hbMs while clones
             // are out, because the live server does not relay vx.cl. A heartbeat state lasts hbLifeMs; release is sent hbOffN times.
-            hbMs: 3000, hbMinGapMs: 600, hbLifeMs: 10000, hbOffN: 2, hbOffGapMs: 1500 },
+            hbMs: 3000, hbMinGapMs: 600, hbLifeMs: 10000, hbOffN: 2, hbOffGapMs: 1500,
+            // up35: fast lane (slnet.js): count + up to sendN clone positions per frame; a fast state wins for fastMs, and after
+            // that as long as the slower vx.cl still says the same. liteWaitMs: give the instanced batch this long, then
+            // draw every shown clone as a full model (before, a failed batch left only the 1 (phone) or 3 (PC) full models)
+            fastMs: 3000, sendN: 10, liteWaitMs: 1500 },
   unlock: { maxChakra: 1600 }   // see clx.js / REPORT.md
 };
 
@@ -1207,6 +1212,13 @@ export function clState(){
   if(!a && !b) return "";
   return Math.min(99, a) + "." + Math.min(99, b) + "." + ((S.mpSeed|0) % 1296).toString(36);
 }
+/* up35: what slnet.js puts on a fast-lane frame: the same count string plus where the clones really are */
+export function netState(){
+  const c = clState(); if(!c) return null;
+  const p = [];
+  for(const k of S.clones){ if(p.length >= CFG.remote.sendN) break; if(k.dead || !k.pos) continue; p.push([Math.round(k.pos.x*10)/10, Math.round(k.pos.z*10)/10]); }
+  return { c, p };
+}
 export function parseCl(v){
   if(typeof v !== "string" || v.length > 9) return null;
   const m = /^(\d{1,2})\.(\d{1,2})\.([0-9a-z]{1,2})$/.exec(v); if(!m) return null;
@@ -1260,7 +1272,7 @@ const rTotal = () => isMobile() ? CFG.remote.totalMobile : CFG.remote.totalDeskt
 const rFull = () => isMobile() ? CFG.remote.fullPerPlayerMobile : CFG.remote.fullPerPlayerDesktop;
 function rEntry(rp){
   let R = S.remote.find(r => r.rp === rp);
-  if(!R){ R = { rp, list:[], want:0, n6:0, nm:0, seed:0, t:now(), pktT:now(), sRef:rp && rp.s, legacy:null, hb:null, tpl:null, tplKey:"", lite:null, liteSig:"", pool:[], key:"", hidden:false, cx:rp.pos.x, cz:rp.pos.z, pv:{x:0,z:0}, off:0, last:null }; S.remote.push(R); }
+  if(!R){ R = { rp, t0:now(), fcT:0, fp:null, list:[], want:0, n6:0, nm:0, seed:0, t:now(), pktT:now(), sRef:rp && rp.s, legacy:null, hb:null, tpl:null, tplKey:"", lite:null, liteSig:"", pool:[], key:"", hidden:false, cx:rp.pos.x, cz:rp.pos.z, pv:{x:0,z:0}, off:0, last:null }; S.remote.push(R); }
   return R;
 }
 function remoteLegacy(rp, n){
@@ -1303,7 +1315,7 @@ function remoteSet(rp, n6, nm, seed){
   if(R.list.length < n){
     const slots = rSlots(R, n);
     while(R.list.length < n){
-      const k = R.list.length, s = slots[k];
+      const k = R.list.length, f = R.fp && R.fp[k], s = f ? { x:+f[0], z:+f[1] } : slots[k];
       const c = { k, x:s.x, z:s.z, y:groundY(s.x, s.z, rp.pos.y), yaw:rp.yaw||0, model:null, ph:((R.seed*7 + k*13) % 628)/100 };
       R.list.push(c);
       if(!R.hidden) smoke(c.x, c.y + 1, c.z, n > 6 ? 6 : 10);
@@ -1358,7 +1370,7 @@ function remoteTick(dt, t){
   for(const [rp, st] of S.rSeen){
     if(t - st > Rr.staleMs){ S.rSeen.delete(rp); continue; }
     // a player whose clones expired comes back only with a new packet
-    if(!S.remote.some(r => r.rp === rp) && rp && rp.vx && parseCl(rp.vx.cl) && S.rGone.get(rp) !== rp.s) rEntry(rp);
+    if(!S.remote.some(r => r.rp === rp) && rp && ((rp.vx && parseCl(rp.vx.cl) && S.rGone.get(rp) !== rp.s) || (rp.fc && rp.fc.c && t - rp.fc.t < Rr.fastMs && S.rGone.get(rp) !== rp.fc))) rEntry(rp);
   }
   for(const R of S.remote){
     try{ rOne(R, dt, t, cam, Rr); }catch(e){ if(!S.rErr){ S.rErr = 1; console.warn("remote clones", e); } try{ rFree(R); }catch(e2){} R.dead = true; }
@@ -1371,13 +1383,23 @@ function rOne(R, dt, t, cam, Rr){
     if(rp && rp.s !== R.sRef){ R.sRef = rp.s; R.pktT = t; if(rp.vx && parseCl(rp.vx.cl)){ S.net.rxVx++; S.net.lastVia = "vx"; } }
     const seen = S.rSeen.get(rp);
     const st = rp && rp.vx ? parseCl(rp.vx.cl) : null;
+    // up35 fast lane: fresh, or still matching what vx.cl says (sender stands still, nothing new to send)
+    const fc = rp && rp.fc && typeof rp.fc.c === "string" && (t - rp.fc.t < Rr.fastMs || rp.fc.c === ((rp.vx && rp.vx.cl) || "")) ? rp.fc : null;
+    if(fc && fc.t !== R.fcT){ R.fcT = fc.t; R.pktT = t; S.net.rxFast = (S.net.rxFast||0) + 1; S.net.lastVia = "fast"; 
+      // clone velocity from the last two fast frames, so copies are drawn where the clones are now, not ~150 ms ago
+      const np = fc.p || [], pp = R.fpPrev, dtp = (fc.t - (R.fpT || 0))/1000; R.fv = [];
+      if(pp && pp.length === np.length && dtp > 0.02 && dtp < 0.6) for(let i = 0; i < np.length; i++){ let vx = (np[i][0] - pp[i][0])/dtp, vz = (np[i][1] - pp[i][1])/dtp; const m = Math.hypot(vx, vz); if(!(m < 1e9) || m > 14){ vx = vz = 0; } else if(m > 10){ vx *= 10/m; vz *= 10/m; } R.fv.push([vx, vz]); }
+      R.fpPrev = np; R.fpT = fc.t;
+    }
+    R.fp = fc && fc.c && Array.isArray(fc.p) && fc.p.length ? fc.p : null;
     let want = null;
-    if(st){ want = st; R.legacy = null; }
+    if(fc){ want = (fc.c && parseCl(fc.c)) || { n6:0, nm:0, seed:0 }; R.legacy = null; }
+    else if(st){ want = st; R.legacy = null; }
     else if(R.hb && t - R.hb.t < Rr.hbLifeMs){ want = R.hb; R.legacy = null; }
     else if(R.legacy && t - R.legacy.t < Rr.legacyLifeMs) want = { n6:R.legacy.n, nm:0, seed:0 };
     else want = { n6:0, nm:0, seed:0 };
     const stale = t - R.pktT > Rr.packetMs || (seen != null && t - seen > Rr.staleMs);
-    if(!inScene || stale){ rFree(R); R.dead = true; try{ rp && S.rGone.set(rp, rp.s); }catch(e){} return; }
+    if(!inScene || stale){ rFree(R); R.dead = true; try{ rp && S.rGone.set(rp, rp.fc && rp.fc.c ? rp.fc : rp.s); }catch(e){} return; }
     // hidden when the player is hidden (Show players off, beast form)
     const hid = rp.model.root.visible === false;
     if(hid !== R.hidden){ R.hidden = hid; }
@@ -1393,11 +1415,13 @@ function rOne(R, dt, t, cam, Rr){
     else R.seed = want.seed;
     if(!R.list.length){ if(R.lite) for(const im of R.lite.ims){ im.count = 0; im.instanceMatrix.needsUpdate = true; } return; }
     // move clones toward their slots
-    const slots = rSlots(R, R.list.length), tt = t/1000, k = Math.min(1, dt*4);
+    const slots = rSlots(R, R.list.length), tt = t/1000, k = Math.min(1, dt*4), kf = Math.min(1, dt*10);
     R.list.forEach((c, i) => {
-      const s = slots[i], fx = Math.sin(tt*0.7 + c.ph)*CFG.form.fidget*0.5, fz = Math.cos(tt*0.6 + c.ph)*CFG.form.fidget*0.5;
+      const f = R.fp && R.fp[i], real = !!(f && Number.isFinite(+f[0]) && Number.isFinite(+f[1]));
+      const v = real && R.fv && R.fv[i], la = v ? Math.min(0.15, Math.max(0, (t - (R.fpT || t))/1000) + 0.05) : 0, s = real ? { x:+f[0] + (v ? v[0]*la : 0), z:+f[1] + (v ? v[1]*la : 0) } : slots[i], fx = real ? 0 : Math.sin(tt*0.7 + c.ph)*CFG.form.fidget*0.5, fz = real ? 0 : Math.cos(tt*0.6 + c.ph)*CFG.form.fidget*0.5;
       const px = c.x, pz = c.z;
-      c.x += (s.x + fx - c.x)*k; c.z += (s.z + fz - c.z)*k;
+      if(real && Math.hypot(s.x - c.x, s.z - c.z) > 12){ c.x = s.x; c.z = s.z; }
+      const kk = real ? kf : k; c.x += (s.x + fx - c.x)*kk; c.z += (s.z + fz - c.z)*kk;
       c.y = groundY(c.x, c.z, rp.pos.y);
       const vx = c.x - px, vz = c.z - pz; c.spd = Math.hypot(vx, vz)/Math.max(dt, 1e-3);
       c.yaw = c.spd > 0.6 ? turn(c.yaw, Math.atan2(vx, vz), dt*8) : turn(c.yaw, rp.yaw||0, dt*3);
@@ -1405,7 +1429,8 @@ function rOne(R, dt, t, cam, Rr){
     // tiers: the nearest few are full models, the rest one instanced batch per remote player
     if(t - (R.lodT||0) > CFG.lod.reassignMs){
       R.lodT = t;
-      const ref = cam || rp.pos, fm = rFull();
+      // full models for the nearest few; every shown clone when the instanced batch isn't there after liteWaitMs
+      const ref = cam || rp.pos, fm = (R.lite || t - (R.t0 || t) < Rr.liteWaitMs) ? rFull() : rPer();
       const order = R.list.slice().sort((a, b) => Math.hypot(a.x-ref.x, a.z-ref.z) - Math.hypot(b.x-ref.x, b.z-ref.z));
       order.forEach((c, i) => { c.near = i < fm; if(!c.near && c.model) rDrop(R, c); });
     }
@@ -1474,6 +1499,11 @@ try{ W.addEventListener && W.addEventListener("pagehide", ()=>{ try{ dismissAll(
 
 export const boot = attach;
 // up30: what the clone network did on this device (open the console and run __SLcloneNet())
-try{ W.__SLcloneNet = () => Object.assign({}, S.net, { remotes: S.remote.map(r => ({ shown: r.list.length, via: (r.rp && r.rp.vx && parseCl(r.rp.vx.cl)) ? "vx" : r.hb ? "event" : r.legacy ? "legacy" : "none" })) }); }catch(e){}
-export const __test = { tplReady, tplSig, bakeAvatar, S, tick: tickBody, attach, migrate, findSpot, hud, multiKnown, assignLod, updateLite, ensureLite, disposeLite, wrapRemote, remoteSet, remoteTick, clearRemote, clState, parseCl, hbId, parseHb, hbSync, paintSlot, enforceSlots, solveFormation, formationRings, pill, gate: (pl, id) => W.__SL2castGate(pl, id, 0) };
+try{ W.__SLcloneNet = () => Object.assign({}, S.net, { remotes: S.remote.map(r => ({ shown: r.list.length,
+  full: r.list.filter(c => c.model && c.model.root && c.model.root.parent).length,
+  batch: r.lite ? Math.max(0, ...r.lite.ims.map(im => im.count|0)) : 0,
+  batchState: r.lite ? "ok" : String(r.liteSig || "").startsWith("fail:") ? "failed (full models instead)" : "waiting",
+  positions: r.fp ? "real" : "formation",
+  via: (r.rp && r.rp.fc && r.fcT && r.rp.fc.t === r.fcT) ? "fast" : (r.rp && r.rp.vx && parseCl(r.rp.vx.cl)) ? "vx" : r.hb ? "event" : r.legacy ? "legacy" : "none" })) }); }catch(e){}
+export const __test = { tplReady, tplSig, bakeAvatar, S, tick: tickBody, attach, migrate, findSpot, hud, multiKnown, assignLod, updateLite, ensureLite, disposeLite, wrapRemote, remoteSet, remoteTick, clearRemote, clState, netState, parseCl, hbId, parseHb, hbSync, paintSlot, enforceSlots, solveFormation, formationRings, pill, gate: (pl, id) => W.__SL2castGate(pl, id, 0) };
 attach();
