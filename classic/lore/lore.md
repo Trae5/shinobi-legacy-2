@@ -558,7 +558,7 @@ A traveler's staff bears shallow notches marking rest stops, repairs and people 
 ### Crimson Travel Cloak
 The deep red cloth is patched at the shoulder and hem, each repair preserving a small piece of the journeys it has survived.
 
-### Shadowguard Cloak
+### Shadowguard Hooded Cloak / Shadowguard Long Cloak / Shadowguard Short Cloak
 Cut for quiet movement, with subtle seams that make a needed repair easy to find.
 
 ### Shadowguard Mantle
