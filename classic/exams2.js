@@ -357,6 +357,7 @@ export function readyText(name){
   if(ex.active) return null;
   if((ex.passed | 0) < 1){ const t = trialsState(p); return t.passed ? "" : "🎓 Ready for your headband? The Headband Trials are open: talk to Instructor Hayate."; }
   if((ex.passed | 0) === 1) return (p.level || 1) >= ranks()[2].minLevel ? "🏆 You're ready for the Chunin Selection! Menu → Exams" : "";
+  { const to = (ex.passed | 0) + 1, E = RANK_EXAMS[to]; if(E){ if((p.level || 1) < ranks()[to].minLevel) return ""; return to === 5 ? "🌙 You're ready for the Masked Selection. It only happens after dark: Menu → Exams" : to === 6 ? "👑 You're ready for the Ascension Rite if the Council votes for you: Menu → Exams" : E.icon + " You're ready for " + E.name + "! Menu → Exams"; } }
   return null;
 }
 /* old game.js startExam(): the Genin exam is the Academy now */
@@ -364,6 +365,7 @@ export function blockLegacyStart(p){
   if(!on() || !p) return null; const ex = ensureLegacy(p);
   if((ex.passed | 0) < 1 && !ex.active) return "The Genin exam is the Academy's Headband Trials now. Talk to Instructor Hayate.";
   if((ex.passed | 0) === 1 && !ex.active)return "The Chunin exam is the Chunin Selection now: open Menu → Exams.";
+  { const to = (ex.passed | 0) + 1; if(RANK_EXAMS[to] && !ex.active) return "The " + LEGACY_NAMES[to] + " is " + RANK_EXAMS[to].name + " now: open Menu → Exams."; }
   return null;
 }
 /* HUD objective line (game.js gx). null = let the old line show */
@@ -379,7 +381,143 @@ export function hudLine(p){
     if(c) return "🏆 Chunin Selection: " + CHUNIN.stages[Math.min(4, c.stage)].name + " next (Menu → Exams)";
     if((p.level || 1) >= ranks()[2].minLevel) return "🏆 The Chunin Selection is open (Menu → Exams)";
     return null; }
+  { const to = (ex.passed | 0) + 1, E = RANK_EXAMS[to]; if(E){ const v = ensureV2(p); const c = v.cur && v.cur.id === E.id ? v.cur : null; const cd = cdLeft(p, E.id);
+    if(cd > 0) return E.icon + " " + E.name + ": retake in " + fmtCd(cd);
+    if(c) return E.icon + " " + E.name + ": stage " + Math.min(E.stages.length, c.stage + 1) + "/" + E.stages.length + " next (Menu → Exams)";
+    if((p.level || 1) >= ranks()[to].minLevel) return to === 5 ? (isNight() ? "🎭 The Masked Selection: a figure waits in the dark (Menu → Exams)" : "") : E.icon + " " + E.name + " is open (Menu → Exams)";
+    return null; } }
   return null;
+}
+
+/* ---------- Phase 3 (up44): Jonin, Special Jonin, ANBU, Kage ---------- */
+export const RANK_EXAMS = {
+  3: { id: "jonin", to: 3, name: "The Field Evaluation", file: "ex_jonin.js", icon: "🎯", proctor: "Commander Rokuro", proctors: "Commander Rokuro & Strategist Yae",
+    blurb: "Command a caravan escort, infiltrate a hill fort unseen, the Crisis Board, then a tag-team fight against both evaluators.",
+    reward: "Jonin flak jacket · S: \"Field Commander\"",
+    stages: [{ key: "command", name: "Command: The Caravan", icon: "🛒" }, { key: "infil", name: "Infiltration: The Hill Fort", icon: "🏯" }, { key: "board", name: "The Crisis Board", icon: "♟" }, { key: "tag", name: "Tag-Team Evaluation", icon: "⚔" }] },
+  4: { id: "special", to: 4, name: "The Specialist Trials", file: "ex_spec.js", icon: "🔏", proctor: "Master Ibuki", proctors: "Master Ibuki & the Track Masters",
+    blurb: "Pick a track (Sealing, Sensor, Weapons, Medical or Intel) and pass its three trials. Earn more credentials later.",
+    reward: "Specialist sash · your track's title",
+    stages: [{ key: "s1", name: "First Trial", icon: "①" }, { key: "s2", name: "Second Trial", icon: "②" }, { key: "s3", name: "Final Trial", icon: "③" }] },
+  5: { id: "anbu", to: 5, name: "The Masked Selection", file: "ex_anbu.js", icon: "🎭", proctor: "Captain Hollow", proctors: "Captain Hollow",
+    blurb: "Night only. A masked figure finds you: shadow a traitor, a silent night raid, a loyalty test, a duel among the lanterns.",
+    reward: "ANBU armor & mask · a codename",
+    stages: [{ key: "pursuit", name: "Shadow Pursuit", icon: "🌒" }, { key: "raid", name: "Night Raid", icon: "🗡" }, { key: "loyalty", name: "The Loyalty Test", icon: "⚖" }, { key: "duel", name: "The Lantern Duel", icon: "🏮" }] },
+  6: { id: "kage", to: 6, name: "The Ascension Rite", file: "ex_kage.js", icon: "👑", proctor: "Elder Mori", proctors: "The Council of Elders",
+    blurb: "Win the Council's vote, hold the walls, keep the Five-Kage Summit alive, face the Founder's Shade, then the inauguration.",
+    reward: "Kage robe · your Kage title",
+    stages: [{ key: "walls", name: "Hold the Walls", icon: "🏯" }, { key: "summit", name: "The Summit", icon: "🤝" }, { key: "shade", name: "The Founder's Shade", icon: "👻" }] }
+};
+export const SPEC_TRACKS = {
+  sealing: { name: "Sealing", icon: "🔏", title: "Seal Master", master: "Master Ibuki", blurb: "Seal sequences, sealing a raging summon, holding a shrine seal." },
+  weapons: { name: "Weapons", icon: "🗡", title: "Weapons Master", master: "Master Kazane", blurb: "A moving target gauntlet, a weapons-only arena, a parry duel with a blade master." },
+  sensor: { name: "Sensor", icon: "📡", title: "Sensor Specialist", master: "Master Shion", blurb: "Find chakra in the fog, spot the target in a crowd, sense an ambush." },
+  medical: { name: "Medical", icon: "🩺", title: "Field Medic", master: "Master Tsuru", blurb: "Battlefield triage, keep a wounded ally alive, brew the right antidote." },
+  intel: { name: "Intel", icon: "🕵", title: "Interrogator", master: "Master Noh", blurb: "Catch the liar, break a cipher, survive a meeting as a double agent." }
+};
+COOLDOWN_MS.special = 30 * 60e3; COOLDOWN_MS.anbu = 30 * 60e3; COOLDOWN_MS.kage = 45 * 60e3;
+export const COS = {
+  genin_headband: { name: "Genin headband" }, chunin_vest: { name: "Chunin vest" },
+  jonin_flak: { name: "Jonin flak jacket", icon: "🦺", set: { armor: "flak", headband: "arm" }, d: "Handed over by Commander Rokuro after the Field Evaluation." },
+  special_sash: { name: "Specialist sash", icon: "🎗", set: { acc: "scarf" }, d: "Tied by your track master." },
+  anbu_gear: { name: "ANBU armor & mask", icon: "🎭", set: { armor: "anbu", mask: "anbu" }, d: "Given in the dark by Captain Hollow." },
+  kage_robe: { name: "Kage robe", icon: "👑", set: { cloak: "kage" }, d: "Laid on your shoulders at the inauguration." }
+};
+export function setCos(p, id, wear){
+  const v = ensureV2(p), c = COS[id]; if(!v || !p || !c || !c.set) return false;
+  p.appearance = p.appearance && typeof p.appearance === "object" ? p.appearance : {};
+  const prev = v.wear["prev_" + id] = v.wear["prev_" + id] || {};
+  const set = Object.assign({}, c.set); if(id === "anbu_gear" && v.anbuMask) set.mask = v.anbuMask;
+  for(const slot of Object.keys(set)){ const val = set[slot], cur = p.appearance[slot];
+    if(wear){ if(cur !== val){ prev[slot] = cur === undefined ? "none" : cur; p.appearance[slot] = val; } }
+    else if(prev[slot] !== undefined && p.appearance[slot] === val){ if(prev[slot] === "none" && slot !== "cloak" && slot !== "mask" && slot !== "headband") delete p.appearance[slot]; else p.appearance[slot] = prev[slot]; } }
+  if(!wear) delete v.wear["prev_" + id];
+  v.wear[id] = wear ? 1 : 0; respawnModel(); save(); return true;
+}
+export const isNight = () => { try{ const s = SL(); if(s && s.admin && s.admin.unlocked && W.__slExamsForceNight) return true; return +(s && s.game && s.game.night) > .5; }catch(e){ return false; } };
+/* the Council of seven: four "yes" votes open the Ascension Rite */
+export function councilVotes(p){
+  const st = (p && p.stats) || {}, v = ensureV2(p), recs = Object.values((v && v.rec) || {}).filter(r => r && (r.grade || r.legacy));
+  const gs = recs.map(r => r.grade ? "SABCF".indexOf(r.grade) : 2), avg = gs.length ? gs.reduce((a, b) => a + b, 0) / gs.length : 3;
+  const n = x => +x || 0;
+  const votes = [
+    { name: "Elder Mori", want: "an exam record of B or better", yes: avg <= 2.01 },
+    { name: "Elder Hanae", want: "15 missions done", yes: Math.max(n(st.missionsDone), (p.missions && Array.isArray(p.missions.done) ? p.missions.done.length : 0)) >= 15 },
+    { name: "Elder Tetsu", want: "2 bosses defeated", yes: n(p.bossKills || st.bossKills) >= 2 },
+    { name: "Elder Saya", want: "200 enemies defeated", yes: n(p.kills || st.kills) >= 200 },
+    { name: "Elder Gin", want: "level 28", yes: n(p.level) >= 28 },
+    { name: "Elder Kuro", want: "5 hours on the road", yes: n(p.playSeconds || st.playSeconds) >= 5 * 3600 },
+    { name: "Elder Asuka", want: "4 titles earned", yes: (Array.isArray(p.titlesOwned) ? p.titlesOwned.length : 0) >= 4 }
+  ];
+  return { votes, yes: votes.filter(x => x.yes).length, need: 4 };
+}
+export function rankState(p, to){
+  const ex = ensureLegacy(p), v = ensureV2(p), E = RANK_EXAMS[to], lv = p.level || 1;
+  return { passed: (ex.passed | 0) >= to, prev: (ex.passed | 0) >= to - 1, level: lv >= ranks()[to].minLevel, rec: v.rec[E.id], cur: v.cur && v.cur.id === E.id ? v.cur : null,
+    cd: cdLeft(p, E.id), legacyActive: !!(ex.active && ex.active.to === to), otherCur: v.cur && v.cur.id !== E.id ? v.cur.id : null };
+}
+const _rk = {};
+export function loadRank(file){ return _rk[file] || (_rk[file] = import(modUrl(file)).catch(e => { delete _rk[file]; throw e; })); }
+export function startRank(to, opts){
+  opts = opts || {}; to = +to; const E = RANK_EXAMS[to]; if(!E || !on()) return false;
+  const why = canRunHere(); if(why){ toast(E.icon + " " + why, "warn"); return true; }
+  const p = profile(); if(!p) return true;
+  if(ST.busy){ toast(E.icon + " You're already in the middle of an exam.", "warn"); return true; }
+  migrate(p); const t = rankState(p, to), R = ranks();
+  if(!t.prev && !t.passed){ card(E.name, R[to - 1].name + " first", ["Only a " + R[to - 1].name + " can sit " + E.name + "."], [{ label: "Okay" }]); return true; }
+  if(t.legacyActive && !opts.force){
+    card("Exams", "Your old " + LEGACY_NAMES[to] + " is still open", ["You started the classic exam before " + E.name + " opened. Finish it the old way, or switch. Switching costs nothing."],
+      [{ label: "Switch to " + E.name, id: "rkSwitch", fn: () => { const ex = ensureLegacy(p); ex.active = null; try{ SL().game.exams && SL().game.exams.despawn && SL().game.exams.despawn(); }catch(e){} save(); startRank(to, Object.assign({}, opts, { force: 1 })); } },
+       { label: "Finish the old exam", ghost: 1, fn: () => { const v = ensureV2(p); v.legacyView = 1; try{ SL().openMenu("exams"); }catch(e){} } }]);
+    return true;
+  }
+  if(t.passed && !opts.replay){ showRankRecord(p, to); return true; }
+  if(!t.level && !t.passed){ card(E.name, "Reach level " + R[to].minLevel + " first", [E.proctor + " only sees candidates of level " + R[to].minLevel + " or higher."], [{ label: "Okay" }]); return true; }
+  if(t.cd > 0 && !opts.replay){ card(E.name, "Come back in " + fmtCd(t.cd), [E.proctor + ": \"Not this sitting. Come back stronger.\"", el("p", { class: "ex2P mut" }, "Stages you already cleared are kept.")], [{ label: "Okay" }]); return true; }
+  if(to === 5 && !isNight()){ card(E.name, "Only after dark", ["The masked figure never shows in daylight. Come back when the moon is up (🌙 on your HUD).", el("p", { class: "ex2P mut" }, t.cur ? "Your progress is kept." : "")], [{ label: "Okay" }]); return true; }
+  if(to === 6 && !t.passed && !t.cur){ const cv = councilVotes(p);
+    if(cv.yes < cv.need){ const box = el("div", { class: "ex2kVote" }); for(const x of cv.votes) box.append(el("span", { class: x.yes ? "y" : "n", title: x.want }, (x.yes ? "✔ " : "✖ ") + x.name.replace("Elder ", "")));
+      card(E.name, "The Council votes: " + cv.yes + " of 7", [box, "You need " + cv.need + " votes. Still against you:", el("p", { class: "ex2P mut" }, cv.votes.filter(x => !x.yes).map(x => x.name + " wants " + x.want).join(" · "))], [{ label: "Okay" }]); return true; } }
+  if(t.otherCur && !opts.replay && t.otherCur !== "academy" && t.otherCur !== "chunin"){ const v = ensureV2(p); v.cur = null; }
+  ST.busy = true;
+  Promise.all([loadArena(), loadRank(E.file)]).then(([ar, m]) => { ST.mod = m; m.run(api, ar, { replay: !!opts.replay || t.passed, track: opts.track || null }); })
+    .catch(e => { ST.busy = false; console.warn("[exams2] load", e); toast(E.icon + " The exam grounds are closed right now. Reload the page and try again.", "warn"); });
+  return true;
+}
+export function showRankRecord(p, to){
+  const E = RANK_EXAMS[to], v = ensureV2(p), rec = v.rec[E.id] || {};
+  const rows = el("div", { class: "ex2Tbl" });
+  const st = to === 4 && rec.track && W.__SL2ex2spec ? W.__SL2ex2spec(rec.track) : E.stages;
+  if(rec.stages) for(const s of st){ const r = rec.stages[s.key]; if(r) rows.append(el("div", {}, s.icon + " " + s.name), el("b", {}, gradeChip(r.g))); }
+  rows.append(el("div", {}, "Overall"), el("b", {}, rec.grade ? gradeChip(rec.grade) : "Legacy pass"));
+  if(to === 4){ const cr = Array.isArray(v.creds) ? v.creds : []; if(cr.length) rows.append(el("div", {}, "Credentials"), el("b", {}, cr.map(c => SPEC_TRACKS[c] ? SPEC_TRACKS[c].icon + " " + SPEC_TRACKS[c].name : c).join(", "))); }
+  if(to === 5 && v.codename) rows.append(el("div", {}, "Codename"), el("b", {}, v.codename));
+  if(to === 6 && v.kageTitle) rows.append(el("div", {}, "Title"), el("b", {}, v.kageTitle));
+  const btns = [{ label: "Replay", id: "rkReplay", fn: () => startRank(to, { replay: 1 }) }];
+  if(to === 4){ const cr = Array.isArray(v.creds) ? v.creds : []; const left = Object.keys(SPEC_TRACKS).filter(k => !cr.includes(k)); if(left.length) btns.unshift({ label: "Earn another credential", id: "rkCred", fn: () => startRank(4, { replay: 1, track: "pick" }) }); }
+  btns.push({ label: "Close", ghost: 1 });
+  card(E.name + " record", rec.grade ? "Promoted to " + ranks()[to].name : ranks()[to].name + " (legacy)", [rows, el("p", { class: "ex2P mut" }, "Replays never change your rank or pay rewards again.")], btns);
+}
+export function rankDue(p, t){
+  if(!on() || !p || ST.busy || inBleach()) return 0;
+  t = t || now(); const ex = ensureLegacy(p), to = (ex.passed | 0) + 1; if(to < 3 || to > 6 || ex.active) return 0;
+  const E = RANK_EXAMS[to]; if((p.level || 1) < ranks()[to].minLevel) return 0;
+  if(cdLeft(p, E.id, t) > 0 || t < ST.laterUntil) return 0;
+  const v = ensureV2(p); if(v.cur && v.cur.id === E.id) return 0;
+  if(v.migrated && v.migrated[E.id + "Summoned"]) return 0;
+  if(to === 5 && !isNight()) return 0;
+  if(to === 6 && councilVotes(p).yes < 4) return 0;
+  return to;
+}
+const SUMMONS = {
+  jonin: { toast: "🔔 A messenger hawk circles overhead with the Commander's seal…", kick: "📜 Summons · The Field Evaluation", title: "The Field Evaluation", text: "Report for evaluation. You will lead, you will sneak, you will decide and you will fight. Bring your judgement.", by: "Commander Rokuro" },
+  special: { toast: "🔔 A hawk brings a scroll tied with five coloured cords…", kick: "📜 Summons · The Specialist Trials", title: "The Specialist Trials", text: "A Jonin who does everything is a Jonin who masters nothing. Choose your craft and prove it.", by: "Master Ibuki" },
+  anbu: { toast: "🌙 A figure in a white mask drops from a rooftop beside you…", kick: "🎭 After dark", title: "The Masked Selection", text: "You were watched. You were chosen. Follow me, now, or never.", by: "Captain Hollow" },
+  kage: { toast: "🔔 The great bell of the Council tower rings for you…", kick: "📜 The Council has voted", title: "The Ascension Rite", text: "Four elders or more stand behind you. The village asks if you will carry it. Come to the walls.", by: "The Council of Elders" }
+};
+export function rankSummons(kind){
+  const s = SUMMONS[kind]; if(!s) return null; const to = +Object.keys(RANK_EXAMS).find(k => RANK_EXAMS[k].id === kind);
+  return { toast: s.toast, kick: s.kick, title: s.title, body: [el("p", { class: "ex2P" }, "\u201c" + s.text + "\u201d"), el("p", { class: "ex2P mut" }, "\u2014 " + s.by)], go: kind === "anbu" ? "Follow the mask" : "Answer the summons", start: () => startRank(to) };
 }
 
 /* ---------- Exams menu tab ---------- */
@@ -391,7 +529,7 @@ export function menu(n, e, rerender){
   const ex = ensureLegacy(p), cur = rankName(p), ri = gatedIdx(p), R = ranks();
   const nextTo = (ex.passed | 0) + 1;
   const head = el("div", { class: "achHead" }, el("div", {}, el("b", {}, "Rank: " + cur),
-    el("div", { class: "muted" }, nextTo > 6 ? "You hold the highest rank." : nextTo === 1 ? "Next: Genin, by passing the Headband Trials at your village academy." : nextTo === 2 ? "Next: Chunin (needs level " + R[2].minLevel + " + the Chunin Selection)" : "Next: " + R[nextTo].name + " (needs level " + R[nextTo].minLevel + " + the " + LEGACY_NAMES[nextTo] + ")")));
+    el("div", { class: "muted" }, nextTo > 6 ? "You hold the highest rank." : nextTo === 1 ? "Next: Genin, by passing the Headband Trials at your village academy." : nextTo === 2 ? "Next: Chunin (needs level " + R[2].minLevel + " + the Chunin Selection)" : "Next: " + R[nextTo].name + " (needs level " + R[nextTo].minLevel + " + the " + NEXT_NAMES[nextTo] + ")")));
   e.append(head);
   if(p.rankOverride) e.append(el("div", { class: "muted" }, "Your rank is set by the owner panel right now."));
   // legacy exam in progress (started before the rebuild; finish it or switch)
@@ -402,6 +540,7 @@ export function menu(n, e, rerender){
     if(d && np.STEPS) np.STEPS.forEach((st, i) => { const m = st === "kills" ? d.kills : st === "task" ? d.task.n : 0;
       sec.append(el("div", { class: "achRow" + (i < act.step ? " done" : "") }, el("span", { class: "achIco" }, i < act.step ? "✅" : i === act.step ? "▶" : "·"), el("div", { class: "achMid" }, el("b", {}, np.stepLabel(d, st)), i === act.step && m ? el("div", { class: "d" }, act.n + "/" + m) : null))); });
     if(act.to === 2) sec.append(el("button", { class: "btn small primary", "data-ex2-switch": "2", onclick: () => { ex.active = null; try{ n.game && n.game.exams && n.game.exams.despawn(); }catch(_){} try{ n.autosave(); }catch(_){} rerender && rerender(); } }, "Switch to the Chunin Selection (no penalty)"));
+    if(act.to >= 3 && RANK_EXAMS[act.to]) sec.append(el("button", { class: "btn small primary", "data-ex2-switch": String(act.to), onclick: () => { ex.active = null; try{ n.game && n.game.exams && n.game.exams.despawn(); }catch(_){} try{ n.autosave(); }catch(_){} rerender && rerender(); } }, "Switch to " + RANK_EXAMS[act.to].name + " (no penalty)"));
     if(act.to === 1) sec.append(el("button", { class: "btn small primary", onclick: () => { ex.active = null; try{ n.game && n.game.exams && n.game.exams.despawn(); }catch(_){} try{ n.autosave(); }catch(_){} rerender && rerender(); } }, "Switch to the Headband Trials (no penalty)"));
     sec.append(el("button", { class: "btn small danger", "data-exam-quit": "1", onclick: () => { try{ np.quitExam(p); n.autosave(); }catch(_){} rerender && rerender(); } }, "Quit exam (retake any time)"));
     e.append(sec);
@@ -435,14 +574,17 @@ export function menu(n, e, rerender){
         onclick: () => { try{ n.closeMenu ? n.closeMenu() : SL().closeMenu(); }catch(_){} setTimeout(() => startChunin({ replay: c.passed ? 1 : 0 }), 60); } }, c.passed ? "Replay" : cc ? "Resume" : "Begin")));
   }
   for(let to = 3; to <= 6; to++){
-    const done = (ex.passed | 0) >= to, isNext = to === nextTo, lv = R[to].minLevel, can = isNext && !act && (p.level || 1) >= lv;
-    const r = rec[EXAM_IDS[to]];
-    lad.append(el("div", { class: "achRow bnRow" + (done ? " done" : ""), "data-exam": String(to) },
-      el("span", { class: "achIco" }, done ? "✅" : isNext ? "📝" : "🔒"),
-      el("div", { class: "achMid" }, el("div", { class: "jmTop" }, el("b", {}, LEGACY_NAMES[to] + " → " + R[to].name), el("span", {}, done ? (r && r.grade ? "Passed · " + r.grade : "Passed") : "Lv " + lv)),
-        el("div", { class: "d" }, "Classic exam for now. " + NEXT_NAMES[to] + " replaces it in a later update; your rank and rewards carry over.")),
-      isNext && np ? el("button", { class: "btn small" + (can ? " primary" : ""), "data-exam-start": String(to), disabled: can ? null : "disabled",
-        onclick: () => { const m = np.startExam(p); m ? toast(m, "warn") : (n.autosave && n.autosave()); rerender && rerender(); } }, "Start") : null));
+    const E = RANK_EXAMS[to], c = rankState(p, to), g = rec[E.id], cd = c.cd, cc = c.cur, lv = R[to].minLevel;
+    const gate = to === 5 && !c.passed && !isNight() ? "After dark 🌙" : to === 6 && !c.passed && !cc ? "Council " + councilVotes(p).yes + "/7" : null;
+    const status = c.passed ? (g && g.grade ? "Passed · grade " + g.grade : "Passed (legacy)") : !c.prev ? R[to - 1].name + " first" : !c.level ? "Lv " + lv : cd > 0 ? "Retake in " + fmtCd(cd) : cc ? "Next: stage " + Math.min(E.stages.length, cc.stage + 1) + "/" + E.stages.length : gate || "Open now";
+    const can = c.passed || (c.prev && c.level && cd <= 0 && !(act && act.to === to));
+    lad.append(el("div", { class: "achRow bnRow" + (c.passed ? " done" : ""), "data-exam": String(to) },
+      el("span", { class: "achIco" }, c.passed ? "✅" : c.prev && c.level ? E.icon : "🔒"),
+      el("div", { class: "achMid" }, el("div", { class: "jmTop" }, el("b", {}, E.name + " → " + R[to].name), el("span", {}, status)),
+        el("div", { class: "d" }, E.proctors + " · " + E.blurb),
+        el("div", { class: "achRw" }, "Reward: 💰 " + baseReward(to).ryo + "+ · " + baseReward(to).xp + "+ XP (grade bonus) · " + E.reward)),
+      el("button", { class: "btn small" + (c.passed ? "" : " primary"), "data-ex2-start": E.id, disabled: can ? null : "disabled",
+        onclick: () => { try{ n.closeMenu ? n.closeMenu() : SL().closeMenu(); }catch(_){} setTimeout(() => startRank(to), 60); } }, c.passed ? "Record" : cc ? "Resume" : "Begin")));
   }
   e.append(lad);
   // rivals
@@ -465,6 +607,10 @@ export function menu(n, e, rerender){
       el("div", { class: "achRow bnRow done" }, el("span", { class: "achIco" }, "🦺"), el("div", { class: "achMid" }, el("b", {}, "Chunin vest"), el("div", { class: "d" }, "Handed over on the rooftop after the Chunin Selection.")),
         el("button", { class: "btn small", "data-ex2-wear": "vest", onclick: () => { setVest(p, !worn); rerender && rerender(); } }, worn ? "Take off" : "Wear"))));
   }
+  for(const id of ["jonin_flak", "special_sash", "anbu_gear", "kage_robe"]) if(v.cos.includes(id)){ const c = COS[id], worn = v.wear[id] === 1;
+    e.append(el("div", { class: "achSec" }, el("h3", {}, c.icon + " " + c.name),
+      el("div", { class: "achRow bnRow done" }, el("span", { class: "achIco" }, c.icon), el("div", { class: "achMid" }, el("b", {}, c.name), el("div", { class: "d" }, c.d)),
+        el("button", { class: "btn small", "data-ex2-wear": id, onclick: () => { setCos(p, id, !worn); rerender && rerender(); } }, worn ? "Take off" : "Wear")))); }
   // owner tools
   try{ if(SL() && SL().admin && SL().admin.unlocked) e.append(el("div", { class: "achSec" }, el("h3", {}, "🛡 Owner"), el("button", { class: "btn small", "data-ex2-clearcd": "1", onclick: () => { clearCd(p); save(); toast("Exam cooldowns cleared"); rerender && rerender(); } }, "Clear exam cooldowns"))); }catch(_){}
   return true;
@@ -517,7 +663,9 @@ export function chuninDue(p, t){
 function trySummons(){
   try{
     const p = profile(), s = SL(); if(!p || !s || !s.playing || s.menuOpen || s.cineActive) return;
-    const kind = summonsDue(p) ? "academy" : chuninDue(p) ? "chunin" : null; if(!kind) return;
+    const rto = summonsDue(p) || chuninDue(p) ? 0 : rankDue(p);
+    const kind = summonsDue(p) ? "academy" : chuninDue(p) ? "chunin" : rto ? RANK_EXAMS[rto].id : null; if(!kind) return;
+    if(rto){ const v = ensureV2(p); v.migrated[kind + "Summoned"] = 1; save(); }
     if(ST.summonedAt && now() - ST.summonedAt < 60e3) return;
     try{ if(typeof document !== "undefined" && document.getElementById("ex2Ov")) return; }catch(e){}
     ST.summonedAt = now(); ST.laterUntil = Math.max(ST.laterUntil, now() + 15 * 60e3);
@@ -539,7 +687,8 @@ export const api = {
   cdLeft, setCd, clearCd, fmtCd, COOLDOWN_MS, acdOf, acdSave, card, overlay, closeOverlays, gradeChip, el, css, toast, banner, sfx, save, profile,
   inBleach, TRIALS, TRIAL_KEYS, ACAD_KEYS, startAcademy, showRecord, menu, hudLine, blockLegacyStart, squadChunin, setHeadband, respawnModel,
   rivalLine, rivalFirst, recordResult, STYLES, PERS, VILLAGE_NAME, ST, kit: K, summonsDue, wrapLethal,
-  CHUNIN, CH_KEYS, startChunin, showChuninRecord, chuninState, chuninDue, readyText, setVest, baseReward, loadChunin
+  CHUNIN, CH_KEYS, startChunin, showChuninRecord, chuninState, chuninDue, readyText, setVest, baseReward, loadChunin,
+  RANK_EXAMS, SPEC_TRACKS, COS, setCos, isNight, councilVotes, rankState, startRank, showRankRecord, rankDue, rankSummons, loadRank, ranks
 };
 export function boot(){
   if(ST.booted || !on()) return api;

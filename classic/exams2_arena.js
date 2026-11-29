@@ -242,7 +242,8 @@ export function summons(api, p, kind){
   const yaw = pl.yaw || 0, sx = pl.pos.x + Math.sin(yaw + 2.4) * 34, sz = pl.pos.z + Math.cos(yaw + 2.4) * 34, sy = pl.pos.y + 22;
   let t = 0, phase = 0, out = 0;
   const ch = kind === "chunin";
-  api.sfx("quest"); api.toast(ch ? "🔔 War drums from the stadium: the Chunin Selection is calling…" : "🔔 The academy bell rings across the village…", "good");
+  const gx = !ch && kind !== "academy" && api.rankSummons ? api.rankSummons(kind) : null;
+  api.sfx("quest"); if(gx) api.toast(gx.toast, "good"); else api.toast(ch ? "🔔 War drums from the stadium: the Chunin Selection is calling…" : "🔔 The academy bell rings across the village…", "good");
   const off = addTick(dt => {
     t += dt; const w = h.userData.wings; const fl = Math.sin(t * (phase ? 6 : 14)) * .7; w[0].rotation.z = fl; w[1].rotation.z = -fl;
     const tx = pl.pos.x + .5, ty = pl.pos.y + 2.4, tz = pl.pos.z + .2;
@@ -254,6 +255,8 @@ export function summons(api, p, kind){
   function letter(){
     const S = W.SL; const name = (p && p.name) || "recruit";
     const go = () => { phase = 2; travel(api); api.startAcademy(null); };
+    if(gx){ api.card(gx.kick, gx.title, gx.body, [{ label: gx.go, id: "summonsGo", fn: () => { phase = 2; gx.start(); } },
+      { label: "Later", ghost: 1, id: "summonsLater", fn: () => { phase = 2; api.ST.laterUntil = Date.now() + 15 * 60e3; api.toast("📝 It can wait. Open Menu → Exams when you're ready.", "good"); } }]); return; }
     if(ch){ api.card("📜 Summons · Chunin Selection", "The Chunin Selection begins", [
       "A messenger hawk lands on your shoulder with a scroll sealed in black wax.",
       api.el("p", { class: "ex2P" }, "\u201c" + name + ": your squad is entered in the Chunin Selection. Report to the exam hall. Bring your squad, your nerve and nothing else.\u201d"),
