@@ -764,6 +764,7 @@ export function menuModel(prof){
 function buildMenu(prof){
   const sec = el("div", "mkSec"); sec.id = "mkSec";
   sec.appendChild(el("h3", "", "Mystic Marks"));
+  try{ const cb = el("button", "btn small primary mkCatBtn", String.fromCodePoint(0x5370) + " Mark Catalog"); cb.type = "button"; cb.addEventListener("click", ev => { ev.stopPropagation(); try{ const gm = document.getElementById("gameMenu"); if(gm && typeof gm.go === "function") gm.go("markcat"); }catch(e){} }); sec.appendChild(cb); }catch(e){}
   const ds = discovered(prof).length;
   sec.appendChild(el("div", "muted", ds ? ("Only one mark can be worn at a time. Activate it with " + keyLabel() + " or the mark button.") : "No mark has answered you yet."));
   const grid = el("div", "mkGrid");
@@ -1309,7 +1310,42 @@ function extTick(dt, t){
   import(href).then(m => { try{ S.ext = m.init(api); }catch(e){ console.warn("mkx init", e); S.ext = { tick(){} }; } })
     .catch(() => { S.extLoading = false; S.extT = t + 30000; });
 }
-export const api = { CFG, REG, S, isOwner, discover, isDiscovered, mm, toast, sound, now, wall, profile, game, ctx: ctxC, openWorldOn, bleachOn, isMobile, save };
+/* ---------- read-only catalog view (up22 Mark Catalog) ----------
+   Fresh copies of the live config and the player's mark state. Never writes the profile,
+   never calls migrate() or save(), never grants anything. Kurogami's details are only
+   included for the owner session (isOwner()); everyone else gets its name and rarity only. */
+const cpy = o => { try{ return o == null ? o : JSON.parse(JSON.stringify(o)); }catch(e){ return null; } };
+export function markArt(g, id, k){ const r = REG[id]; if(!g || !r || r.owner) return false; paintMark(g, r, k == null ? 1 : k); return true; }
+export function catalogView(prof){
+  prof = prof || profile();
+  const owner = isOwner(), m = prof && prof.mm && typeof prof.mm === "object" && !Array.isArray(prof.mm) ? prof.mm : null, t = wall();
+  const keys = W.SL && W.SL.settings && W.SL.settings.keys;
+  const has = id => { try{ const e = m && m.d && m.d[id]; return !!(e && e.h && e.h === sig(prof, id, e)); }catch(x){ return false; } };
+  const exOn = !!(m && m.ex && isFinite(m.ex.until) && m.ex.until > t);
+  const out = { owner, key: markKey(keys), pvpScale: CFG.pvpScale, lowChakraFrac: CFG.lowChakraFrac, armorCeil: CFG.armorCeil,
+    exhaust: exOn ? { id: String(m.ex.id), ms: m.ex.until - t } : null, marks: [] };
+  for(const r of REGISTRY){
+    if(r.owner && !owner){ out.marks.push({ id: r.id, code: r.code, owner: true, locked: true, known: false, name: r.fullName || r.name, rarity: r.rarity || "Secret" }); continue; }
+    const known = r.owner ? owner : has(r.id);
+    if(!known){ out.marks.push({ id: r.id, code: r.code, known: false, rarity: r.rarity || null, whisper: r.whisper || "" }); continue; }
+    const e = m && m.d && m.d[r.id];
+    const active = S.activeId === r.id && (S.phase === "in" || S.phase === "on");
+    let cd = m && m.cd && isFinite(m.cd[r.id]) ? m.cd[r.id] : 0;
+    if(r.owner){ cd = Math.max(cd, kgCdEnd(prof, m)); const lim = t + r.dr.cooldownSec * 1000; if(cd > lim) cd = lim; }
+    const o = { id: r.id, code: r.code, known: true, owner: !!r.owner, name: r.name, fullName: r.fullName || r.name, glyph: r.glyph, title: r.title,
+      css: r.css, css2: "#" + (r.color2 >>> 0).toString(16).padStart(6, "0"), part: r.part, rarity: r.rarity || null, desc: r.desc, whisper: r.whisper || "",
+      method: r.unlock && r.unlock.method, buffsRaw: cpy(r.buffs) || {}, malus: cpy(r.malus) || {}, passiveRaw: cpy(r.passive) || {}, caps: cpy(r.caps || CFG.caps),
+      dr: cpy(r.dr) || {}, buffLines: buffLines(r.id), drawbackLines: drawbackLines(r.id),
+      equipped: !!(m && m.eq === r.id), active, phase: active ? S.phase : "idle", cooldownMs: cd ? Math.max(0, cd - t) : 0,
+      exhaustMs: exOn && m.ex.id === r.id ? m.ex.until - t : 0,
+      at: e && isFinite(e.at) ? e.at : 0, via: e && e.via ? String(e.via) : (r.owner ? "owner" : "") };
+    if(r.owner){ o.kuro = cpy(CFG.kuro); o.passive = KG_PASSIVE.slice(); o.resonance = active ? Math.round(KG.res) : 0; o.armed = active && KG.armed;
+      o.activeMs = active && S.phase === "on" ? now() - S.onSince : 0; }
+    out.marks.push(o);
+  }
+  return out;
+}
+export const api = { CFG, REG, S, isOwner, discover, isDiscovered, mm, toast, sound, now, wall, profile, game, ctx: ctxC, openWorldOn, bleachOn, isMobile, save, catalogView, markArt };
 
 /* ---------- attach / boot ---------- */
 function attach(){
