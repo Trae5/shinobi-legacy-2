@@ -34,7 +34,7 @@ const STATIC = {
   eternal: { art: "ems", name: "Eternal Mangekyo", color: "#d0001a", clans: ["uchiha"],
     hint: "A Mangekyo that never dims. Someone in the Hollow Ruins knows the way.",
     how: "Evolve the Mangekyo, or finish the Uchiha quest Borrowed Light.",
-    notes: ["Unlocks Susanoo (4 stages). Susanoo strains your eyes until you have 600 Eternal Mangekyo XP or a Rinnegan."] },
+    notes: [(globalThis.__slSusanoo2 === false ? "Unlocks Susanoo (4 stages)." : "Unlocks Susanoo (5 stages: Ribcage, Skeletal, Armored, Complete, Full).") + (globalThis.__slSusUchiha === false ? "" : " Uchiha or Eternal Mangekyo only: the Uchiha clan, or anyone with this eye equipped (acquired eyes strain and drain more).") + " Susanoo strains your eyes until you have 600 Eternal Mangekyo XP or a Rinnegan."] },
   rinnegan: { art: "rings", name: "Rinnegan", color: "#b9a4ff", clans: ["otsutsuki"],
     hint: "Ripples for the Otsutsuki, or for an Uchiha who receives the Sage's gift.",
     how: "Otsutsuki: awaken it at clan mastery 8 (level 35). Uchiha with the Eternal Mangekyo: finish The Sage's Gift.",
@@ -224,7 +224,7 @@ export function buildEntries(deps, app){
       extraKeys: [], acts: (st.acts || []).map(a => ({ ...a, keyLabel: keyLabel(a.setting in ckey ? ckey[a.setting] : a.key, deps.fmtKey) || "no key set" }))
     };
     { const LN = globalThis.SLDojutsu; if(LN && LN.flagOn && LN.flagOn()) try{ e.origin = LN.originOf(p, id); e.att = LN.attInfo(p, id); e.lin = LN.hintFor(id, p); if(e.lin && e.lin.how && id !== "customeye"){ e.unobtainable = false; e.how = (st.how ? st.how + " " : "") + e.lin.how; } }catch(err){} }
-    if(id === "eternal") e.extraKeys.push({ label: "Susanoo", key: keyLabel(ckey.susanoo || dkeys.susanoo || "KeyP", deps.fmtKey) });
+    if(id === "eternal" && (!globalThis.__SLsusOk || globalThis.__SLsusOk(p))) e.extraKeys.push({ label: "Susanoo", key: keyLabel(ckey.susanoo || dkeys.susanoo || "KeyP", deps.fmtKey) });
     for(const [k, def, label] of st.keys || []) e.extraKeys.push({ label, key: keyLabel(ckey[k] || dkeys[k] || def, deps.fmtKey) || "no key set" });
     if(id === "rinshogan"){
       const W = deps.RIN_STAGES;
@@ -521,7 +521,7 @@ export function eyeCatalog(deps, app, root, go){
         const L = rank[0], cl = closureOf(deps.DOJUTSU, L);
         sl = { L, R: rank.find(x => x !== L && !cl.has(x)) || L };
       }
-      const c = (sl.L || sl.R) ? D2.combo(sl.L, sl.R) : null;
+      const c = (sl.L || sl.R) ? (D2.forP ? D2.forP(D2.combo(sl.L, sl.R), p) : D2.combo(sl.L, sl.R)) : null;
       const st = D2.state ? (() => { try{ return D2.state(p); }catch(e){ return null; } })() : null;
       const o = D2.ocu(p), strain = Math.round(o.s), ti = D2.tierIdx(o.s);
       const disc = c ? (c.single || !!(o.disc[c.key] && o.disc[c.key].d)) : false;
@@ -603,7 +603,7 @@ export function eyeCatalog(deps, app, root, go){
             ? `Left eye: ${sl.L ? nmOf(sl.L) : D2 ? "empty" : "same as right"} \u00b7 Right eye: ${sl.R ? nmOf(sl.R) : D2 ? "empty" : "same as left"}. Only these (and the eyes they include) work in battle.`
             : own ? "No eye picked: all your awakened eyes work together. Equip one per eye, or the same eye in both." : "Awaken an eye to equip it.")));
           if(sl.L || sl.R) eqBar.append(h("button", { type: "button", class: "ecEqB", "data-eqreset": "1", onclick: () => doEq(null, "A", "") }, "All awakened"));
-          if(synergyOf(deps.DOJUTSU, sl)) eqBar.append(h("div", { class: "ecSyn", "data-syn": "1" }, SYNERGY_TEXT));
+          if(synergyOf(deps.DOJUTSU, sl) && (!globalThis.__SLsusOk || globalThis.__SLsusOk(app && app.profile))) eqBar.append(h("div", { class: "ecSyn", "data-syn": "1" }, SYNERGY_TEXT));
         }
       }
       try{ resPaint(); }catch(err){ try{ console.warn("eye resonance", err); }catch(e){} }

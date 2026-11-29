@@ -271,7 +271,7 @@ export function slotsFor(p){
   const L = rank[0], cl = closure(L), R = rank.find(x => x !== L && !cl.has(x)) || L;
   return { L, R, auto: true };
 }
-export function pairFor(p){ const s = slotsFor(p); if(!s.L && !s.R) return null; const c = combo(s.L, s.R); const r = c ? { ...c, auto: s.auto, L: s.L, R: s.R } : null; const LN = W.SLDojutsu; return r && LN && LN.layer ? LN.layer(p, r) : r; }
+const SUSAB = { susShell: 1, susGuard: 1, softRelease: 1 }; export function susOk(p){ try{ const f = W.__SLsusOk; return typeof f === "function" ? !!f(p) : true; }catch(e){ return true; } } export function forP(c, p){ if(!c || !p || susOk(p)) return c; const r = { ...c, passives: (c.passives || []).filter(x => !/Susanoo/.test(x)), drawbacks: (c.drawbacks || []).filter(x => !/Susanoo/.test(x)), noAfter: false, susLocked: true }; if(c.ability && SUSAB[c.ability.kind]) r.ability = { ...c.ability, kind: "none", desc: "Needs Susanoo (Uchiha or Eternal Mangekyo only). No effect for you." }; if(/Susanoo/.test(r.desc || "")) r.desc = r.desc + " (Susanoo: Uchiha or Eternal Mangekyo only.)"; if(c.trial && c.trial.k === "sus4") r.trial = { k: "casts", n: 10, txt: "Use eye techniques 10 times with this pair" }; return r; } export function pairFor(p){ return forP(pairRaw(p), p); } function pairRaw(p){ const s = slotsFor(p); if(!s.L && !s.R) return null; const c = combo(s.L, s.R); const r = c ? { ...c, auto: s.auto, L: s.L, R: s.R } : null; const LN = W.SLDojutsu; return r && LN && LN.layer ? LN.layer(p, r) : r; }
 
 /* ---------- strain state in the save ---------- */
 const T_KEYS = ["lk", "ov", "rp", "cu", "tn", "bl", "bd", "at"];
@@ -501,7 +501,7 @@ export function step(dt){
       S.susPeak = Math.max(S.susPeak, st);
     }
     addStrain(p, CFG.susHold[st - 1] * sm * dt, "hold");
-    if(st >= 4){ S.susT4 += dt; if(S.susT4 > CFG.fullAfter) addStrain(p, CFG.fullPerSec * sm * dt, "full"); } else S.susT4 = 0;
+    if(st >= (CFG.fullSt || 4)){ S.susT4 += dt; if(S.susT4 > CFG.fullAfter) addStrain(p, CFG.fullPerSec * sm * dt, "full"); } else S.susT4 = 0;
     if(o.s >= 100){
       S.susHoldOver += dt;
       if(S.susHoldOver > (c ? c.mods.stab : 0) + 1.5){ S.susHoldOver = 0; try{ sus.end(!1, !0); toast("👁 Your eyes give out. Susanoo collapses!", "warn"); }catch(e){} }
@@ -684,7 +684,7 @@ function attach(){
   setTimeout(attach, 1000);
 }
 export const api = { VER, OWNER12, EYES, NAMES, POWER, FAM, TIERS, TIER_MOD, SIGS, CFG, combo, allPairs, tierOf, sigOf, keyOf, pairFor, slotsFor, state, ocu, addStrain,
-  tierIdx, tierName, abilityOn, discovered, backlashRisk, m, jmod, stat, fx, susGate, castGate, dmgIn, step, release, vx, remote, migrate, sense, S };
+  tierIdx, tierName, abilityOn, discovered, forP, susOk, backlashRisk, m, jmod, stat, fx, susGate, castGate, dmgIn, step, release, vx, remote, migrate, sense, S };
 export function boot(deps){
   try{
     D = deps || {};
