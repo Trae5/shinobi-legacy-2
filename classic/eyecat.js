@@ -171,6 +171,9 @@ export function buildEntries(deps, app){
   const has = id => stageOf(deps, p, id) > 0 && (!allowed || allowed.has(id));
   const owned = ids.filter(has);
   const top = owned.filter(i => !owned.some(s => s !== i && D[s] && D[s].implies && D[s].implies[i]));
+  // up26: the equipped eye (profile.eyeEq). Only an owned eye counts; none picked = every awakened eye works together (the old behaviour).
+  const pick = p && typeof p.eyeEq === "string" && owned.includes(p.eyeEq) ? p.eyeEq : null;
+  const worn = pick ? [pick] : top;
   const ckey = (app && app.settings && app.settings.keys) || {}, dkeys = (deps.S && deps.S.DEFAULT_KEYS) || {};
   const out = [];
   for(const id of ids){
@@ -189,7 +192,7 @@ export function buildEntries(deps, app){
       tier: t.tier, tierRank: t.rank, tierColor: tierColor(deps, t.tier), clans: t.list,
       stage, maxStage, stageNames: (d && d.stageNames) || null,
       discovered, owned: has(id), sealed: discovered && !has(id), locked: hidden,
-      equipped: top.includes(id), active: on && top.includes(id),
+      equipped: worn.includes(id), active: on && worn.includes(id), picked: id === pick,
       unobtainable: !!st.unobtainable && !discovered, ownerOnly: !!st.owner,
       hint: st.hint || "A dojutsu not yet seen.", how: st.how || (d && d.desc) || "",
       desc: st.desc || (d && d.desc) || "",
@@ -373,6 +376,11 @@ const CSS = `
 .ecDet.ecSheet .ecPan header canvas,.ecDet.ecSheet .ecPan header .ecArt{width:104px;height:104px;flex-basis:104px}
 @media (max-width:520px){.ecGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}.ecCard canvas,.ecArt{width:84px;height:84px}
  .ecDet{align-items:flex-end;padding:0}.ecPan{width:100%;max-height:92%;border-radius:16px 16px 0 0}.ecPan header canvas,.ecPan header .ecArt{width:104px;height:104px;flex-basis:104px}}
+.ecEqBar{font-size:.82rem;margin:0 0 .5rem;padding:.4rem .6rem;border-radius:10px;background:rgba(232,198,106,.1);border:1px solid rgba(232,198,106,.3)}
+.ecCell{display:flex;flex-direction:column;gap:.3rem;min-width:0}.ecCell>.ecCard{flex:1}
+.ecEq{display:flex;gap:.35rem;justify-content:center;align-items:center;flex-wrap:wrap}
+.ecEqB{min-height:32px;padding:.25rem .8rem;border-radius:999px;border:1px solid #e8c66a;background:rgba(20,20,26,.9);color:#e8c66a;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
+.ecEqd{font-size:.78rem;font-weight:800;color:#e8c66a}
 `;
 function ensureCss(){
   if(typeof document === "undefined" || document.getElementById("ecCss")) return;
@@ -418,8 +426,29 @@ export function eyeCatalog(deps, app, root, go){
     const sum = h("div", { class: "ecSum" }), fil = h("div", { class: "ecFil", role: "tablist" }), grid = h("div", { class: "ecGrid" });
     wrap.append(h("div", { class: "ecTop" }, h("div", {}, h("h3", {}, "👁 Eye Catalog"), sum), fil), grid,
       h("p", { class: "ecNote" }, "Passives only work while your eyes are active. Techniques work like normal jutsu once learned."));
+    // up26: Equip / Unequip, only when the opener gives a save-backed equip function (main menu)
+    const canEq = !!(app && typeof app.equip === "function");
+    const eqBar = h("div", { class: "ecEqBar", "data-eqbar": "eye", style: canEq ? {} : { display: "none" } });
+    let eqMsg = "";
+    wrap.insertBefore(eqBar, grid);
     root.append(wrap);
     let list = [];
+    function doEq(id, nm){
+      sfx();
+      let r = null;
+      try{ r = app.equip("eye", id); }catch(err){ r = { ok: false, msg: "Could not save. Try again." }; }
+      if(r && r.ok){ if(r.profile) app.profile = r.profile; eqMsg = id ? `Equipped ${nm}. It is used when you play.` : "Unequipped. All your awakened eyes work together again."; }
+      else eqMsg = (r && r.msg) || "Could not equip that eye.";
+      const was = detail && detail.getAttribute && detail.getAttribute("data-ecdet");
+      paint(); if(was) open(was);
+    }
+    function eqRow(e){
+      if(!canEq || !(app && app.profile) || !e.owned) return null;
+      const stop = ev => { try{ ev && ev.stopPropagation && ev.stopPropagation(); }catch(err){} };
+      if(e.picked) return h("div", { class: "ecEq" }, h("span", { class: "ecEqd", "data-eqstate": "equipped" }, "Equipped"),
+        h("button", { type: "button", class: "ecEqB", "data-unequip": e.id, onclick: ev => { stop(ev); doEq(null, e.name); } }, "Unequip"));
+      return h("div", { class: "ecEq" }, h("button", { type: "button", class: "ecEqB", "data-equip": e.id, onclick: ev => { stop(ev); doEq(e.id, e.name); } }, "Equip"));
+    }
     const data = () => { list = buildEntries(deps, app); return list; };
     function card(e){
       const dim = !e.discovered;
@@ -436,12 +465,17 @@ export function eyeCatalog(deps, app, root, go){
         h("div", { class: "ecName" }, dim ? "???" : e.name), pips,
         h("div", { class: "ecLine" }, dim ? e.hint : e.unobtainable ? "Unobtainable right now" : e.owned ? (e.maxStage > 1 ? (e.stageNames && e.stageNames[e.stage - 1]) || "Stage " + e.stage : "Owned") : e.sealed ? "Sealed: cannot be used right now" : "Seen"),
         dim ? null : h("div", { class: "ecLine ecKey" }, `Key ${e.key} · no chakra upkeep`), chips);
-      return b;
+      return canEq ? h("div", { class: "ecCell", "data-eyecell": e.id }, b, eqRow(e)) : b;
     }
     function paint(){
       data();
       const own = list.filter(e => e.owned).length, und = list.filter(e => !e.discovered).length;
       sum.textContent = `${list.length - und} of ${list.length} discovered · eyes ${eyesOnOf(deps, app && app.profile) ? "active" : "off"}`;
+      if(canEq){
+        const pk = list.find(x => x.picked);
+        eqBar.textContent = !(app && app.profile) ? "Load or create a character to equip eyes."
+          : (eqMsg ? eqMsg + " " : "") + (pk ? `Equipped: ${pk.name}. Only it (and the eyes it includes) work in battle.` : own ? "No eye picked: all your awakened eyes work together. Equip one to wear only that eye." : "Awaken an eye to equip it.");
+      }
       while(fil.firstChild) fil.removeChild(fil.firstChild);
       for(const [k, lb, n] of [["all", "All", list.length], ["owned", "Owned", own], ["undiscovered", "Undiscovered", und]])
         fil.append(h("button", { type: "button", role: "tab", "aria-selected": String(filter === k), class: filter === k ? "on" : "", "data-ecf": k,
@@ -488,7 +522,7 @@ export function eyeCatalog(deps, app, root, go){
           h("div", { class: "ecLine", style: { color: e.tierColor, fontWeight: "800" } }, e.tier + (e.unobtainable ? " · Unobtainable" : "")),
           clanTxt ? h("div", { class: "ecLine" }, clanTxt) : null,
           !dim && e.maxStage > 1 ? h("div", { class: "ecLine" }, e.owned ? `Stage ${e.stage} / ${e.maxStage}` : `${e.maxStage} stages`) : null,
-          e.active ? h("div", { class: "ecLine", style: { color: "#2ad07a" } }, "Active now") : e.equipped ? h("div", { class: "ecLine", style: { color: "#e8c66a" } }, "Equipped (eyes off)") : null)),
+          e.active ? h("div", { class: "ecLine", style: { color: "#2ad07a" } }, "Active now") : e.equipped ? h("div", { class: "ecLine", style: { color: "#e8c66a" } }, "Equipped (eyes off)") : null, eqRow(e))),
         ...body,
         shown.length > 1 && idx >= 0 ? h("div", { class: "ecNav" },
           h("button", { type: "button", "data-ecnav": "-1", onclick: () => { sfx(); open(shown[(idx - 1 + shown.length) % shown.length].id); } }, "‹ Previous"),

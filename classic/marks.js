@@ -306,7 +306,7 @@ export function equip(id){
   m.eq = id || null; save(); S.menuSig = "";
   return true;
 }
-export function toggle(src){
+/* up26: equip into a given save profile (main-menu Mark Catalog). Same rule as equip(): only a discovered mark; Kurogami only in the owner session. Does not save: the caller saves. */ export function equipIn(prof, id){ try{ if(!prof || typeof prof !== "object") return false; if(prof === profile()) return equip(id == null ? null : id); if(id != null && !REG[id]) return false; const m = mm(prof); if(!m) return false; if(id != null && !isDiscovered(id, prof)) return false; m.eq = id == null ? null : id; return true; }catch(e){ return false; } } export function toggle(src){
   const t = now();
   if(t - S.lastToggle < CFG.toggleLockMs) return msg("steady");
   if(S.phase === "in" || S.phase === "out") return msg("busy");
@@ -764,7 +764,7 @@ export function menuModel(prof){
 function buildMenu(prof){
   const sec = el("div", "mkSec"); sec.id = "mkSec";
   sec.appendChild(el("h3", "", "Mystic Marks"));
-  try{ const cb = el("button", "btn small primary mkCatBtn", String.fromCodePoint(0x5370) + " Mark Catalog"); cb.type = "button"; cb.addEventListener("click", ev => { ev.stopPropagation(); try{ const gm = document.getElementById("gameMenu"); if(gm && typeof gm.go === "function") gm.go("markcat"); }catch(e){} }); sec.appendChild(cb); }catch(e){}
+  /* up24: the Mark Catalog now opens from the main menu */
   const ds = discovered(prof).length;
   sec.appendChild(el("div", "muted", ds ? ("Only one mark can be worn at a time. Activate it with " + keyLabel() + " or the mark button.") : "No mark has answered you yet."));
   const grid = el("div", "mkGrid");
@@ -809,7 +809,7 @@ export function onKey(ev){
   try{
     if(!ev || ev.repeat) return;
     const tg = ev.target; if(tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
-    if(!(W.SL && W.SL.playing) || W.SL.menuOpen) return;
+    if(!(W.SL && W.SL.playing) || W.SL.menuOpen || bleachOn()) return;
     const keys = W.SL.settings && W.SL.settings.keys;
     const bind = markKey(keys);
     if(!keyMatch(ev, bind)) return;

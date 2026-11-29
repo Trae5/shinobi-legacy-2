@@ -223,6 +223,11 @@ const CSS = `
 .mcDet.mcSheet .mcPan header canvas,.mcDet.mcSheet .mcPan header .mcArt{width:104px;height:104px;flex-basis:104px}
 @media (max-width:520px){.mcGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}.mcCard canvas,.mcArt{width:84px;height:84px}
  .mcDet{align-items:flex-end;padding:0}.mcPan{width:100%;max-height:92%;border-radius:16px 16px 0 0}.mcPan header canvas,.mcPan header .mcArt{width:104px;height:104px;flex-basis:104px}}
+.mcEqBar{font-size:.82rem;margin:0 0 .5rem;padding:.4rem .6rem;border-radius:10px;background:rgba(232,198,106,.1);border:1px solid rgba(232,198,106,.3)}
+.mcCell{display:flex;flex-direction:column;gap:.3rem;min-width:0}.mcCell>.mcCard{flex:1}
+.mcEq{display:flex;gap:.35rem;justify-content:center;align-items:center;flex-wrap:wrap}
+.mcEqB{min-height:32px;padding:.25rem .8rem;border-radius:999px;border:1px solid #e8c66a;background:rgba(20,20,26,.9);color:#e8c66a;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
+.mcEqd{font-size:.78rem;font-weight:800;color:#e8c66a}
 `;
 function ensureCss(){
   if(typeof document === "undefined" || document.getElementById("mcCss")) return;
@@ -300,7 +305,28 @@ function mount(M, deps, h, app, root){
   const sum = h("div", { class: "mcSum" }), fil = h("div", { class: "mcFil", role: "tablist" }), grid = h("div", { class: "mcGrid" });
   wrap.append(h("div", { class: "mcTop" }, h("div", {}, h("h3", {}, "\u5370 Mark Catalog"), sum), fil), grid,
     h("p", { class: "mcNote" }, "Only one mark can be worn at a time. Buffs only work while the mark is active, and every mark is silent in the Bleach world."));
+  // up26: Equip / Unequip, only when the opener gives a save-backed equip function (main menu)
+  const canEq = !!(app && typeof app.equip === "function");
+  const eqBar = h("div", { class: "mcEqBar", "data-eqbar": "mark", style: canEq ? {} : { display: "none" } });
+  let eqMsg = "";
+  wrap.insertBefore(eqBar, grid);
   root.append(wrap);
+  function doEq(id, nm){
+    sfx();
+    let r = null;
+    try{ r = app.equip("mark", id); }catch(err){ r = { ok: false, msg: "Could not save. Try again." }; }
+    if(r && r.ok){ if(r.profile) app.profile = r.profile; eqMsg = id ? `Equipped ${nm}. Wake it in battle with its key.` : "Unequipped. No mark is worn now."; }
+    else eqMsg = (r && r.msg) || "Could not equip that mark.";
+    const was = detail && detail.getAttribute && detail.getAttribute("data-mcdet");
+    paint(); if(was) open(was);
+  }
+  function eqRow(e){
+    if(!canEq || !(app && app.profile) || e.kind !== "owned") return null;
+    const stop = ev => { try{ ev && ev.stopPropagation && ev.stopPropagation(); }catch(err){} };
+    if(e.equipped) return h("div", { class: "mcEq" }, h("span", { class: "mcEqd", "data-eqstate": "equipped" }, "Equipped"),
+      h("button", { type: "button", class: "mcEqB", "data-unequip": e.id, onclick: ev => { stop(ev); doEq(null, e.name); } }, "Unequip"));
+    return h("div", { class: "mcEq" }, h("button", { type: "button", class: "mcEqB", "data-equip": e.id, onclick: ev => { stop(ev); doEq(e.id, e.name); } }, "Equip"));
+  }
   const data = () => { const r = buildEntries(M, app, deps.fmtKey); list = r.list; view = r.view; return list; };
 
   function badgeOf(e){
@@ -329,13 +355,18 @@ function mount(M, deps, h, app, root){
       e.kind === "owned" ? h("div", { class: "mcLine mcLoc" }, e.part) : null,
       e.kind === "owned" ? h("div", { class: "mcLine mcKey" }, `Key ${e.keyLabel}`) : null,
       e.kind === "owned" ? h("div", { class: "mcChips" }, e.buffs.slice(0, 3).map(t => h("span", {}, t))) : null);
-    return b;
+    return canEq ? h("div", { class: "mcCell", "data-markcell": e.key }, b, eqRow(e)) : b;
   }
   function paint(){
     data();
     const own = list.filter(e => e.owned).length, und = list.filter(e => !e.owned).length, soon = list.filter(e => e.kind === "soon").length;
     const total = list.length - soon;
     sum.textContent = `${own} of ${total} discovered` + (soon ? ` \u00b7 ${soon} coming soon` : "") + (view && view.exhaust ? ` \u00b7 exhausted ${Math.ceil(view.exhaust.ms / 1000)} s` : "");
+    if(canEq){
+      const wn = list.find(x => x.kind === "owned" && x.equipped);
+      eqBar.textContent = !(app && app.profile) ? "Load or create a character to equip marks."
+        : (eqMsg ? eqMsg + " " : "") + (wn ? `Equipped: ${wn.name}.` : own ? "No mark equipped. Equip one to wear it." : "Discover a mark to equip it.");
+    }
     while(fil.firstChild) fil.removeChild(fil.firstChild);
     for(const [k, lb, n] of [["all", "All", list.length], ["owned", "Owned", own], ["undiscovered", "Undiscovered", und]])
       fil.append(h("button", { type: "button", role: "tab", "aria-selected": String(filter === k), class: filter === k ? "on" : "", "data-mcf": k,
@@ -361,7 +392,7 @@ function mount(M, deps, h, app, root){
       body.push(...blk("Powers", h("p", { class: "mcNote" }, "Hidden until you discover this mark.")));
     } else {
       if(e.desc) body.push(h("p", { class: "mcNote" }, e.desc));
-      body.push(...blk("Status", h("p", { class: "mcStatus" }, statusLine(e)),
+      body.push(...blk("Status", h("p", { class: "mcStatus" }, statusLine(e)), eqRow(e),
         e.globalExhaustMs > 0 && e.status !== "EXHAUSTED" ? h("p", {}, `You are exhausted for ${Math.ceil(e.globalExhaustMs / 1000)} s: no mark can be woken until it passes.`) : null,
         e.ownerMark && e.active ? h("p", {}, `Resonance ${e.armed ? "FULL, next jutsu empowered" : e.resNow + "%"}`) : null));
       body.push(...blk("Activation", h("p", { class: "mcAct" }, `Equip it in Mystic Marks, then press ${e.keyLabel}${touch ? ", tap the mark button" : " or click the mark button"} to wake it. The same key puts it to sleep.`)));
