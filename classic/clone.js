@@ -1,5 +1,5 @@
 /* ============================================================
-   Shinobi Legacy: Remastered - SHADOW CLONE SYSTEM v2.2 (up16)
+   Shinobi Legacy: Remastered - SHADOW CLONE SYSTEM v2.3 (up19: remote clones)
    Slot 6: Shadow Clone. One clone per cast, shared cap 10,
    upfront chakra cost, upkeep that climbs steeply with count.
    Slot 7: sealed technique (see clx.js). Multi summon with a
@@ -56,7 +56,10 @@ export const CFG = {
   release: { key: "Shift+KeyX", label: "Release all shadow clones" },
   lod: { fullDesktop: 12, fullMobile: 6, farDist: 40, reassignMs: 450 },
   ai: { foeScanMs: 250, foeRange: 14, playerRange: 40, maxBolts: 12 },
-  remote: { perPlayerDesktop: 6, perPlayerMobile: 3, total: 18, lifeMs: 120000 },
+  // up19: remote players' clones (visual only). rendered per remote player and in total, full models per remote player;
+  // staleMs: the player's visuals stopped running; packetMs: no packet from them; legacy cl:N events from older clients last legacyLifeMs
+  remote: { perPlayerDesktop: 10, perPlayerMobile: 5, totalDesktop: 30, totalMobile: 12, fullPerPlayerDesktop: 3, fullPerPlayerMobile: 1,
+            staleMs: 4000, packetMs: 15000, legacyLifeMs: 120000, evSettleMs: 400, evGapMs: 1200 },
   unlock: { maxChakra: 1600 }   // see clx.js / REPORT.md
 };
 
@@ -69,7 +72,7 @@ const S = {
   clones:[], pending:[], bolts:[], remote:[],
   lastProfile:null, last6:0, lastMulti:0, castLock:0,
   pool:[], poolKey:"", matCache:new Map(),
-  lite:null, liteFail:false, lodT:0, foeT:0, foes:[], hudT:0, mpN:-1, mpT:0, mpWrapped:null,
+  lite:null, liteFail:false, lodT:0, foeT:0, foes:[], hudT:0, mpN:-1, mpT:0, mpWrapped:null, mpSeed:0, mpLastN:-1, mpChT:0, rSeen:new Map(), rGone:new WeakMap(), rMat:new Map(), rBuildF:-1,
   trial:false, site:null, siteLoading:false, siteT:0, frame:0, uid:0,
   V3:null, grpC:null, Mesh:null, Sphere:null, MeshBasic:null, Color:null, Inst:null,
   perf:{ tickMs:0, frames:0 },
@@ -673,13 +676,13 @@ export function tickBody(t){
     hud(t, true);
     return;
   }
-  if(S.game !== g){ dismissAll(true); disposeLite(); S.game = g; S.liteFail = false; if(S.tpl){ disposeModel(S.tpl); S.tpl = null; } }
-  if(g.scene !== S.scene){ if(S.scene) { dismissAll(true); disposeLite(); S.liteFail = false; } S.scene = g.scene; }
+  if(S.game !== g){ dismissAll(true); disposeLite(); clearRemote(); S.game = g; S.liteFail = false; if(S.tpl){ disposeModel(S.tpl); S.tpl = null; } }
+  if(g.scene !== S.scene){ if(S.scene) { dismissAll(true); disposeLite(); clearRemote(); S.liteFail = false; } S.scene = g.scene; }
   harvest(g);
   const prof = W.SL.profile;
   if(prof && prof !== S.lastProfile){ if(S.lastProfile) dismissAll(true); S.lastProfile = prof; migrate(prof); }
   const pl = g.player;
-  if(!pl || pl.dead){ if(S.clones.length || S.pending.length) dismissAll(true); hud(t); siteTick(dt, t, pl); return; }
+  if(!pl || pl.dead){ if(S.clones.length || S.pending.length) dismissAll(true); hud(t); siteTick(dt, t, pl); mpSync(t); remoteTick(dt, t); return; }
   for(const c of S.clones) if(!c.dead && c.root && c.root.parent !== g.scene) poof(c, true);
   if(S.lastPos && Math.hypot(pl.pos.x - S.lastPos.x, pl.pos.z - S.lastPos.z) > 25 && liveCount()) dismissAll(true);   // travelled/teleported
   S.lastPos = { x:pl.pos.x, z:pl.pos.z };
@@ -1139,64 +1142,251 @@ function injectMenu(){
   }catch(e){}
 }
 
-/* ---------- multiplayer: others see your clones, nobody can push your counts ---------- */
+/* ---------- multiplayer (up19): other players see your clones ----------
+   SEND: the clone state rides on the visual-state object every multiplayer packet
+   already carries (game.ck.vx(), which mpx.js copies into "vx"): cl = "<slot6>.<squad>.<seed>",
+   e.g. "3.24.k7" (at most 9 chars, only while clones are out). No per-clone positions:
+   receivers rebuild the formation from the sender's position and heading with the same
+   ring code as local clones. Because it is state, not an event, late joiners see it
+   and a lost packet heals itself on the next one. Older clients ignore the unknown key.
+   For older clients the legacy "cl:N" event is still sent, but only once the count has
+   settled and at most every 1.2 s, so it no longer floods mpx's 4-slot event buffer.
+   RECEIVE: clones of each remote player use that player's own look (same full and
+   instanced tiers as local clones), capped per player and in total, with smoke on
+   summon and dispel. They expire when the state stops arriving. Visual only: a remote
+   can never touch local counts, chakra or saves. */
 function mpSync(t){
-  const n = liveCount();
-  if(n === S.mpN || t - S.mpT < 500) return;
+  const n = liveCount(), R = CFG.remote;
+  if(n && !S.mpSeed) S.mpSeed = 1 + Math.floor(Math.random()*1295);
+  if(!n && !pendingCount()) S.mpSeed = 0;
+  if(n !== S.mpLastN){ S.mpLastN = n; S.mpChT = t; }
+  if(n === S.mpN || t - S.mpChT < R.evSettleMs || t - S.mpT < R.evGapMs) return;
   S.mpN = n; S.mpT = t;
   try{ const c = ctxC(); c && c.bus && c.bus.emit("ckev", { k:"ck", id:"cl:" + Math.min(99, n) }); }catch(e){}
+}
+export function clState(){
+  const a = count6(), b = countM();
+  if(!a && !b) return "";
+  return Math.min(99, a) + "." + Math.min(99, b) + "." + ((S.mpSeed|0) % 1296).toString(36);
+}
+export function parseCl(v){
+  if(typeof v !== "string" || v.length > 9) return null;
+  const m = /^(\d{1,2})\.(\d{1,2})\.([0-9a-z]{1,2})$/.exec(v); if(!m) return null;
+  const n6 = Math.min(CFG.s6.cap, parseInt(m[1], 10)), nm = Math.min(CFG.multi.hardCapDesktop, parseInt(m[2], 10));
+  return { n6, nm, n: n6 + nm, seed: parseInt(m[3], 36) || 0 };
 }
 function wrapRemote(){
   try{
     const g = S.game, ck = g && g.ck;
-    if(!ck || S.mpWrapped === ck || typeof ck.remoteEv !== "function") return;
-    const orig = ck.remoteEv.bind(ck);
-    ck.remoteEv = function(rp, e){
-      try{ if(e && typeof e.id === "string" && /^cl:\d{1,2}$/.test(e.id)){ remoteSet(rp, parseInt(e.id.slice(3), 10)); return; } }catch(err){}
-      return orig(rp, e);
-    };
+    if(!ck || S.mpWrapped === ck) return;
+    if(typeof ck.remoteEv === "function"){
+      const origEv = ck.remoteEv;
+      ck.remoteEv = function(rp, e){
+        try{
+          if(e && typeof e.id === "string" && /^cl:\d{1,2}$/.test(e.id)){
+            // a sender with the state key: the state wins, the event is only for older clients
+            if(!(rp && rp.vx && parseCl(rp.vx.cl))) remoteLegacy(rp, parseInt(e.id.slice(3), 10));
+            return;
+          }
+        }catch(err){}
+        return origEv.apply(this, arguments);
+      };
+    }
+    if(typeof ck.remote === "function"){
+      const origR = ck.remote;
+      ck.remote = function(rp){
+        try{ if(rp) S.rSeen.set(rp, now()); }catch(err){}
+        return origR.apply(this, arguments);
+      };
+    }
+    if(typeof ck.vx === "function"){
+      const origV = ck.vx;
+      ck.vx = function(){
+        const o = origV.apply(this, arguments);
+        try{ const c = clState(); if(c) return Object.assign({}, o || {}, { cl:c }); }catch(err){}
+        return o;
+      };
+    }
     S.mpWrapped = ck;
   }catch(e){}
 }
-function remoteSet(rp, n){
+const rPer = () => isMobile() ? CFG.remote.perPlayerMobile : CFG.remote.perPlayerDesktop;
+const rTotal = () => isMobile() ? CFG.remote.totalMobile : CFG.remote.totalDesktop;
+const rFull = () => isMobile() ? CFG.remote.fullPerPlayerMobile : CFG.remote.fullPerPlayerDesktop;
+function rEntry(rp){
+  let R = S.remote.find(r => r.rp === rp);
+  if(!R){ R = { rp, list:[], want:0, n6:0, nm:0, seed:0, t:now(), pktT:now(), sRef:rp && rp.s, legacy:null, tpl:null, tplKey:"", lite:null, liteSig:"", pool:[], key:"", hidden:false, cx:rp.pos.x, cz:rp.pos.z, pv:{x:0,z:0}, off:0, last:null }; S.remote.push(R); }
+  return R;
+}
+function remoteLegacy(rp, n){
   if(!rp || !rp.model || !rp.model.root || !S.game) return;
-  const per = isMobile() ? CFG.remote.perPlayerMobile : CFG.remote.perPlayerDesktop;
-  n = Math.max(0, Math.min(per, n|0));   // visual only, clamped: a remote can never touch local counts
-  let R = S.remote.find(r=>r.rp === rp);
-  if(!R){ R = { rp, list:[] }; S.remote.push(R); }
-  R.t = now();
-  const others = S.remote.reduce((a, r)=>a + (r === R ? 0 : r.list.length), 0);
-  n = Math.min(n, Math.max(0, CFG.remote.total - others));
-  while(R.list.length > n){ const p = R.list.pop(); smoke(p.position.x, p.position.y+1, p.position.z, 8); try{ p.parent && p.parent.remove(p); }catch(e){} }
-  while(R.list.length < n){
-    let p = null; try{ p = rp.model.root.clone(true); }catch(e){}
-    if(!p) break;
-    p.traverse(o=>{ if(o.isSprite) o.visible = false; });
-    const k = R.list.length, a = (rp.yaw||0) + Math.PI + (k - (n-1)/2)*0.7;
-    p.position.set(rp.pos.x + Math.sin(a)*2.2, rp.pos.y, rp.pos.z + Math.cos(a)*2.2);
-    p.userData.scA = a - (rp.yaw||0); try{ S.game.scene.add(p); }catch(e){}
-    smoke(p.position.x, p.position.y+1, p.position.z, 10);
-    R.list.push(p);
+  const R = rEntry(rp); R.legacy = { n: Math.max(0, n|0), t: now() };
+  remoteSet(rp, R.legacy.n, 0, 0);
+}
+function rLook(rp){
+  const s = rp && rp.s || {};
+  const ap = Object.assign({}, s.ap || {}, { village: s.village });
+  try{ const c = ctxC(), C = c && c.CLANS; if(C){ const k = Object.keys(C).find(k => k === s.clan || C[k].name === s.clan); if(k && C[k].color) ap.clanCol = C[k].color; } }catch(e){}
+  return ap;
+}
+function rKey(rp){ try{ return rp.key || JSON.stringify([(rp.s && rp.s.ap) || {}, rp.s && rp.s.village]); }catch(e){ return ""; } }
+function rMat(m){
+  if(!m || !m.clone) return m;
+  const key = "r:" + m.type + ":" + (m.color && m.color.getHex ? m.color.getHex() : "") + ":" + (m.map ? m.map.uuid : "") + (m.vertexColors ? "v" : "");
+  let n = S.rMat.get(key); if(!n){ n = m.clone(); n.transparent = true; n.opacity = 0.92; S.rMat.set(key, n); }
+  return n;
+}
+function rBuild(rp){
+  try{
+    const B = W.__SL2buildChar; if(!B) return null;
+    const m = B(rLook(rp), { outline:false }); if(!m || !m.root) return null;
+    m.root.traverse(o => { if(o.isMesh && o.material && !Array.isArray(o.material)) o.material = rMat(o.material); if(o.isSprite) o.visible = false; });
+    if(m.parts && m.parts.blob) m.parts.blob.visible = false;
+    return m;
+  }catch(e){ return null; }
+}
+/* set what a remote player shows: n6 + nm clones (clamped), formation seed */
+function remoteSet(rp, n6, nm, seed){
+  if(!rp || !rp.model || !rp.model.root || !S.game || !rp.pos) return;
+  const R = rEntry(rp);
+  R.t = now(); R.n6 = n6|0; R.nm = nm|0; R.seed = seed|0;
+  const others = S.remote.reduce((a, r) => a + (r === R ? 0 : r.list.length), 0);
+  const n = Math.max(0, Math.min(rPer(), R.n6 + R.nm, rTotal() - others));
+  R.want = n;
+  const many = R.list.length - n > 6;
+  while(R.list.length > n){ const c = R.list.pop(); if(!R.hidden) smoke(c.x, c.y + 1, c.z, many ? 5 : 8); rDrop(R, c); }
+  if(R.list.length < n){
+    const slots = rSlots(R, n);
+    while(R.list.length < n){
+      const k = R.list.length, s = slots[k];
+      const c = { k, x:s.x, z:s.z, y:groundY(s.x, s.z, rp.pos.y), yaw:rp.yaw||0, model:null, ph:((R.seed*7 + k*13) % 628)/100 };
+      R.list.push(c);
+      if(!R.hidden) smoke(c.x, c.y + 1, c.z, n > 6 ? 6 : 10);
+    }
   }
+}
+/* the same rings as local clones, built around the remote player */
+function rSlots(R, n){
+  const F = CFG.form, rp = R.rp, rings = formationRings(n), out = [];
+  const yaw = rp.yaw || 0, back = yaw + Math.PI, rot = (R.seed % 360) * Math.PI / 180;
+  rings.forEach((ring, ri) => {
+    for(let j = 0; j < ring.m; j++){
+      const a = ring.arc ? back + (j - (ring.m - 1)/2)*(F.spacing/ring.R) : rot + ri*0.35 + j*2*Math.PI/ring.m;
+      out.push({ x:R.cx + Math.sin(a)*ring.R, z:R.cz + Math.cos(a)*ring.R });
+    }
+  });
+  return out;
+}
+function rDrop(R, c){
+  if(c.model){ try{ c.model.root.parent && c.model.root.parent.remove(c.model.root); }catch(e){} if(R.pool.length < rFull() + 1) R.pool.push(c.model); else disposeModel(c.model); c.model = null; }
+}
+function rLite(R){
+  const T = ctxT(), Inst = S.Inst; if(!T || !Inst || !S.game || !S.game.scene) return null;
+  const key = rKey(R.rp);
+  if(R.key !== key){ rFree(R, true); R.key = key; }
+  if(!R.tpl){ if(S.rBuildF === S.frame) return R.lite; S.rBuildF = S.frame; R.tpl = rBuild(R.rp); if(!R.tpl) return null; }
+  if(!tplReady(R.tpl)) return R.lite;
+  const sig = tplSig(R.tpl);
+  if(R.lite && R.liteSig === sig) return R.lite;
+  if(R.liteSig === "fail:" + sig) return null;
+  const baked = bakeAvatar(T, R.tpl);
+  if(!baked || !baked.parts.length || baked.tris < 12){ R.liteSig = "fail:" + sig; return null; }
+  const cap = CFG.remote.perPlayerDesktop;
+  const old = R.lite;
+  R.lite = { ims: baked.parts.map(p => { p.mat.transparent = true; p.mat.opacity = 0.92; const im = new Inst(p.geo, p.mat, cap); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.name = "slCloneRemote"; S.game.scene.add(im); return im; }), dummy: new S.grpC() };
+  R.liteSig = sig;
+  if(old) disposeLiteObj(old);
+  return R.lite;
+}
+function rFree(R, keepList){
+  for(const c of R.list) rDrop(R, c);
+  for(const m of R.pool) disposeModel(m); R.pool.length = 0;
+  if(R.lite){ disposeLiteObj(R.lite); R.lite = null; }
+  if(R.tpl){ disposeModel(R.tpl); R.tpl = null; }
+  R.liteSig = "";
+  if(!keepList) R.list.length = 0;
 }
 function remoteTick(dt, t){
   wrapRemote();
-  for(const R of S.remote){
-    const rp = R.rp;
-    const gone = !rp || !rp.model || !rp.model.root || !rp.model.root.parent || t - R.t > CFG.remote.lifeMs;
-    if(gone){ for(const p of R.list){ try{ p.parent && p.parent.remove(p); }catch(e){} } R.list.length = 0; R.dead = true; continue; }
-    const tt = t/1000;
-    R.list.forEach((p, k)=>{
-      const a = (rp.yaw||0) + p.userData.scA + Math.sin(tt*0.4 + k)*0.1;
-      const x = rp.pos.x + Math.sin(a)*2.3, z = rp.pos.z + Math.cos(a)*2.3;
-      p.position.x += (x - p.position.x)*Math.min(1, dt*4); p.position.z += (z - p.position.z)*Math.min(1, dt*4);
-      p.position.y = groundY(p.position.x, p.position.z, rp.pos.y);
-      p.rotation.y = rp.yaw||0;
-    });
+  const cam = S.game && S.game.camera && S.game.camera.position, Rr = CFG.remote;
+  // players whose visuals ran recently but have no entry yet: pick up their state
+  for(const [rp, st] of S.rSeen){
+    if(t - st > Rr.staleMs){ S.rSeen.delete(rp); continue; }
+    // a player whose clones expired comes back only with a new packet
+    if(!S.remote.some(r => r.rp === rp) && rp && rp.vx && parseCl(rp.vx.cl) && S.rGone.get(rp) !== rp.s) rEntry(rp);
   }
-  S.remote = S.remote.filter(r=>!r.dead);
+  for(const R of S.remote){
+    try{ rOne(R, dt, t, cam, Rr); }catch(e){ if(!S.rErr){ S.rErr = 1; console.warn("remote clones", e); } try{ rFree(R); }catch(e2){} R.dead = true; }
+  }
+  S.remote = S.remote.filter(r => !r.dead);
 }
-function clearRemote(){ for(const R of S.remote) for(const p of R.list){ try{ p.parent && p.parent.remove(p); }catch(e){} } S.remote.length = 0; }
+function rOne(R, dt, t, cam, Rr){
+    const rp = R.rp;
+    const inScene = rp && rp.model && rp.model.root && rp.model.root.parent && rp.pos;
+    if(rp && rp.s !== R.sRef){ R.sRef = rp.s; R.pktT = t; }
+    const seen = S.rSeen.get(rp);
+    const st = rp && rp.vx ? parseCl(rp.vx.cl) : null;
+    let want = null;
+    if(st){ want = st; R.legacy = null; }
+    else if(R.legacy && t - R.legacy.t < Rr.legacyLifeMs) want = { n6:R.legacy.n, nm:0, seed:0 };
+    else want = { n6:0, nm:0, seed:0 };
+    const stale = t - R.pktT > Rr.packetMs || (seen != null && t - seen > Rr.staleMs);
+    if(!inScene || stale){ rFree(R); R.dead = true; try{ rp && S.rGone.set(rp, rp.s); }catch(e){} return; }
+    // hidden when the player is hidden (Show players off, beast form)
+    const hid = rp.model.root.visible === false;
+    if(hid !== R.hidden){ R.hidden = hid; }
+    // formation centre trails the player when it moves, like local clones
+    if(R.last){ const vx = (rp.pos.x - R.last.x)/Math.max(dt, 1e-3), vz = (rp.pos.z - R.last.z)/Math.max(dt, 1e-3); if(Math.hypot(vx, vz) < 30){ const k = Math.min(1, dt*5); R.pv.x += (vx - R.pv.x)*k; R.pv.z += (vz - R.pv.z)*k; } }
+    R.last = { x:rp.pos.x, z:rp.pos.z };
+    const sp = Math.hypot(R.pv.x, R.pv.z), moving = sp > 1.5;
+    const rings = formationRings(R.list.length), outer = rings.length ? rings[rings.length-1].R : 0;
+    R.off += ((moving ? outer*CFG.form.trail + CFG.form.trailAdd : 0) - R.off)*Math.min(1, dt*(moving ? 3 : 1.5));
+    const dir = sp > 0.3 ? { x:R.pv.x/sp, z:R.pv.z/sp } : { x:Math.sin(rp.yaw||0), z:Math.cos(rp.yaw||0) };
+    R.cx = rp.pos.x - dir.x*R.off; R.cz = rp.pos.z - dir.z*R.off;
+    if(want.n6 !== R.n6 || want.nm !== R.nm || R.want !== Math.min(rPer(), want.n6 + want.nm)) remoteSet(rp, want.n6, want.nm, want.seed);
+    else R.seed = want.seed;
+    if(!R.list.length){ if(R.lite) for(const im of R.lite.ims){ im.count = 0; im.instanceMatrix.needsUpdate = true; } return; }
+    // move clones toward their slots
+    const slots = rSlots(R, R.list.length), tt = t/1000, k = Math.min(1, dt*4);
+    R.list.forEach((c, i) => {
+      const s = slots[i], fx = Math.sin(tt*0.7 + c.ph)*CFG.form.fidget*0.5, fz = Math.cos(tt*0.6 + c.ph)*CFG.form.fidget*0.5;
+      const px = c.x, pz = c.z;
+      c.x += (s.x + fx - c.x)*k; c.z += (s.z + fz - c.z)*k;
+      c.y = groundY(c.x, c.z, rp.pos.y);
+      const vx = c.x - px, vz = c.z - pz; c.spd = Math.hypot(vx, vz)/Math.max(dt, 1e-3);
+      c.yaw = c.spd > 0.6 ? turn(c.yaw, Math.atan2(vx, vz), dt*8) : turn(c.yaw, rp.yaw||0, dt*3);
+    });
+    // tiers: the nearest few are full models, the rest one instanced batch per remote player
+    if(t - (R.lodT||0) > CFG.lod.reassignMs){
+      R.lodT = t;
+      const ref = cam || rp.pos, fm = rFull();
+      const order = R.list.slice().sort((a, b) => Math.hypot(a.x-ref.x, a.z-ref.z) - Math.hypot(b.x-ref.x, b.z-ref.z));
+      order.forEach((c, i) => { c.near = i < fm; if(!c.near && c.model) rDrop(R, c); });
+    }
+    if(S.rBuildF !== S.frame && R.key === rKey(rp)){
+      const c = R.list.find(c => c.near && !c.model);
+      if(c){ const m = R.pool.pop() || rBuild(rp); S.rBuildF = S.frame; if(m){ c.model = m; try{ S.game.scene.add(m.root); }catch(e){} } }
+    }
+    const L = rLite(R);
+    let li = 0;
+    for(const c of R.list){
+      if(c.model){
+        const r = c.model.root; r.visible = !R.hidden;
+        r.position.set(c.x, c.y + (c.spd > 0.6 ? Math.abs(Math.sin(tt*9 + c.ph))*0.05 : 0), c.z); r.rotation.y = c.yaw;
+        if((S.frame + c.k) % (isMobile() ? 2 : 1) === 0){ try{ c.model.animate && c.model.animate(dt*(isMobile() ? 2 : 1), { speed: c.spd > 0.6 ? Math.min(8, c.spd) : 0, state:"idle", t:tt, grounded:true }); }catch(e){} }
+      } else if(L && !R.hidden && li < CFG.remote.perPlayerDesktop){
+        const d = L.dummy; d.position.set(c.x, c.y + Math.sin(tt*1.7 + c.ph)*0.015, c.z); d.rotation.set(0, c.yaw, 0); d.scale.set(1, 1, 1); d.updateMatrix();
+        for(const im of L.ims) im.setMatrixAt(li, d.matrix);
+        li++;
+      }
+    }
+    if(L) for(const im of L.ims){ im.count = li; im.instanceMatrix.needsUpdate = true; }
+}
+function clearRemote(){
+  for(const R of S.remote) rFree(R);
+  S.remote.length = 0; S.rSeen.clear();
+  for(const v of S.rMat.values()){ try{ v.dispose && v.dispose(); }catch(e){} } S.rMat.clear();
+}
 
 /* ---------- the hidden site loads only when you are near it ---------- */
 const _SQ = "1lh.12p";   // packed site anchor
@@ -1237,5 +1427,5 @@ function attach(){
 try{ W.addEventListener && W.addEventListener("pagehide", ()=>{ try{ dismissAll(true); clearRemote(); }catch(e){} }); }catch(e){}
 
 export const boot = attach;
-export const __test = { tplReady, tplSig, bakeAvatar, S, tick: tickBody, attach, migrate, findSpot, hud, multiKnown, assignLod, updateLite, ensureLite, disposeLite, wrapRemote, remoteSet, paintSlot, enforceSlots, solveFormation, formationRings, pill, gate: (pl, id) => W.__SL2castGate(pl, id, 0) };
+export const __test = { tplReady, tplSig, bakeAvatar, S, tick: tickBody, attach, migrate, findSpot, hud, multiKnown, assignLod, updateLite, ensureLite, disposeLite, wrapRemote, remoteSet, remoteTick, clearRemote, clState, parseCl, paintSlot, enforceSlots, solveFormation, formationRings, pill, gate: (pl, id) => W.__SL2castGate(pl, id, 0) };
 attach();
