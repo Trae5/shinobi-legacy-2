@@ -121,6 +121,7 @@ export function controlOf(prof, player){
     let c = chk/(chk + 60);
     const clan = prof && prof.clan;
     if(clan === "hyuga" || clan === "uzumaki") c += 0.1; else if(clan === "nara") c += 0.05;
+    try{ if(W.__SL2markMod) c += Math.max(0, Number(W.__SL2markMod("control")) || 0); }catch(e){}   // Binding Mark (marks.js), capped below
     return Math.min(0.9, clamp01(c));
   }catch(e){ return 0; }
 }
