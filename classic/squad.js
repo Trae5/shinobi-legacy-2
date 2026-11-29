@@ -76,7 +76,7 @@ const CHUNIN_Q = [
 ];
 
 /* ---------- rank display ---------- */
-function rankText(a) {
+function rankText(a) {if(window.__SL2ex2&&window.__SL2ex2.on()&&window.SL&&window.SL.profile)return window.__SL2ex2.rankName(window.SL.profile);
   const lv = pLv();
   if (!a.exam.passed) return "Academy Student";
   if (!a.chunin.passed) return "Genin";
@@ -426,7 +426,7 @@ function actPill() { if (!BTL || BTL.over || BTL.pills <= 0) return; BTL.pills--
 function actRetreat() { if (!BTL) return; BTL.over = true; logAdd("You signal a retreat. The squad covers the pull-back.", "dim"); paint(); }
 
 /* ---------- chunin exam ---------- */
-function chuninOpen() {
+function chuninOpen() {if(window.__SL2ex2&&window.__SL2ex2.on()&&window.__SL2ex2.squadChunin())return;
   const a = C().acdOf();
   if (a.chunin.passed) { toast("You are already a chunin."); return; }
   const lv = pLv();

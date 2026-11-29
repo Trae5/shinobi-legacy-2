@@ -92,7 +92,7 @@ function acdOf(save) {
   } catch (e) {}
   return a;
 }
-function rankOf(level, passed) {
+function rankOf(level, passed) {if(window.__SL2ex2&&window.__SL2ex2.on()&&window.SL&&window.SL.profile)return window.__SL2ex2.rankName(window.SL.profile);
   let r = RANKS[0];
   for (const x of RANKS) if (level >= x.minLevel) r = x;
   if (passed && r === RANKS[0]) r = RANKS[1];
