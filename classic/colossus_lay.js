@@ -5,7 +5,7 @@
    Rooms are boxes you can stand in. Doors are passage boxes that join two rooms (blocked while closed).
    Elevators and service platform lifts join rooms vertically (up49: no ladders left). Nothing is decorative: every room is reachable (see graph()). */
 
-import * as D from "./colossus_decks.js?v=up51";
+import * as D from "./colossus_decks.js?v=up52";
 
 export const PARTS = {
   // pivot = the part's joint in the rest pose (root-local); parent = the part it hangs from

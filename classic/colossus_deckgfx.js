@@ -6,92 +6,110 @@
      per deck) and the drill pad marker. Everything is parented per room so the culling can switch it off.
    - cull(IN, vis): only the rooms around you are drawn (shells, furniture, doors, lift shafts, platforms, machinery, signs).
    - animate(IN, t, dt, ctx): spins and pumps the machinery, colours the hologram by section damage, strobes lockdowns.
-   - drawDisplays(IN, d): repaints the deck displays (twice a second, only when one is in view). */
-import * as L from "./colossus_lay.js?v=up51";
-import * as D from "./colossus_decks.js?v=up51";
+   - drawDisplays(IN, d): repaints the deck displays (twice a second, only when one is in view).
+   up53 (art pass, visual only): the rooms are dressed by colossus_deckart.js (hull ribs, colour-coded pipe runs through the
+   bulkheads, layered deck lighting, textured armour skins, glowing reactor conduits); furnish keeps only the functional
+   props, decluttered and grounded; the flywheel and boiler pistons are real round machinery. */
+import * as L from "./colossus_lay.js?v=up52";
+import * as D from "./colossus_decks.js?v=up52";
+import * as ART from "./colossus_deckart.js?v=up52";
 
 const K = { metal: 0x4a515c, dark: 0x262a31, steel: 0x6b737d, brass: 0xb08a3a, glow: 0x2ee8c8, red: 0xff4a4a, amber: 0xffb44a, white: 0xeaf4ff,
   wood: 0x6a4a32, cloth: 0x37505e, green: 0x8fffb0, blue: 0x7fd4ff, pipe: 0x59606a, hazard: 0xe0b23a, black: 0x16181c };
 const hex = s => parseInt(String(s).slice(1), 16);
 const deckCol = room => { const d = D.ROOM_DECK[room]; return d && D.LEVEL[d] ? hex(D.LEVEL[d].col) : K.glow; };
 
-/* ------------------------------------------------------------------ furniture (static, merged into the room mesh) */
+/* ------------------------------------------------------------------ furniture (static, merged into the room mesh)
+   up53: the art pass (colossus_deckart.js) dresses the room first (ribs, pipes, beams, accent lights, cladding); the props
+   below are the functional pieces only (consoles, tanks, beds, tables, racks...), with cleaner shapes. Nothing floats:
+   every prop stands on the floor or a solid, or is mounted on a wall or the ceiling. */
+export const ART_VERSION = ART.ART_VERSION;
 export function furnish(g, r, lite){
-  const inf = D.INFO[r.id]; if(!inf) return 0;
-  const b = r.box, [x0, y0, z0, x1, y1, z1] = b, col = deckCol(r.id), n0 = g.p.length;
+  const inf = D.INFO[r.id], n0 = g.p.length; if(!inf) return 0;
+  try{ ART.dress(g, r, lite); ART.conduits(r, lite, g); }catch(e){ furnish.err = String(e && e.message || e); }
+  const b = r.box, [x0, y0, z0, x1, y1, z1] = b, col = deckCol(r.id);
   const back = (u0, u1, v0, v1, c, d = 0.25) => g.box([u0, v0, z0 + 0.02, u1, v1, z0 + 0.02 + d], c);         // on the back wall
-  const side = (x, w0, w1, v0, v1, c, d = 0.25) => g.box(x < (x0 + x1) / 2 ? [x0 + 0.02, v0, w0, x0 + 0.02 + d, v1, w1] : [x1 - 0.02 - d, v0, w0, x1 - 0.02, v1, w1], c);
   const glow = (bx, c) => g.box(bx, c, { flat: true });
+  const tube = (pts, rad, c, sides = 8, o = {}) => ART.sweep(g, ART.rounded(pts, rad * 2.5, lite ? 2 : 3), rad, c, lite ? Math.min(sides, 6) : sides, o);
+  const pipe = (pts, kind) => ART.pipeRun(g, r, pts, kind, lite);
   const k = inf.kind;
   if(k === "corridor"){
-    const zc = (z0 + z1) / 2;
-    glow([x0 + 0.4, y0, zc - 0.07, x1 - 0.4, y0 + 0.012, zc + 0.07], col);                                       // guide stripe
-    g.box([x0, y1 - 0.42, z1 - 0.34, x1, y1 - 0.28, z1 - 0.2], K.pipe); g.box([x0, y1 - 0.62, z1 - 0.3, x1, y1 - 0.5, z1 - 0.18], K.brass);   // pipe run
-    if(!lite) for(let x = x0 + 1.5; x < x1; x += 3) g.box([x - 0.06, y1 - 0.7, z1 - 0.36, x + 0.06, y1, z1 - 0.02], K.dark);                  // pipe hangers
-    // a lit frame around every door that opens off this corridor
+    // door status lights: a small lamp over every door on the corridor side, in the deck colour
     for(const d of L.DOORS){ if(d.kind !== "door" || (d.a !== r.id && d.b !== r.id) || d.wall !== "z") continue;
-      const dx0 = d.box[0], dx1 = d.box[3], back0 = d.box[2] < z0 && d.box[5] > z0, zz = back0 ? z0 : z1 - 0.04;
-      glow([dx0 - 0.14, y0, zz, dx0 - 0.02, y0 + 2.5, zz + 0.04], col); glow([dx1 + 0.02, y0, zz, dx1 + 0.14, y0 + 2.5, zz + 0.04], col); glow([dx0 - 0.14, y0 + 2.5, zz, dx1 + 0.14, y0 + 2.6, zz + 0.04], col); }
-    // emergency light boxes along the ceiling
-    for(let x = x0 + 2.5; x < x1; x += 5) glow([x - 0.2, y1 - 0.08, zc - 0.1, x + 0.2, y1 - 0.02, zc + 0.1], 0xff6a4a);
+      const cx = (d.box[0] + d.box[3]) / 2, back0 = d.box[2] < z0 && d.box[5] > z0, zz = back0 ? z0 : z1 - 0.06, dz = back0 ? 0.06 : -0.06;
+      g.box([cx - 0.2, y0 + 2.44, Math.min(zz, zz + dz), cx + 0.2, y0 + 2.5, Math.max(zz, zz + dz)], K.dark); glow([cx - 0.14, y0 + 2.43, Math.min(zz, zz + dz) + 0.005, cx + 0.14, y0 + 2.44, Math.max(zz, zz + dz) - 0.005], col); }
   }
   else if(k === "cockpit"){
     // switch banks on both side walls, an overhead panel, window struts, a floor ring under the hologram
-    for(const sx of [-1, 1]){ const x = sx < 0 ? x0 + 0.02 : x1 - 0.3; g.box([x, y0 + 0.9, -4.2, x + 0.28, y0 + 1.5, 1.2], K.dark);
+    for(const sx of [-1, 1]){ const x = sx < 0 ? x0 + 0.02 : x1 - 0.3; g.box([x, y0 + 0.9, -4.2, x + 0.28, y0 + 1.5, 1.2], K.dark); g.box([x, y0, -4.1, x + 0.22, y0 + 0.9, 1.1], 0x1e2227);
       for(let i = 0; i < 10; i++) glow([sx < 0 ? x + 0.28 : x - 0.01, y0 + 1.1 + (i % 2) * 0.18, -4.0 + i * 0.5, sx < 0 ? x + 0.29 : x, y0 + 1.18 + (i % 2) * 0.18, -3.8 + i * 0.5], [K.glow, K.amber, K.red, K.green][i % 4]); }
     g.box([-2.6, y1 - 0.35, -3.6, 2.6, y1 - 0.05, -0.6], K.dark); if(!lite) for(let i = 0; i < 12; i++) glow([-2.4 + (i % 6) * 0.8, y1 - 0.37, -3.3 + Math.floor(i / 6) * 1.6, -2.0 + (i % 6) * 0.8, y1 - 0.35, -3.0 + Math.floor(i / 6) * 1.6], i % 3 ? K.glow : K.amber);
+    for(const xx of [-2.4, 2.4]) g.box([xx - 0.06, y1 - 0.05, -3.4, xx + 0.06, y1, -0.8], K.steel);   // the overhead panel's hangers
     for(const u of [-2.5, 0, 2.5]) g.box([u - 0.05, 62.7, z1 - 0.06, u + 0.05, 68.4, z1 + 0.02], K.dark);
     g.box([-5.0, 65.5, z1 - 0.06, 5.0, 65.6, z1 + 0.02], K.dark);
     glow([-0.9, 62.81, 1.2, 0.9, 62.83, 1.32], K.glow); glow([-0.9, 62.81, 2.2, 0.9, 62.83, 2.32], K.glow);
-    // console faces with buttons around the pilot console
     if(!lite) for(let i = 0; i < 8; i++) glow([-1.0 + i * 0.26, 63.01, 5.0, -0.86 + i * 0.26, 63.03, 5.2], [K.glow, K.red, K.amber, K.green][i % 4]);
   }
-  else if(k === "command"){ glow([-7.9, 54.96, -13.7, -5.7, 54.98, -12.3], 0x0d3a33); for(let i = 0; i < 5; i++) glow([-7.8 + i * 0.5, 54.99, -13.5, -7.6 + i * 0.5, 55.0, -12.5], K.glow);
-    back(-9.4, -4.2, 55.4, 57.6, K.dark, 0.12); glow([-9.2, 55.6, z0 + 0.15, -4.4, 57.4, z0 + 0.16], 0x0b2a26); }
+  else if(k === "cmd"){ // the mission table's holo top, and the screen wall behind it
+    glow([-7.9, 54.96, -13.7, -5.7, 54.98, -12.3], 0x0d3a33); for(let i = 0; i < 5; i++) glow([-7.8 + i * 0.5, 54.99, -13.5, -7.6 + i * 0.5, 55.0, -12.5], K.glow);
+    back(-9.4, -4.2, 55.4, 57.6, K.dark, 0.12); glow([-9.2, 55.6, z0 + 0.15, -4.4, 57.4, z0 + 0.16], 0x0b2a26); back(-9.4, -4.2, 54, 55.4, 0x22262c, 0.3); glow([-9.3, 55.2, z0 + 0.33, -4.3, 55.26, z0 + 0.34], K.glow); }
   else if(k === "comms"){ back(-3.2, 0.2, 54, 55.1, K.dark, 0.7); for(let i = 0; i < 6; i++) glow([-3.0 + i * 0.55, 55.11, z0 + 0.2, -2.7 + i * 0.55, 55.13, z0 + 0.5], i % 2 ? K.glow : K.amber);
-    back(-2.6, -0.4, 55.6, 57.2, 0x0b2a26, 0.1); if(!lite){ g.box([-1.6, 57.6, z0 + 0.1, -1.4, 58.9, z0 + 0.3], K.steel); g.box([-2.2, 58.9, z0 + 0.1, -0.8, 59.0, z0 + 0.7], K.steel); } }
-  else if(k === "radar"){ glow([2.05, 54.91, -13.75, 3.55, 54.92, -12.25], 0x062a24); back(1.0, 4.6, 55.4, 57.4, K.dark, 0.12); }
+    back(-2.6, -0.4, 55.6, 57.2, 0x0b2a26, 0.1); }
+  else if(k === "radar"){ glow([2.05, 54.91, -13.75, 3.55, 54.92, -12.25], 0x062a24); back(1.0, 4.6, 55.4, 57.4, K.dark, 0.12);
+    if(!lite){ const ring = []; for(let i = 0; i <= 16; i++){ const a = i / 16 * Math.PI * 2; ring.push([2.8 + Math.cos(a) * 0.78, 54.93, -13.0 + Math.sin(a) * 0.78]); } ART.sweep(g, ring, 0.03, K.steel, 4); } }
   else if(k === "nav"){ glow([6.45, 54.96, -13.55, 8.55, 54.97, -12.45], 0x07261f); for(let i = 0; i < 6; i++) glow([6.5 + i * 0.36, 54.975, -13.5, 6.52 + i * 0.36, 54.98, -12.5], 0x1f8f7a);
     back(5.4, 9.6, 55.4, 57.4, K.dark, 0.12); }
   else if(k === "heavy"){ g.box([-9.5, 37.4, -16.1, -7.5, 38.4, -14.7], K.steel); back(-6.8, -3.8, 35, 37.6, K.dark, 0.4); for(let i = 0; i < 4; i++) glow([-6.6 + i * 0.75, 36.8, z0 + 0.42, -6.2 + i * 0.75, 37.2, z0 + 0.43], i % 2 ? K.amber : K.glow);
-    for(let i = 0; i < 6; i++) glow([-9.9 + i * 0.4, 35, -9.95, -9.7 + i * 0.4, 35.02, -9.85], i % 2 ? K.black : K.hazard); }
-  else if(k === "aux"){ g.box([-2.8, 36.8, -16.1, -1.2, 37.0, -14.9], K.brass); back(-0.6, 1.2, 35, 37.8, K.dark, 0.35); glow([-0.4, 36.6, z0 + 0.37, 1.0, 37.4, z0 + 0.38], 0x2a5a20);
-    if(!lite) for(let i = 0; i < 3; i++) g.box([-0.4 + i * 0.6, 37.8, z0 + 0.1, -0.3 + i * 0.6, 38.4, z0 + 0.2], K.black); }
-  else if(k === "fuel"){ for(const [a, c] of [[1.7, K.amber], [2.7, K.blue]]) { g.box([a, 35, z0 + 0.05, a + 0.8, 37.9, z0 + 0.85], K.steel); glow([a + 0.05, 36.2, z0 + 0.86, a + 0.75, 36.4, z0 + 0.87], c); }
-    g.box([1.5, 38.0, z0 + 0.3, 5.5, 38.15, z0 + 0.45], K.pipe); if(!lite) g.box([4.3, 36.4, -14.85, 4.9, 37.0, -14.75], 0xc03030); }
-  else if(k === "escape"){ back(6.6, 9.4, 35, 37.6, K.dark, 0.3); g.box([7.2, 35.4, z0 + 0.32, 8.8, 37.2, z0 + 0.4], 0x4c3a2a);
-    for(let i = 0; i < 8; i++) glow([6.6 + i * 0.35, 37.6, z0 + 0.32, 6.78 + i * 0.35, 37.75, z0 + 0.34], i % 2 ? K.black : K.hazard); glow([7.8, 36.2, z0 + 0.41, 8.2, 36.6, z0 + 0.42], K.red); }
+    for(let i = 0; i < 6; i++) glow([-9.9 + i * 0.4, 35, -9.95, -9.7 + i * 0.4, 35.02, -9.85], i % 2 ? K.black : K.hazard);
+    if(!lite) for(const xx of [-9.75, -7.25]) tube([[xx, 37.4, -14.85], [xx, y1, -14.85]], 0.05, 0x2a2f36, 6); }   // hydraulic lines from the actuator to the ceiling
+  else if(k === "aux"){ g.box([-2.8, 36.8, -16.1, -1.2, 37.0, -14.9], K.brass); back(-0.6, 1.2, 35, 37.8, K.dark, 0.35); glow([-0.4, 36.6, z0 + 0.37, 1.0, 37.4, z0 + 0.38], 0x2a5a20); }
+  else if(k === "fuel"){ // two upright tanks either side of the purge valve, each fed up into the coolant main
+    for(const [x, c] of [[1.8, K.amber], [3.5, K.blue]]){ const zc = z0 + 0.42; tube([[x, 35, zc], [x, 37.55, zc]], 0.34, K.steel, 10, { capB: true });
+      for(const yy of [35.5, 37.2]) tube([[x, yy, zc], [x, yy + 0.08, zc]], 0.36, K.dark, 10, { capA: true, capB: true });
+      glow([x - 0.06, 36.0, zc + 0.335, x + 0.06, 36.9, zc + 0.345], c); tube([[x, 37.55, zc], [x, y1 - 0.33, zc]], 0.055, ART.PIPE.coolant, 6); } }
+  else if(k === "escape"){ // the pod hatch: a round rim and door plate round the hatch control, hazard band, beacon
+    const cx = 7.4, cy = 36.4, ring = []; for(let i = 0; i <= 12; i++){ const a = i / 12 * Math.PI * 2; ring.push([cx + Math.cos(a) * 0.95, cy + Math.sin(a) * 0.95, z0 + 0.1]); }
+    ART.sweep(g, ring, 0.07, 0x5a4a32, 6); g.box([cx - 0.75, cy - 0.75, z0 + 0.02, cx + 0.75, cy + 0.75, z0 + 0.05], 0x4c3a2a);
+    for(let i = 0; i < 8; i++) glow([6.6 + i * 0.35, 37.6, z0 + 0.02, 6.78 + i * 0.35, 37.75, z0 + 0.04], i % 2 ? K.black : K.hazard); glow([cx - 0.15, 37.82, z0 + 0.02, cx + 0.15, 37.98, z0 + 0.1], K.red); }
   else if(k === "bath"){ for(let i = 0; i < 2; i++){ const x = -9.8 + i * 1.2; g.box([x, 38.6, z0 + 0.02, x + 0.06, 40.6, z0 + 1.6], K.steel); }
-    g.box([-9.9, 39.4, -13.6, -9.4, 39.5, -12.0], K.white); g.box([-9.9, 39.9, -13.6, -9.85, 40.6, -12.0], 0x9fb8c8); }
+    g.box([-9.9, 39.4, -13.6, -9.4, 39.5, -12.0], K.white); g.box([-9.9, 38.6, -13.4, -9.5, 39.4, -12.2], 0x3a4048); g.box([-9.9, 39.9, -13.6, -9.85, 40.6, -12.0], 0x9fb8c8); }
   else if(k === "quarters"){ g.box([-7.25, 39.2, -16.1, -6.45, 39.35, -14.2], K.cloth); g.box([-7.25, 39.35, -16.1, -6.75, 39.5, -15.6], K.white);
     back(-5.6, -3.8, 38.6, 40.9, 0x3a4652, 0.5); for(let i = 0; i < 3; i++) g.box([-5.5 + i * 0.6, 39.6, z0 + 0.52, -5.0 + i * 0.6, 39.7, z0 + 0.53], K.steel); }
   else if(k === "sleep"){ for(const x of [-3.5, -1.0]){ g.box([x + 0.05, 39.2, -16.1, x + 0.85, 39.35, -14.2], K.cloth); g.box([x, 40.3, -16.2, x + 0.9, 40.45, -14.1], K.metal); g.box([x + 0.05, 40.45, -16.1, x + 0.85, 40.6, -14.2], K.cloth);
-    g.box([x, 38.6, -14.2, x + 0.06, 40.45, -14.1], K.steel); } }
+    g.box([x, 38.6, -14.2, x + 0.06, 40.45, -14.1], K.steel); g.box([x + 0.84, 38.6, -14.2, x + 0.9, 40.45, -14.1], K.steel); } }
   else if(k === "kitchen"){ g.box([0.1, 39.55, -16.2, 2.9, 39.62, -15.5], K.steel); glow([0.4, 39.63, -16.0, 0.9, 39.64, -15.7], 0xff5a2a); glow([1.2, 39.63, -16.0, 1.7, 39.64, -15.7], 0xff5a2a);
-    back(0.2, 2.8, 40.3, 41.2, 0x3a4652, 0.35); }
+    back(0.2, 2.8, 40.3, 41.2, 0x3a4652, 0.35); if(!lite) tube([[1.5, 41.2, z0 + 0.2], [1.5, y1, z0 + 0.2]], 0.09, 0x3a4048, 6); }   // the hood's flue
   else if(k === "mess"){ g.box([3.8, 39.38, -13.6, 5.2, 39.44, -12.2], K.wood); for(const zz of [-14.2, -11.6]) g.box([3.9, 38.6, zz - 0.2, 5.1, 39.05, zz + 0.2], K.metal); }
   else if(k === "lounge"){ g.box([8.6, 39.1, -15.6, 9.7, 39.25, -12.4], K.cloth); g.box([9.5, 39.25, -15.6, 9.7, 39.9, -12.4], K.cloth); back(6.4, 8.4, 39.6, 41.0, 0x0b2a26, 0.1); }
   else if(k === "boiler"){ g.box([-9.3, 46.8, -15.3, -7.3, 47.2, -13.1], K.brass); for(let i = 0; i < 4; i++) g.box([-9.4, 43 + i * 0.9, -15.45, -7.2, 43.1 + i * 0.9, -12.95], K.brass);
-    g.box([-7.2, 46.2, -14.4, -4.7, 46.45, -14.15], K.pipe); g.box([-7.2, 43.2, -15.9, -4.7, 43.45, -15.65], K.pipe);
+    tube([[-8.3, 47.2, -14.2], [-8.3, 47.42, -14.2]], 0.16, 0x3a4048, 8, { capB: false }); tube([[-8.3, 47.38, -14.2], [-8.3, 47.44, -14.2]], 0.24, K.dark, 8, { capA: true, capB: true });   // stack + vent cap (steam puffs here)
+    pipe([[-5.4, 46.6, z0], [-5.4, 46.6, -14.4]], "steam"); tube([[-5.4, 46.6, -14.42], [-5.4, 46.6, -14.3]], 0.12, K.dark, 8, { capA: true });           // relief line, open end
+    pipe([[-7.2, 43.0, -14.0], [x1, 43.0, -14.0]], "steam");                                                                                               // steam out to the engine room
     for(let i = 0; i < 3; i++){ const x = -6.6 + i * 0.6; g.box([x, 44.8, z0 + 0.04, x + 0.4, 45.2, z0 + 0.14], K.dark); glow([x + 0.06, 44.86, z0 + 0.15, x + 0.34, 45.14, z0 + 0.16], i === 2 ? K.red : K.amber); } }
   else if(k === "engine"){ g.box([-3.1, 43.6, -14.5, -0.7, 43.8, -12.7], K.steel); back(-4.4, 0.6, 42, 44.0, K.dark, 0.3);
-    for(let i = 0; i < 5; i++) glow([-4.2 + i * 0.9, 43.3, z0 + 0.32, -3.7 + i * 0.9, 43.6, z0 + 0.33], i % 2 ? K.glow : K.amber); }
+    for(let i = 0; i < 5; i++) glow([-4.2 + i * 0.9, 43.3, z0 + 0.32, -3.7 + i * 0.9, 43.6, z0 + 0.33], i % 2 ? K.glow : K.amber);
+    pipe([[x0, 43.0, -14.0], [-3.2, 43.0, -14.0]], "steam");                                                                                               // steam in from the boiler room
+    for(const xx of [-2.95, -0.85]) g.box([xx - 0.1, 43.8, -13.78, xx + 0.1, 44.62, -13.42], K.dark);                                                     // bearing pedestals on the block
+    tube([[-3.05, 44.7, -13.6], [-0.75, 44.7, -13.6]], 0.08, K.steel, 8, { capA: true, capB: true }); }                                                   // the drive shaft
   else if(k === "power"){ for(let i = 0; i < 4; i++){ const x = 1.0 + i * 1.0; g.box([x, 42, z0 + 0.02, x + 0.8, 44.6, z0 + 0.62], K.dark); glow([x + 0.1, 43.6, z0 + 0.63, x + 0.7, 44.4, z0 + 0.64], 0x0d3040);
-    for(let j = 0; j < 3; j++) glow([x + 0.12 + j * 0.22, 43.0, z0 + 0.63, x + 0.24 + j * 0.22, 43.2, z0 + 0.64], j === 0 ? K.green : K.amber); }
-    g.box([1.0, 46.6, z0 + 0.2, 4.8, 46.8, z0 + 0.4], K.brass); }
+    for(let j = 0; j < 3; j++) glow([x + 0.12 + j * 0.22, 43.0, z0 + 0.63, x + 0.24 + j * 0.22, 43.2, z0 + 0.64], j === 0 ? K.green : K.amber); } }
   else if(k === "shop"){ g.box([7.6, 42.9, -13.4, 9.4, 43.0, -12.4], K.wood); back(5.4, 9.6, 43.2, 45.2, 0x3a3f48, 0.08);
     if(!lite) for(let i = 0; i < 7; i++) g.box([5.7 + i * 0.55, 43.6, z0 + 0.1, 5.85 + i * 0.55, 44.6 - (i % 3) * 0.2, z0 + 0.16], K.steel);
-    g.box([5.1, 47.2, -13.0, 9.9, 47.4, -12.8], K.hazard); g.box([7.2, 46.4, -13.2, 7.6, 47.2, -12.6], K.dark); }
+    g.box([x0 + 0.02, 47.2, -13.0, x1 - 0.02, 47.4, -12.8], K.hazard); g.box([7.2, 46.4, -13.2, 7.6, 47.2, -12.6], K.dark);
+    if(!lite){ tube([[7.4, 46.4, -12.9], [7.4, 45.6, -12.9]], 0.012, 0x1e2226, 3); g.box([7.3, 45.45, -12.95, 7.5, 45.6, -12.85], K.steel); } }
   else if(k === "med"){ g.box([-9.45, 48.7, -13.95, -8.65, 48.85, -11.95], K.white); glow([-9.95, 49.6, -12.9, -9.9, 50.6, -11.9], 0x0b2a26);
     back(-7.6, -5.8, 48, 50.2, 0xd8dde2, 0.45); glow([-6.95, 49.4, z0 + 0.47, -6.45, 49.6, z0 + 0.48], K.red); glow([-6.8, 49.25, z0 + 0.47, -6.6, 49.75, z0 + 0.48], K.red); }
   else if(k === "armory"){ for(let i = 0; i < 6; i++){ const x = -5.1 + i * 0.55; g.box([x, 48.3, -15.64, x + 0.08, 49.8, -15.56], K.steel); g.box([x - 0.1, 49.5, -15.64, x + 0.18, 49.6, -15.56], K.dark); }
     glow([-5.3, 50.0, -16.15, -1.9, 50.05, -15.65], K.red); }
   else if(k === "train"){ back(-1.6, 3.4, 48.6, 51.6, 0x2a2e35, 0.08); for(let i = 0; i < 3; i++){ const x = -0.8 + i * 1.6; glow([x, 49.6, z0 + 0.1, x + 0.8, 50.4, z0 + 0.11], i === 1 ? K.red : K.amber); }
     for(const p of drillPadsLocal()) glow([p[0] - 0.4, 48.005, p[2] - 0.4, p[0] + 0.4, 48.02, p[2] + 0.4], 0x1a3a36); }
-  else if(k === "equip"){ for(let i = 0; i < 3; i++) g.box([3.7, 48.6 + i * 0.6, -16.2, 5.9, 48.66 + i * 0.6, -15.4], K.metal); for(let i = 0; i < 4; i++) g.box([3.8 + i * 0.5, 48.66, -16.1, 4.2 + i * 0.5, 48.95, -15.6], i % 2 ? K.amber : K.green); }
-  else if(k === "repair"){ g.box([8.0, 49.0, -14.8, 9.6, 49.2, -12.8], K.hazard); g.box([8.6, 49.2, -14.2, 9.0, 51.6, -13.4], K.steel); back(6.4, 9.6, 50.4, 52.6, K.dark, 0.2); glow([6.6, 51.6, z0 + 0.21, 9.4, 51.8, z0 + 0.22], K.green); }
+  else if(k === "equip"){ // open shelving on the store's front face: a dark back, three shelf lips, kit crates on them
+    const zf = -15.4; g.box([3.75, 48.1, zf, 5.85, 50.1, zf + 0.012], 0x1a1d21, { flat: true });
+    for(let i = 0; i < 3; i++){ const yy = 48.55 + i * 0.6; g.box([3.72, yy, zf, 5.88, yy + 0.05, zf + 0.1], K.metal); for(let j = 0; j < 4; j++) g.box([3.85 + j * 0.5, yy + 0.05, zf + 0.01, 4.25 + j * 0.5, yy + 0.33, zf + 0.06], (i + j) % 2 ? K.amber : K.green); } }
+  else if(k === "repair"){ g.box([8.0, 49.0, -14.8, 9.6, 49.2, -12.8], K.hazard); g.box([8.6, 49.2, -14.2, 9.0, 51.6, -13.4], K.steel); back(6.4, 9.6, 50.4, 52.6, K.dark, 0.2); glow([6.6, 51.6, z0 + 0.21, 9.4, 51.8, z0 + 0.22], K.green);
+    g.box([8.55, 51.6, -14.25, 9.05, y1, -13.35], K.dark); }   // the arm's column runs up into the ceiling
   else if(k === "cargo"){ for(const s of r.solids){ glow([s[0] + 0.05, s[4] - 0.25, s[5], s[3] - 0.05, s[4] - 0.15, s[5] + 0.01], K.hazard); }
-    g.box([x0 + 0.2, y1 - 0.5, -0.2, x1 - 0.2, y1 - 0.3, 0.2], K.hazard); for(let i = 0; i < 6; i++) glow([x0 + 0.4 + i * 1.5, y0, z1 - 0.12, x0 + 1.0 + i * 1.5, y0 + 0.012, z1 - 0.02], i % 2 ? K.black : K.hazard); }
+    g.box([x0 + 0.02, y1 - 0.5, -0.2, x1 - 0.02, y1 - 0.3, 0.2], K.hazard); for(let i = 0; i < 6; i++) glow([x0 + 0.4 + i * 1.5, y0, z1 - 0.12, x0 + 1.0 + i * 1.5, y0 + 0.012, z1 - 0.02], i % 2 ? K.black : K.hazard); }
   return (g.p.length - n0) / 9;
 }
 function drillPadsLocal(){ const b = L.ROOM.dk_train.box, out = [];
@@ -106,11 +124,12 @@ export function build(T, IN, Geo, opts = {}){
   const mesh = (fill) => { const g = new Geo(); fill(g); dk.tris += g.p.length / 9; return g.mesh(T, mat()); };
   // engine room flywheel: spokes + rim, spinning about x
   { const grp = new T.Group(); grp.position.set(-1.9, 44.7, -13.6);
-    grp.add(mesh(g => { for(let i = 0; i < 8; i++){ const a = i / 8 * Math.PI * 2, c = Math.cos(a) * 0.85, s = Math.sin(a) * 0.85; g.box([-0.1, s - 0.12, c - 0.12, 0.1, s + 0.12, c + 0.12], K.steel); }
-      g.box([-0.08, -0.85, -0.05, 0.08, 0.85, 0.05], K.brass); g.box([-0.08, -0.05, -0.85, 0.08, 0.05, 0.85], K.brass); g.box([-0.15, -0.15, -0.15, 0.15, 0.15, 0.15], K.dark); }));
+    grp.add(mesh(g => { const ring = []; for(let i = 0; i <= 16; i++){ const a = i / 16 * Math.PI * 2; ring.push([0, Math.sin(a) * 0.8, Math.cos(a) * 0.8]); } ART.sweep(g, ring, 0.11, K.steel, lite ? 4 : 6);
+      for(let i = 0; i < 4; i++){ const a = i / 4 * Math.PI; ART.sweep(g, [[0, -Math.sin(a) * 0.74, -Math.cos(a) * 0.74], [0, Math.sin(a) * 0.74, Math.cos(a) * 0.74]], 0.045, K.brass, 4); }
+      ART.sweep(g, [[-0.16, 0, 0], [0.16, 0, 0]], 0.2, K.dark, 8, { capA: true, capB: true }); }));
     put("dk_engine", grp, "spinX", { k: 4 }); }
   // boiler pistons on the back wall (pump up and down)
-  for(let i = 0; i < 2; i++){ const m = mesh(g => { g.box([-0.12, 0, -0.12, 0.12, 1.4, 0.12], K.steel); g.box([-0.2, 1.4, -0.2, 0.2, 1.6, 0.2], K.dark); });
+  for(let i = 0; i < 2; i++){ const m = mesh(g => { ART.sweep(g, [[0, 0, 0], [0, 1.4, 0]], 0.09, K.steel, lite ? 5 : 8); ART.sweep(g, [[0, 1.4, 0], [0, 1.62, 0]], 0.2, K.dark, lite ? 6 : 8, { capA: true, capB: true }); });
     m.position.set(-6.2 + i * 0.9, 42.3, -15.85); put("dk_boiler", m, "pump", { base: 42.3, amp: 0.6, ph: i * Math.PI, k: 3.2 }); }
   // heavy machinery: a ram that presses down onto the actuator block
   { const m = mesh(g => { g.box([-0.25, 0, -0.25, 0.25, 0.9, 0.25], K.steel); g.box([-0.5, -0.12, -0.5, 0.5, 0, 0.5], K.dark); }); m.position.set(-8.5, 37.5, -15.4); put("dk_heavy", m, "pump", { base: 37.5, amp: 0.35, ph: 0, k: 1.4 }); }
@@ -151,7 +170,10 @@ export function build(T, IN, Geo, opts = {}){
     // room signs: one atlas, merged per deck, over each door on the corridor side
     try{ buildSigns(T, dk, body, lite); }catch(e){ /* no canvas: no signs */ }
   }
-  IN.dk = dk; return dk;
+  IN.dk = dk;
+  // up53: the art pass: per room a textured skin (armoured panels, floors, hazard frames, stencils) and the glowing conduits
+  try{ ART.build(T, IN, dk, lite); if(!lite) dk.pruned = ART.prune(IN); }catch(e){ dk.artErr = String(e && e.message || e); }
+  return dk;
 }
 function buildSigns(T, dk, body){
   const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 1024; const c = cv.getContext && cv.getContext("2d"); if(!c) return;
@@ -195,6 +217,7 @@ export function cull(IN, vis){
 /* ------------------------------------------------------------------ animation */
 export function animate(IN, t, dt, ctx = {}){
   const dk = IN && IN.dk; if(!dk) return;
+  try{ ART.animate(IN, t, dt, ctx); }catch(e){ dk.artErr = String(e && e.message || e); }
   const on = !!ctx.on, heat = (ctx.heat || 0) / 100, h = ctx.h || {};
   for(const a of dk.anim){ const o = a.obj; if(!o.visible && a.kind !== "pad") continue;
     if(a.kind === "spinX") o.rotation.x += dt * (on ? a.k * (1 + heat) : 0.2);

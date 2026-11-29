@@ -2,8 +2,9 @@
    Pure logic, no DOM: parse(text) -> { intent, arg, conf } is forgiving (typos, slang, several words for one thing);
    exec(M, intent, arg, o) carries it out on the simulation and returns an in-character reply { who, text, ok }.
    colossus.js owns the input box (only while you are aboard, keys never leak to the game) and the log. */
-import * as C from "./colossus_core.js?v=up51";
-import * as L from "./colossus_lay.js?v=up51";
+import * as C from "./colossus_core.js?v=up52";
+import * as L from "./colossus_lay.js?v=up52";
+import * as KR from "./colossus_crew.js?v=up52";
 
 /* each intent: words that trigger it (whole words or stems, checked after a light clean-up), most specific first */
 export const INTENTS = [
@@ -47,10 +48,21 @@ function has(text, words, phrase){
 }
 const SEC_WORDS = { head: ["head", "cockpit", "command"], chest: ["chest", "torso", "body"], reactor: ["reactor", "core", "engine"],
   larm: ["left arm", "larm"], rarm: ["right arm", "rarm"], lleg: ["left leg", "lleg"], rleg: ["right leg", "rleg"] };
+/* up52: crew orders, checked before the word lists: where is <name> · send <name> to <room> · battle stations · rest · crew status */
+const NOT_NAME = new Set(["the", "we", "are", "is", "they", "enemies", "enemy", "hostiles", "foes", "my", "our", "you", "it", "that", "this", "a", "an"]);
+export function crewParse(text){
+  if(/\b(battle ?stations?|general quarters|red alert|action stations|all hands to (your )?(posts|stations)|everyone to (your )?(stations|posts))\b/.test(text)) return { intent: "battle", arg: "" };
+  if(/\b(crew status|status crew|status of (the )?crew|roll ?call|crew report|where is everyone|wheres everyone|where s everyone|where are (the )?crew|crew list)\b/.test(text)) return { intent: "crewstatus", arg: "" };
+  let m = text.match(/\bsend ([a-z]+) (?:over |down |up )?(?:to )?(?:the )?(.+)$/); if(m && !NOT_NAME.has(m[1])) return { intent: "send", arg: m[1] + "|" + m[2] };
+  m = text.match(/\bwhere (?:is |s |are )?([a-z]+)\b/); if(m && !NOT_NAME.has(m[1]) && !/^(going|we|it)$/.test(m[1])) return { intent: "where", arg: m[1] };
+  if(/^(crew |everyone |all )?(rest|stand down|at ease|back to routine|all clear|relax|routine)( crew| everyone)?$/.test(text) || /\b(stand down|at ease|back to routine)\b/.test(text)) return { intent: "rest", arg: "" };
+  return null;
+}
 /* text -> { intent, arg, conf }. intent "unknown" when nothing fits. */
 export function parse(input){
   const text = clean(input), words = text.split(" ").filter(Boolean);
   if(!text) return { intent: "none", arg: "", conf: 0 };
+  const cr = crewParse(text); if(cr) return { ...cr, conf: 1, text };
   let best = null;
   for(const I of INTENTS){
     for(const ph of I.w){ if(has(text, words, ph)){ const score = ph.length + (ph.includes(" ") ? 4 : 0); if(!best || score > best.score) best = { intent: I.id, score }; } }
@@ -65,9 +77,9 @@ export function parse(input){
   return { intent: best.intent, arg, conf: Math.min(1, best.score / 8), text };
 }
 
-export const HELP = "Try: status · repair (reactor / left arm…) · full power · shields up · attack nearest · cannon · slam · scan · follow me · hold · go to hangar · vent · mobility/weapons/defense mode · crew on/off · eject";
+export const HELP = "Try: where is Rin · send Botan to the kitchen · battle stations · rest · crew status · status · repair (reactor / left arm…) · full power · shields up · attack nearest · cannon · slam · scan · follow me · hold · go to hangar · vent · mobility/weapons/defense mode · crew on/off · eject";
 const pct = v => Math.round(v * 100) + "%";
-const COOL = { attack: 0.8, cannon: 1, slam: 1, boost: 1, shield: 1, scan: 2, status: 1, repair: 2, hangar: 2, follow: 1, hold: 0.5, vent: 1, power: 0.5, kneel: 0.5, crew: 1, help: 0.3, eject: 0.3, unknown: 0.3 };
+const COOL = { attack: 0.8, cannon: 1, slam: 1, boost: 1, shield: 1, scan: 2, status: 1, repair: 2, hangar: 2, follow: 1, hold: 0.5, vent: 1, power: 0.5, kneel: 0.5, crew: 1, where: 0.3, send: 0.5, battle: 1, rest: 1, crewstatus: 1, help: 0.3, eject: 0.3, unknown: 0.3 };
 
 /* run an intent on the mech. o = { W (combat bridge), ownerPos, site:[x,z], leave(), now } -> { who, text, ok, act } */
 export function exec(M, intent, arg, o = {}){
@@ -129,9 +141,13 @@ export function exec(M, intent, arg, o = {}){
     case "kneel": return arg === "stand" ? (M.state === "kneel" ? (M.state = "stand", say("Standing.")) : say("Already standing.")) : (C.kneel(M) ? say("Can't kneel now.", false) : say("Kneeling."));
     case "crew": {
       if(arg === "on" || arg === "off"){ M.aiOn = arg === "on"; if(!M.aiOn) C.crewOff(M); else C.crewFill(M); return say("AI crew " + arg.toUpperCase() + "."); }
-      const n = M.crew.filter(c => c.station).length, h = (M.hands || []).length;
-      return say(n + " at stations, " + h + " deck hand" + (h === 1 ? "" : "s") + " on rounds.", true, "Crew");
+      return say(KR.cmdStatus(M).text, true, "Crew");
     }
+    case "where": { const r = KR.cmdWhere(M, arg); return say(r.text, r.ok, "Crew"); }
+    case "send": { const [nm, rm] = String(arg).split("|"); const r = KR.cmdSend(M, nm, rm); return say(r.text, r.ok, "Crew"); }
+    case "battle": { const r = KR.cmdBattle(M); return say(r.text, r.ok, "TETSUGAMI", "battle"); }
+    case "rest": { const r = KR.cmdRest(M, o.W); return say(r.text, r.ok, "TETSUGAMI"); }
+    case "crewstatus": { const r = KR.cmdStatus(M); return say(r.text, r.ok, "Crew"); }
     case "eject": if(o.leave){ o.leave(); return say("Hatch open. Out you go.", true, "TETSUGAMI", "eject"); } return say("Use the heel hatch or hold E.", false);
   }
   return say("I didn't catch that. " + HELP, false);

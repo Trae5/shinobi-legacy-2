@@ -15,15 +15,16 @@
             colossus_site.js the hangar in the world (tree clearing, floors, aboard HUD)   colossus_cmd.js  command bar parser
    Off switch: window.__slColossus = false, or localStorage slColossus = "0".
    Saves only under profile.colossus (and a localStorage mirror "slColossus_v1"); never touches anything else. */
-import * as L from "./colossus_lay.js?v=up51";
-import * as C from "./colossus_core.js?v=up51";
-import * as N from "./colossus_nav.js?v=up51";
-import * as G from "./colossus_gfx.js?v=up51";
-import * as U from "./colossus_ui.js?v=up51";
-import * as ST from "./colossus_site.js?v=up51";
-import * as K from "./colossus_cmd.js?v=up51";
-import * as X from "./colossus_int.js?v=up51";
-import * as DG from "./colossus_deckgfx.js?v=up51";
+import * as L from "./colossus_lay.js?v=up52";
+import * as C from "./colossus_core.js?v=up52";
+import * as N from "./colossus_nav.js?v=up52";
+import * as G from "./colossus_gfx.js?v=up52";
+import * as U from "./colossus_ui.js?v=up52";
+import * as ST from "./colossus_site.js?v=up52";
+import * as K from "./colossus_cmd.js?v=up52";
+import * as X from "./colossus_int.js?v=up52";
+import * as DG from "./colossus_deckgfx.js?v=up52";
+import * as KR from "./colossus_crew.js?v=up52";
 
 export const BUILD = "up51";
 /* the hidden hangar, on real Shinobi terrain, checked by up41/test/site_check.mjs (villages, Leaf wall, exam arenas, map spots,
@@ -357,7 +358,9 @@ export function create(api, env = {}){
     if(R.M && (R.save.deployed || R.seq)){
       const ctx = { ownerOutside: R.me.where !== "in", ownerPos: pp ? [pp.x, pp.y, pp.z] : null, pilotOverride: !!(R.M.st.pilot.who && R.M.st.pilot.who.k !== "ai") };
       C.crewFill(R.M); C.step(R.M, dt, R.W); C.stepCrew(R.M, dt, R.W, ctx);
-      const near = L.nearDoorFn([...(R.me.on === "own" && R.me.W ? [R.me.W] : []), ...R.M.crew.map(c => c.W), ...(R.M.hands || []).map(c => c.W), ...R.remoteCrewWalkers()]);
+      const aboardOwn = R.me.where === "in" && R.me.on === "own";   // up52: the crew live on the decks (routine, battle stations, lockdowns)
+      KR.step(R.M, dt, R.W, { ...ctx, S: aboardOwn ? R.sys : null, vis: aboardOwn && R.visRooms ? R.visRooms : null, lite: !!api.lite });
+      const near = L.nearDoorFn([...(R.me.on === "own" && R.me.W ? [R.me.W] : []), ...R.M.crew.map(c => c.W), ...(R.M.hands || []).map(c => c.W), ...(R.M.staff || []).map(c => c.W), ...R.remoteCrewWalkers()]);
       L.stepInterior(R.M.I, dt, near);
       R.events();
       R.saveT -= dt; if(R.saveT <= 0){ R.saveT = 20; R.persist(); }
@@ -522,8 +525,8 @@ export function create(api, env = {}){
     const me = R.me, W = me.W, own = me.on === "own", M = own ? R.M : null, MP = R.mechPose();
     const foes = []; try{ for(const f of R.W.foes()){ if(f && f.pos) foes.push({ x: f.pos.x, z: f.pos.z, boss: !!(api.game && api.game() && f === api.game().boss) }); } }catch(e){}
     return { P: api.player, W, prof: prof(), I: R.interior(), foes, pose: MP ? { x: MP.x, z: MP.z, yaw: MP.yaw } : null, site: [SITE.x, SITE.z],
-      atHangar: !!(R.M && Math.hypot(R.M.x - SITE.x, R.M.z - SITE.z) < 70), crewNear: M && W ? M.crew.filter(c => c.W && c.W.room === W.room).length : 0,
-      crew: M ? M.crew.map(c => c.name + " " + (c.station ? L.STATION[c.station].short : "on rounds")) : [], allies: R.remotes ? R.remotes.size : 0 };
+      atHangar: !!(R.M && Math.hypot(R.M.x - SITE.x, R.M.z - SITE.z) < 70), crewNear: M && W ? KR.helpers(M, W.room).length : 0, boost: M && W ? KR.bonus(M, W.room) : null,
+      crew: M ? KR.rollCall(M) : [], allies: R.remotes ? R.remotes.size : 0 };
   };
   R.gearText = () => {
     const p = prof() || {}, eq = p.equipment || {}, inv = p.inventory || {}, nm = v => v ? String(v).replace(/^g\d_/, "").replace(/_/g, " ") : "none";
@@ -543,7 +546,7 @@ export function create(api, env = {}){
   R.deckTick = (dt) => {
     const me = R.me, W = me.W; if(!W || me.where !== "in") return;
     const own = me.on === "own", M = own ? R.M : null, I = R.interior(); if(!I) return;
-    const S = R.sys; X.step(S, M, dt, { P: api.player, W, I, aboard: true, room: W.room, crewNear: M ? M.crew.filter(c => c.W && c.W.room === W.room).length : 0 });
+    const S = R.sys; X.step(S, M, dt, { P: api.player, W, I, aboard: true, room: W.room, crewNear: M ? KR.helpers(M, W.room).length : 0, boost: M ? KR.bonus(M, W.room) : null });
     while(S.say.length){ const m = S.say.shift(); R.hud && R.hud.say(m.who, m.text); if(/LOCKDOWN|DESTROYED|critical/.test(m.text)){ R.snd.siren(); me.shake = Math.max(me.shake, 0.6); } else R.snd.announce(); }
     // footsteps on the deck plates
     if(W.mode === "walk"){ const lf = me.lastFoot || W.p; R.footD = (R.footD || 0) + Math.hypot(W.p[0] - lf[0], W.p[2] - lf[2]); me.lastFoot = [...W.p]; if(R.footD > 0.75){ R.footD = 0; R.snd.foot(W.room.startsWith("dk_") ? 1 : 1.3); } }
@@ -563,7 +566,10 @@ export function create(api, env = {}){
   R.deckMini = (W) => {
     const S = R.sys, out = [], MP = R.mechPose();
     if(W){ const dk = X.deckOf(W.room); if(dk && W.mode !== "seat") out.push("Deck: " + (dk === "limbs" ? "Arms & Legs" : ({ cmd: "Command", ops: "Operations", eng: "Engineering", crew: "Crew", lower: "Lower" }[dk] || dk))); }
-    if(S.lock) out.push(`<span class="lk">LOCKDOWN · ${X.LOCK.max - Math.floor(S.lock.t)} s · override at a sealed door</span>`);
+    if(S.lock) out.push(`<span class="lk">LOCKDOWN · ${Math.max(0, X.LOCK.max - Math.floor(S.lock.t))} s · override at a sealed door${S.lock.help ? " · " + S.lock.help + " on the seal" : ""}</span>`);
+    const M = R.me.on === "own" ? R.M : null;   // up52: who is here with you, and what their help is worth
+    if(M && W && W.mode !== "seat"){ const here = KR.present(M, W.room); if(here.length){ const b = KR.bonus(M, W.room); out.push("Crew here: " + here.slice(0, 3).map(c => c.name).join(", ") + (here.length > 3 ? " +" + (here.length - 3) : "") + (b.n && b.text ? ` · <span style="color:#8fffb0">${b.text}</span>` : "")); } }
+    if(M && M.rt && M.rt.cond === "battle" && M.rt.lastTrig && M.aiOn) out.push(`<span style="color:#ff8a6a">Crew: battle stations</span>`);
     if(S.job) out.push(`${S.job.name}<div class="jb"><i style="width:${Math.min(100, S.job.t / S.job.len * 100).toFixed(0)}%"></i></div>`);
     if(S.wp && MP) out.push("Waypoint: " + S.wp.name + " · " + Math.round(Math.hypot(S.wp.x - MP.x, S.wp.z - MP.z)) + " m " + X.bearing(MP, S.wp.x, S.wp.z));
     if(S.scan) out.push("Scan: " + S.scan.foes.length + " contacts" + (S.scan.foes[0] ? " · nearest " + S.scan.foes[0].d + " m " + S.scan.foes[0].dir : ""));
@@ -681,6 +687,7 @@ export function create(api, env = {}){
         case "deny": break;
         case "alert": if(e.lvl >= 2) R.snd.alarm(); break;
         case "say": R.hud && R.hud.say(e.who, e.text); R.bubbles.set(e.who, { text: e.text, t: R.t }); break;
+        case "chat": R.bubbles.set(e.who, { text: e.text, t: R.t }); break;   // up52: crew chatter, a bubble only (no log line)
         case "boot": R.snd.announce(); break;
         case "online": R.snd.announce(); R.hud && R.hud.say("TETSUGAMI", "All systems online. Crew, to your stations."); break;
         case "shutdown": R.snd.shutdown(); break;
@@ -776,15 +783,19 @@ export function create(api, env = {}){
   R.renderCrew = (t) => {
     const want = new Map();
     const M = R.M, me = R.me;
-    if(me.on === "own" && M){ for(const c of M.crew){ want.set(c.id, { W: c.W, col: c.station ? parseInt(L.STATION[c.station].col.slice(1), 16) : 0x9aa3ad, seat: c.W.mode === "seat", anim: C.crewAnim(c), name: c.name }); }
-      for(const c of M.hands || []) want.set(c.id, { W: c.W, col: 0xff9a3a, seat: false, anim: C.crewAnim(c), name: c.name });
+    if(me.on === "own" && M){ for(const c of M.crew){ want.set(c.id, { W: c.W, col: c.station ? parseInt(L.STATION[c.station].col.slice(1), 16) : 0x9aa3ad, seat: c.W.mode === "seat", anim: KR.anim(c), name: c.name, pose: KR.posePoint(c) }); }
+      for(const c of M.hands || []) want.set(c.id, { W: c.W, col: 0xff9a3a, seat: false, anim: KR.anim(c), name: c.name, pose: KR.posePoint(c) });
+      for(const c of M.staff || []) want.set(c.id, { W: c.W, col: c.col || 0xdddddd, seat: false, anim: KR.anim(c), name: c.name, pose: KR.posePoint(c) });
       for(const r of R.crewIn()) want.set("pl:" + r.id, { W: r.W, col: 0xffffff, seat: r.W.mode === "seat" }); }
     else if(me.on){ const r = R.remotes.get(me.on); if(r && r.S) L.ST_IDS.forEach(id => { const v = r.S.st[id]; if(v && v[0] === "@"){ const s = L.STATION[id]; want.set("ai:" + id, { W: { p: [...s.seat], yaw: s.yaw, room: s.room, mode: "seat" }, col: parseInt(s.col.slice(1), 16), seat: true }); } }); }
     for(const [id, a] of R.crewAv) if(!want.has(id)){ a.parent && a.parent.remove(a); R.crewAv.delete(id); }
     for(const [id, o] of want){
       let a = R.crewAv.get(id); if(!a){ a = G.buildAvatar(T, o.col); R.crewAv.set(id, a); }
       const arm = L.armOfRoom(o.W.room), g = arm ? R.IN.arms[arm] : R.IN.body; if(a.parent !== g) g.add(a);
-      a.position.set(o.W.p[0], o.W.p[1], o.W.p[2]); a.rotation.y = o.W.yaw || 0;
+      // up52: crew in rooms you can't see cost nothing to draw (no pose, no move)
+      const shown = !R.visRooms || R.visRooms.has(o.W.room); a.visible = shown; if(!shown){ a.userData.anim = o.anim || (o.seat ? "seat" : o.W.nav ? "walk" : "idle"); continue; }
+      if(o.pose){ a.position.set(o.pose[0], o.pose[1], o.pose[2]); a.rotation.y = o.pose[3] || 0; }
+      else { a.position.set(o.W.p[0], o.W.p[1], o.W.p[2]); a.rotation.y = o.W.yaw || 0; }
       G.poseAvatar(a, o.anim || (o.seat ? "seat" : o.W.nav ? "walk" : "idle"), t, o.W.p[0] * 3.1);
       // chatter: a speech bubble over whoever spoke in the last 3.5 s
       const b = o.name && R.bubbles.get(o.name), u = a.userData;

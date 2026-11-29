@@ -6,8 +6,8 @@
    - the hangar (blast doors, lift platform, terminal) and the four seal stones
    - a small effects pool: shockwave rings, sparks, smoke, the energy beam, arm thruster trails
    T is the game's THREE subset (hr().T3, plus BufferGeometry / BufferAttribute taken from it by colossus.js three()). */
-import * as L from "./colossus_lay.js?v=up51";
-import * as DG from "./colossus_deckgfx.js?v=up51";
+import * as L from "./colossus_lay.js?v=up52";
+import * as DG from "./colossus_deckgfx.js?v=up52";
 
 const COL = { iron: 0x2b2f37, plate: 0x3d424c, dark: 0x1a1c21, gold: 0xc9a24a, glow: 0x2ee8c8, red: 0xd2323c, white: 0xd8dde4, floor: 0x40454e, wall: 0x2e333b, trim: 0x59606b, panel: 0x232830 };
 export { COL };
@@ -413,21 +413,44 @@ export function buildAvatar(T, col){
   const leg = s => { const lg = new Geo(); lg.box([-0.09, -0.85, -0.12, 0.09, 0, 0.12], 0x22252b); const lm = lg.mesh(T, mat); lm.position.set(s * 0.13, 0.85, 0); root.add(lm); return lm; };
   const arm = s => { const ag = new Geo(); ag.box([-0.07, -0.6, -0.07, 0.07, 0, 0.07], col); const am = ag.mesh(T, mat); am.position.set(s * 0.32, 0.57, 0); upper.add(am); return am; };
   root.userData = { la: arm(-1), ra: arm(1), ll: leg(-1), rl: leg(1), upper };
+  // up52: two small props, hidden until a pose needs them: a crate carried in both hands, a tool (wrench / ladle) in the right hand
+  const cg = new Geo(); cg.box([-0.22, -0.18, 0.2, 0.22, 0.18, 0.62], 0x9a7a4a); cg.box([-0.23, 0.0, 0.19, 0.23, 0.04, 0.63], 0x6a5232, { flat: true });
+  const crate = cg.mesh(T, mat); crate.position.set(0, 0.25, 0); crate.visible = false; upper.add(crate);
+  const tg = new Geo(); tg.box([-0.03, -0.75, -0.03, 0.03, -0.5, 0.03], 0x9aa3ad); tg.box([-0.06, -0.8, -0.04, 0.06, -0.72, 0.04], 0x6c737c);
+  const tool = tg.mesh(T, mat); tool.visible = false; root.userData.ra.add(tool);
+  root.userData.crate = crate; root.userData.tool = tool;
+  root.rotation.order = "YXZ";   // yaw first, then a tilt (lying in a bunk) stays upright to the deck
   return root;
 }
-/* pose a crew avatar: walk | seat | repair | panel | brace | idle */
+/* pose a crew avatar: walk | seat | repair | panel | brace | idle, and (up52) the room work poses:
+   type | gauge | wrench | stir | treat | stock | carry | sleep | eat | sitchat | spar | wash */
 export function poseAvatar(a, anim, t, seed = 0){
   const u = a.userData; if(!u || !u.upper) return;
-  let la = 0, ra = 0, ll = 0, rl = 0, lean = 0, dy = 0;
+  let la = 0, ra = 0, ll = 0, rl = 0, lean = 0, dy = 0; let tilt = 0, side = 0, crate = false, tool = false;
   const w = Math.sin(t * 8 + seed);
   if(anim === "walk"){ la = w * 0.6; ra = -w * 0.6; ll = -w * 0.55; rl = w * 0.55; }
   else if(anim === "seat"){ ll = rl = -1.45; la = -1.1 + Math.sin(t * 6 + seed) * 0.2; ra = -1.1 + Math.cos(t * 5 + seed) * 0.2; dy = -0.35; }
   else if(anim === "repair"){ lean = 0.55; ll = rl = -0.5; dy = -0.25; la = -1.3 + Math.sin(t * 14 + seed) * 0.35; ra = -1.0 + Math.cos(t * 11 + seed) * 0.3; }
   else if(anim === "panel"){ la = -1.25 + Math.sin(t * 9 + seed) * 0.12; ra = -1.35 + Math.sin(t * 7 + seed + 1) * 0.15; lean = 0.12; }
   else if(anim === "brace"){ lean = 0.35; ll = -0.7; rl = -0.4; dy = -0.3; la = -2.2; ra = -2.2; }
+  // up52: room work poses
+  else if(anim === "type"){ la = -1.15 + Math.max(0, Math.sin(t * 16 + seed)) * 0.18; ra = -1.15 + Math.max(0, Math.sin(t * 16 + seed + 2)) * 0.18; lean = 0.18; }
+  else if(anim === "gauge"){ la = -0.2; ra = -1.9 + Math.sin(t * 2 + seed) * 0.15; lean = -0.12 + Math.sin(t * 0.7 + seed) * 0.05; }
+  else if(anim === "wrench"){ lean = 0.3; la = -1.0; ra = -1.1 + Math.sin(t * 7 + seed) * 0.45; ll = -0.2; dy = -0.08; tool = true; }
+  else if(anim === "stir"){ la = -0.9; ra = -1.2 + Math.sin(t * 4 + seed) * 0.12; lean = 0.15; tool = true; side = Math.sin(t * 4 + seed) * 0.25; }
+  else if(anim === "treat"){ lean = 0.5; la = -1.4 + Math.sin(t * 3 + seed) * 0.12; ra = -1.25 + Math.cos(t * 3 + seed) * 0.12; dy = -0.05; }
+  else if(anim === "stock"){ la = -2.6 + Math.sin(t * 2.5 + seed) * 0.25; ra = -2.4 + Math.cos(t * 2.5 + seed) * 0.25; lean = -0.08; }
+  else if(anim === "carry"){ la = ra = -1.25; lean = -0.05; ll = -w * 0.5; rl = w * 0.5; crate = true; }
+  else if(anim === "sleep"){ la = ra = -0.05; ll = rl = 0; tilt = -Math.PI / 2; }
+  else if(anim === "eat"){ ll = rl = -1.45; dy = -0.35; la = -0.9; ra = -1.3 + Math.max(0, Math.sin(t * 3 + seed)) * 0.9; }
+  else if(anim === "sitchat"){ ll = rl = -1.45; dy = -0.35; la = -0.4; ra = -0.6 + Math.sin(t * 2.2 + seed) * 0.5; lean = -0.1; side = Math.sin(t * 0.8 + seed) * 0.12; }
+  else if(anim === "spar"){ const k = Math.sin(t * 6 + seed); la = -1.5 + Math.max(0, k) * -0.2; ra = -1.5 + Math.max(0, -k) * -0.2; lean = 0.15; ll = -0.35; rl = 0.25; dy = -0.12; side = k * 0.18; }
+  else if(anim === "wash"){ lean = 0.4; la = -1.1 + Math.sin(t * 8 + seed) * 0.3; ra = -1.1 - Math.sin(t * 8 + seed) * 0.3; }
   else { la = Math.sin(t * 1.3 + seed) * 0.06; ra = -la; }
-  u.la.rotation.x = la; u.ra.rotation.x = ra; u.ll.rotation.x = ll; u.rl.rotation.x = rl; u.upper.rotation.x = lean;
+  u.la.rotation.x = la; u.ra.rotation.x = ra; u.ll.rotation.x = ll; u.rl.rotation.x = rl; u.upper.rotation.x = lean; u.upper.rotation.y = side;
   u.upper.position.y = 0.85 + dy * 0.6; u.ll.position.y = u.rl.position.y = 0.85 + dy * 0.6;
+  a.rotation.x = tilt;
+  if(u.crate) u.crate.visible = crate; if(u.tool) u.tool.visible = tool;
   a.userData.anim = anim;
 }
 
