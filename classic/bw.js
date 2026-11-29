@@ -1958,6 +1958,7 @@ function SLbwRoute(t,tab,opt){
     if(!SLbwAct(t))return!1;
     let B=t.bw,k=String(tab||"menu").toLowerCase(),H=globalThis.__bwhud&&globalThis.__bwhud.on&&globalThis.__bwhud.panel?globalThis.__bwhud:null,M=globalThis.__bwMenu;
     if(SLbwBusy())return!0;
+    k==="settings"||k==="options"||k==="controls"||SLbwKillGM(t);
     if(k==="map"||k==="worldmap")return B.openMap&&B.openMap(),!0;
     if(k==="settings"||k==="options"||k==="controls"){
       if(t.__slOM){
@@ -1997,6 +1998,13 @@ function SLbwWrap(t){
     };
     f.__slw=1,t.openMenu=f
   }
+  let hs=t.hud&&t.hud.show;
+  if(typeof hs=="function"&&!hs.__slw){
+    let f=function(on){
+      return hs.call(this,SLbwAct(t)?!1:on)
+    };
+    f.__slw=1,t.hud.show=f
+  }
   let qm=t.quitToMenu;
   if(typeof qm=="function"&&!qm.__slw){
     let f=function(){
@@ -2016,7 +2024,7 @@ function SLbwGuard(t){
     SLbwWrap(t);
     if(!document.getElementById("bwGuardCss")){
       let s=document.createElement("style");
-      s.id="bwGuardCss",s.textContent="body.bwOn.bwModal #bwhRoot,body.bwOn.bwModal #srHud,body.bwOn.bwModal #srHint{visibility:hidden}body.bwOn #wheel{display:none!important}",document.head.append(s)
+      s.id="bwGuardCss",s.textContent="body.bwOn.bwModal #bwhRoot,body.bwOn.bwModal #srHud,body.bwOn.bwModal #srHint{visibility:hidden}body.bwOn #wheel{display:none!important}"+SLbwHide.map(q=>"body.bwOn "+q).join(",")+"{display:none!important}",document.head.append(s)
     }
     try{
       let g=document.getElementById("gameMenu");g&&(t.closeMenu?t.closeMenu():g.remove())
@@ -2025,6 +2033,15 @@ function SLbwGuard(t){
     }
     try{
       t.hud&&t.hud.dialogOpen&&t.hud.closeDialog&&t.hud.closeDialog()
+    }catch(e){
+      
+    }
+    SLbwSweep(t);
+    try{
+      if(!t.__slMO&&typeof MutationObserver=="function"){
+        t.__slMO=new MutationObserver(()=>SLbwAct(t)&&SLbwSweep(t));
+        for(let r of[document.getElementById("ui"),document.body])r&&t.__slMO.observe(r,{childList:!0})
+      }
     }catch(e){
       
     }
@@ -2043,9 +2060,62 @@ function SLbwWatch(t){
       t.__slNP=0,t.bw.exit(!0);return
     }
     t.playing!==!1&&(t.__slNP=0);
-    let g=document.getElementById("gameMenu");
-    g&&!g.classList.contains("bwGM")&&(t.closeMenu?t.closeMenu():g.remove(),setTimeout(()=>SLbwRoute(t,"menu"),0));
+    SLbwSweep(t);
     document.body.classList.toggle("bwModal",!!document.querySelector("#gameMenu,#shopModal,#slotModal,.modal.show"))
+  }catch(e){
+    
+  }
+}
+// up13: every Shinobi menu or modal that reaches the screen while the Bleach world is active is
+// closed at once (a MutationObserver sees it before the next frame) and the Bleach pause menu opens
+// instead. The only Shinobi window allowed is the trimmed Settings page the Bleach menu asks for.
+var SLbwHide=["#hud .hudBtns","#wheelBtn","#wheelBtnTouch","#touch .tmenu [data-sys=\"inventory\"]","#scInd","#menuPeek",".sqHud",".gkHud",".colHud"],
+SLbwBad=["slotModal","slotEdModal","menuPeekModal","menuSpinModal","rerollModal","elRollModal","rinRecordModal","storeModal","updateLog"];
+function SLbwGMok(g){
+  try{
+    if(!g.classList.contains("bwGM"))return!1;
+    if(g.querySelector(".gm2Icons,.tabs button,.gmBack"))return!1;
+    let l=g.querySelector(".gmTtl");
+    return!l||/settings/i.test(l.textContent||"")
+  }catch(e){
+    return!1
+  }
+}
+function SLbwKillGM(t){
+  let g=document.getElementById("gameMenu");
+  if(!g)return!1;
+  g.style.display="none",g.classList.remove("show"),g.id="gameMenuGone",g.remove();
+  try{
+    t.menuOpen=!1,t.input&&(t.input.enabled=!0)
+  }catch(e){
+    
+  }
+  return!0
+}
+function SLbwSweep(t){
+  try{
+    if(!SLbwAct(t))return;
+    let hit=!1,g=document.getElementById("gameMenu");
+    g&&!SLbwGMok(g)&&(SLbwKillGM(t),hit=!0);
+    for(let id of SLbwBad){
+      let m=document.getElementById(id);
+      m&&(m.style.display="none",m.classList.remove("show"),m.remove(),hit=!0)
+    }
+    try{
+      t.wheelOpen&&t.wheel&&t.wheel.close&&(t.wheel.close(),hit=!0)
+    }catch(e){
+      
+    }
+    try{
+      t.hud&&t.hud.dialogOpen&&t.hud.closeDialog&&t.hud.closeDialog()
+    }catch(e){
+      
+    }
+    if(hit){
+      t.__slSw=(t.__slSw||0)+1;
+      let M=globalThis.__bwMenu;
+      M&&M.isOpen&&M.isOpen()||setTimeout(()=>SLbwAct(t)&&SLbwRoute(t,"menu"),0)
+    }
   }catch(e){
     
   }
@@ -2063,13 +2133,14 @@ function SLbwClean(t){
     }
     document.body.classList.remove("bwModal","bwhQuiet","bwhBoss","cineOn");
     let c=document.getElementById("srCine");c&&c.classList.remove("on");
-    t&&(t.menuOpen=!1)
+    t&&(t.menuOpen=!1);
+    let g=document.getElementById("gameMenu");g&&g.classList.contains("bwGM")&&g.remove()
   }catch(e){
     console.warn("bleach clean",e)
   }
 }
 
 export{
-  se as create,ae as picker
+  se as create,ae as picker,SLbwGuard as __guard,SLbwSweep as __guardSweep,SLbwWrap as __guardWrap,SLbwRoute as __guardRoute,SLbwHide as __guardHide
 };
 

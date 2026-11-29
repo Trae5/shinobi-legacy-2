@@ -1,5 +1,5 @@
 /* ============================================================
-   Shinobi Legacy: Remastered - SHADOW CLONE SYSTEM v2 (up11)
+   Shinobi Legacy: Remastered - SHADOW CLONE SYSTEM v2.1 (up13)
    Slot 6: Shadow Clone. One clone per cast, shared cap 10,
    upfront chakra cost, upkeep that climbs steeply with count.
    Slot 7: sealed technique (see clx.js). Multi summon with a
@@ -50,7 +50,10 @@ export const CFG = {
     waveSizeDesktop: 6, waveSizeMobile: 4,
     perFrameDesktop: 2, perFrameMobile: 1   // full models built per frame
   },
-  place: { minSep: 1.15, playerSep: 1.4, r0: 1.9, rStep: 0.5, tries: 30, maxDy: 1.6 },
+  place: { minSep: 1.3, playerSep: 1.4, r0: 1.9, rStep: 0.55, tries: 36, maxDy: 1.6 },
+  // formation: rings around the player, slots spaced >= spacing m apart; clones keep sep m from each other
+  form: { r0: 2.2, ringStep: 1.5, spacing: 1.6, sep: 1.3, playerSep: 1.35, solveMs: 250, trail: 0.55, trailAdd: 0.6, fidget: 0.22 },
+  release: { key: "Shift+KeyX", label: "Release all shadow clones" },
   lod: { fullDesktop: 12, fullMobile: 6, farDist: 40, reassignMs: 450 },
   ai: { foeScanMs: 250, foeRange: 14, playerRange: 40, maxBolts: 12 },
   remote: { perPlayerDesktop: 6, perPlayerMobile: 3, total: 18, lifeMs: 120000 },
@@ -69,7 +72,8 @@ const S = {
   lite:null, liteFail:false, lodT:0, foeT:0, foes:[], hudT:0, mpN:-1, mpT:0, mpWrapped:null,
   trial:false, site:null, siteLoading:false, siteT:0, frame:0, uid:0,
   V3:null, grpC:null, Mesh:null, Sphere:null, MeshBasic:null, Color:null, Inst:null,
-  perf:{ tickMs:0, frames:0 }
+  perf:{ tickMs:0, frames:0 },
+  formT:0, formDirty:true, fYaw:0, fOff:0, pv:{x:0,z:0}, fc:{x:0,z:0}, relHeld:false, relT:0, liteKey:"", descT:0
 };
 
 /* ---------- formulas (pure, exported for tests) ---------- */
@@ -78,12 +82,17 @@ export function drainMul(x){
   if(x <= 0) return 0;
   return 1 + D.lin*(x-1) + D.hiK*Math.pow(Math.max(0, x - D.hiStart), 2);
 }
-export function totalDrain(n6, nm, ctrl){
+function curve(neff, ctrl){
   const D = CFG.drain;
-  const neff = (n6||0) + D.multiWeight*(nm||0);
-  if(neff <= 0) return 0;
+  if(!(neff > 0)) return 0;
   return D.base * neff * drainMul(neff) * (1 - D.ctrlCut*clamp01(ctrl||0));
 }
+/* up13: slot 6 clones and the slot 7 squad are paid from two separate curves.
+   Before, both were fed into ONE steep curve, so 3 slot-6 clones on top of a
+   27-clone squad pushed the upkeep from ~20/s to ~118/s. */
+export function drain6(n6, ctrl){ return curve(n6||0, ctrl); }
+export function drainSquad(nm, ctrl){ return curve(CFG.drain.multiWeight*(nm||0), ctrl); }
+export function totalDrain(n6, nm, ctrl){ return drain6(n6, ctrl) + drainSquad(nm, ctrl); }
 export function summonCost6(ctrl){ return Math.round(CFG.s6.cost*(1 - CFG.s6.costCtrl*clamp01(ctrl||0))*10)/10; }
 export function multiPotential(maxChakra, ctrl){ return Math.max(0, Math.floor((maxChakra||0)*(0.5+0.5*clamp01(ctrl||0))/CFG.multi.potDiv)); }
 /* how many clones one multi cast summons and what it costs. Pure. */
@@ -231,9 +240,12 @@ function buildFull(){
     return m;
   }catch(e){ return null; }
 }
-function takeModel(){
+function syncLook(){
   const k = appearanceKey();
-  if(k !== S.poolKey){ disposePool(); S.poolKey = k; }
+  if(k !== S.poolKey){ disposeLite(); disposePool(); S.poolKey = k; }
+}
+function takeModel(){
+  syncLook();
   return S.pool.pop() || buildFull();
 }
 function giveModel(m){
@@ -245,25 +257,92 @@ function giveModel(m){
 function disposeModel(m){ try{ m.root.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry.dispose) o.geometry.dispose(); }); }catch(e){} }
 function disposePool(){ for(const m of S.pool) disposeModel(m); S.pool.length = 0; for(const v of S.matCache.values()){ try{ v.dispose && v.dispose(); }catch(e){} } S.matCache.clear(); }
 
+/* up13: the cheap tier is the player's own avatar, baked once into one merged
+   geometry per material and drawn with InstancedMesh (one draw call per
+   material for ALL far clones). Before, it was a dark capsule + pale ball. */
+function visibleIn(o, root){ for(let p = o; p; p = p.parent){ if(p.visible === false) return false; if(p === root) break; } return true; }
+function mergeParts(T, parts){
+  let total = 0; const prep = [];
+  let uv = true, col = true;
+  for(const p of parts){
+    const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+    g.applyMatrix4(p.M);
+    if(!g.attributes.normal) g.computeVertexNormals();
+    if(!g.attributes.uv) uv = false;
+    if(!g.attributes.color) col = false;
+    total += g.attributes.position.count; prep.push(g);
+  }
+  const pos = new Float32Array(total*3), nor = new Float32Array(total*3), uvs = uv ? new Float32Array(total*2) : null, cols = col ? new Float32Array(total*3) : null;
+  let o = 0;
+  for(const g of prep){
+    const n = g.attributes.position.count;
+    pos.set(g.attributes.position.array.subarray(0, n*3), o*3);
+    nor.set(g.attributes.normal.array.subarray(0, n*3), o*3);
+    if(uvs) uvs.set(g.attributes.uv.array.subarray(0, n*2), o*2);
+    if(cols){ const a = g.attributes.color; for(let i=0;i<n;i++){ cols[(o+i)*3] = a.getX(i); cols[(o+i)*3+1] = a.getY(i); cols[(o+i)*3+2] = a.getZ(i); } }
+    o += n; g.dispose();
+  }
+  const out = new T.BufferGeometry();
+  out.setAttribute("position", new T.BufferAttribute(pos, 3));
+  out.setAttribute("normal", new T.BufferAttribute(nor, 3));
+  if(uvs) out.setAttribute("uv", new T.BufferAttribute(uvs, 2));
+  if(cols) out.setAttribute("color", new T.BufferAttribute(cols, 3));
+  out.computeBoundingSphere();
+  return out;
+}
+export function bakeAvatar(T){
+  const m = takeModel(); if(!m || !m.root) return null;
+  const root = m.root;
+  try{
+    if(root.parent) root.parent.remove(root);
+    root.visible = true;
+    try{ m.animate && m.animate(0.016, { speed:0, state:"idle", t:9, grounded:true }); }catch(e){}
+    root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.updateMatrixWorld(true);
+    const inv = new T.Matrix4().copy(root.matrixWorld).invert();
+    const groups = new Map(), singles = [];
+    let meshes = 0, verts = 0;
+    root.traverse(o => {
+      if(!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+      if(!visibleIn(o, root)) return;
+      const M = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+      meshes++; verts += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count;
+      if(Array.isArray(o.material) || o.isSkinnedMesh || !o.material){ singles.push({ geo:o.geometry, mat:o.material, M }); return; }
+      const key = o.material.uuid; let g = groups.get(key);
+      if(!g) groups.set(key, g = { mat:o.material, parts:[] });
+      g.parts.push({ geo:o.geometry, M });
+    });
+    const out = [];
+    for(const g of groups.values()) out.push({ geo: mergeParts(T, g.parts), mat: g.mat, own:true });
+    for(const p of singles){ const geo = p.geo.clone(); geo.applyMatrix4(p.M); out.push({ geo, mat:p.mat, own:true }); }
+    return { parts: out, meshes, verts };
+  }catch(e){ console.warn("clone bake", e); return null; }
+  finally{ giveModel(m); }
+}
 function ensureLite(){
+  if(S.lite && S.liteKey !== appearanceKey()) disposeLite();
   if(S.lite || S.liteFail) return S.lite;
   try{
     const T = ctxT(); const Inst = S.Inst;
     if(!T || !Inst || !S.game || !S.game.scene){ S.liteFail = true; return null; }
+    syncLook();
     const cap = Math.max(CFG.multi.hardCapDesktop, CFG.multi.hardCapMobile);
-    let col = 0x2a3550;
-    try{ const p = W.SL.profile, ap = p && p.appearance || {}; const c = ap.outfitColor || ap.outfit || ap.top || ap.color; if(typeof c === "number") col = c; else if(typeof c === "string" && /^#?[0-9a-f]{6}$/i.test(c)) col = parseInt(c.replace("#",""), 16); }catch(e){}
-    const mk = (geo, color) => { const mat = new T.MeshToonMaterial({ color, transparent:true, opacity:0.9 }); const im = new Inst(geo, mat, cap); im.count = 0; im.frustumCulled = false; im.name = "slCloneLite"; S.game.scene.add(im); return im; };
-    const body = mk(new T.CylinderGeometry(0.24, 0.3, 1.15, 7), col);
-    const head = mk(new T.SphereGeometry(0.22, 8, 6), 0xe8c9a8);
+    const mk = (geo, mat) => { const im = new Inst(geo, mat, cap); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.name = "slCloneLite"; S.game.scene.add(im); return im; };
     const dummy = new S.grpC();
-    S.lite = { body, head, dummy, scene:S.game.scene };
+    const baked = bakeAvatar(T);
+    if(baked && baked.parts.length){
+      S.lite = { ims: baked.parts.map(p => mk(p.geo, p.mat)), dummy, scene:S.game.scene, avatar:true, meshes:baked.meshes, verts:baked.verts };
+    } else {
+      // no character builder available: plain stand-in (never expected in the real game)
+      const mat = new T.MeshToonMaterial({ color:0x2a3550, transparent:true, opacity:0.9 });
+      S.lite = { ims: [mk(new T.CylinderGeometry(0.24, 0.3, 1.15, 7).translate(0, 0.62, 0), mat), mk(new T.SphereGeometry(0.22, 8, 6).translate(0, 1.45, 0), new T.MeshToonMaterial({ color:0xe8c9a8 }))], dummy, scene:S.game.scene, avatar:false, ownMat:true };
+    }
+    S.liteKey = appearanceKey();
     return S.lite;
-  }catch(e){ S.liteFail = true; return null; }
+  }catch(e){ console.warn("clone lite", e); S.liteFail = true; return null; }
 }
 function disposeLite(){
   const L = S.lite; if(!L) return; S.lite = null;
-  for(const im of [L.body, L.head]){ try{ im.parent && im.parent.remove(im); im.geometry.dispose(); im.material.dispose(); }catch(e){} }
+  for(const im of L.ims){ try{ im.parent && im.parent.remove(im); im.geometry.dispose(); if(L.ownMat) im.material.dispose(); im.dispose && im.dispose(); }catch(e){} }
 }
 
 function attachFull(c){
@@ -298,13 +377,14 @@ function placeClone(c, big){
   const wantFull = S.clones.filter(o=>!o.dead && !o.lite).length < fullMax();
   if(wantFull && !attachFull(c)){ /* falls back to instanced body */ }
   if(c.lite && !ensureLite() && !attachFull(c)) return false;
-  S.clones.push(c);
+  S.clones.push(c); S.formDirty = true;
   smoke(c.pos.x, c.pos.y+1, c.pos.z, big ? 18 : 12);
+  hintOnce();
   return true;
 }
 function poof(c, quiet){
   if(!c || c.dead) return;
-  c.dead = true;
+  c.dead = true; S.formDirty = true;
   if(!quiet) smoke(c.pos.x, c.pos.y+1, c.pos.z, 12);
   if(c.model) detachFull(c);
 }
@@ -318,6 +398,63 @@ export function dismissAll(quiet){
   updateLite(true);
 }
 export const poofAll = () => dismissAll(false);
+/* up13: release every clone on purpose (key, HUD pill, mobile button, block+cast).
+   Free: no chakra cost, no cooldown change; clones still on the way are refunded. */
+export function releaseAll(src){
+  const n = liveCount() + pendingCount();
+  if(!n){ return 0; }
+  const many = liveCount() > 12;
+  for(const c of S.clones){ if(!c.dead){ smoke(c.pos.x, c.pos.y+1, c.pos.z, many ? 6 : 12); poof(c, true); } }
+  dismissAll(true);
+  S.relT = now();
+  if(src !== "silent") toast(n > 1 ? "Released " + n + " shadow clones" : "Shadow clone released");
+  try{ S.hudT = -1e9; hud(now(), false); }catch(e){}
+  return n;
+}
+function relKeyCode(){ try{ const k = W.SL && W.SL.settings && W.SL.settings.keys; return k && typeof k.clonesOff === "string" ? k.clonesOff : CFG.release.key; }catch(e){ return CFG.release.key; } }
+export function relKeyLabel(){
+  const c = relKeyCode(); if(!c) return "";
+  return c.split("+").map(p => p.replace(/^Key([A-Z])$/, "$1").replace(/^Digit(\d)$/, "$1").replace(/^(Shift|Control|Alt)(Left|Right)$/, "$1")).join("+");
+}
+/* the release key is a normal rebindable action ("clonesOff"); make sure it exists even on old settings */
+function ensureKey(){
+  try{
+    const ks = W.SL && W.SL.settings && W.SL.settings.keys; if(!ks || typeof ks !== "object") return;
+    if(!("clonesOff" in ks)){ const used = Object.keys(ks).some(k => ks[k] === CFG.release.key); ks.clonesOff = used ? "" : CFG.release.key; }
+  }catch(e){}
+}
+function releaseInput(){
+  try{
+    const inp = W.SL && W.SL.input; if(!inp || !inp.held) return;
+    const h = !!inp.held.clonesOff;
+    if(h && !S.relHeld && !(W.SL && W.SL.menuOpen) && (liveCount() || pendingCount())) releaseAll("key");
+    S.relHeld = h;
+  }catch(e){}
+}
+function hintOnce(){
+  try{
+    const p = W.SL && W.SL.profile; if(!p) return;
+    const st = p.cl2 && typeof p.cl2 === "object" ? p.cl2 : (p.cl2 = {});
+    if(st.rh) return; st.rh = 1;
+    const k = relKeyLabel();
+    toast(isMobile() ? "Tip: tap Release on the clone counter to dismiss your clones" : "Tip: press " + (k || "the release key") + " (or click the clone counter) to release your clones");
+    try{ W.__SL2saveProfile && W.__SL2saveProfile(); }catch(e){}
+  }catch(e){}
+}
+/* keep the jutsu descriptions in step with the real controls */
+function patchDesc(t){
+  if(t - S.descT < 2000) return; S.descT = t;
+  try{
+    const c = ctxC(), J = c && c.JUTSU; if(!J) return;
+    const k = relKeyLabel(), add = " Release them all at once with " + (k ? k + " or " : "") + "a tap on the clone counter (free).";
+    for(const id of ["shadowclone", "multiclone"]){
+      const j = J[id]; if(!j || typeof j.desc !== "string") continue;
+      if(j.__scBase == null) j.__scBase = j.desc.replace(/ Block and cast to dismiss them\.?$/, " Block and cast to dismiss them.");
+      const want = j.__scBase + add;
+      if(j.desc !== want) j.desc = want;
+    }
+  }catch(e){}
+}
 function refund(p){
   try{ const pl = S.game && S.game.player; if(pl && !pl.dead && p && p.cost > 0) pl.chakra = Math.min(pl.maxChakra||Infinity, (pl.chakra||0) + p.cost); }catch(e){}
 }
@@ -356,10 +493,10 @@ export function canMulti(pl, t){
     if(id !== "shadowclone" && id !== "multiclone") return true;
     try{
       if(id === "shadowclone"){
-        if(pl && pl.blocking && liveCount()){ dismissAll(false); return gateMsg("Shadow clones dismissed"); }
+        if(pl && pl.blocking && liveCount()){ releaseAll("silent"); return gateMsg("Shadow clones dismissed"); }
         const why = canSummon6(pl);
         if(why === "cap6") return gateMsg("Shadow Clone limit reached (" + CFG.s6.cap + "/" + CFG.s6.cap + ")");
-        if(why === "capAll") return gateMsg("Too many clones are already standing");
+        if(why === "capAll") return gateMsg("Clone limit reached (" + hardCap() + " in total). " + (relKeyLabel() ? relKeyLabel() + " releases them" : "Tap the clone counter to release them"));
         if(why === "chakra") return gateMsg("Not enough chakra for another clone");
         if(why === "world") return gateMsg("Your clones can't follow you here");
         if(why === "debounce") return gateMsg("Steady... one clone at a time");
@@ -495,6 +632,7 @@ export function tickBody(t){
   if(S.lastPos && Math.hypot(pl.pos.x - S.lastPos.x, pl.pos.z - S.lastPos.z) > 25 && liveCount()) dismissAll(true);   // travelled/teleported
   S.lastPos = { x:pl.pos.x, z:pl.pos.z };
 
+  ensureKey(); releaseInput(); patchDesc(t);
   runPending(t);
   drainTick(pl, dt);
   if(S.frame % 60 === 0) enforceSlots(prof);
@@ -505,7 +643,8 @@ export function tickBody(t){
   }
   if(t - S.lodT > CFG.lod.reassignMs){ S.lodT = t; assignLod(g); }
 
-  let si = 0; for(const c of S.clones) if(!c.dead) c.slot = si++;   // formation slots stay unique as clones come and go
+  let si = 0; for(const c of S.clones) if(!c.dead) c.slot = si++;
+  solveFormation(pl, t, dt);
   const n = S.clones.length;
   const every = n <= 10 ? 1 : n <= 20 ? 2 : 3;   // AI decisions are staggered with count
   const tt = t/1000;
@@ -543,20 +682,15 @@ function drainTick(pl, dt){
   const prof = W.SL && W.SL.profile;
   if(!liveCount()) return;
   const ctrl = controlOf(prof, pl);
-  let rate = totalDrain(count6(), countM(), ctrl)*dt;
-  let shed = false;
-  while(rate > (pl.chakra||0) && liveCount()){
-    // shed the newest clone until the upkeep is affordable again
-    let newest = null; for(const c of S.clones) if(!c.dead && (!newest || c.born >= newest.born)) newest = c;
-    if(!newest) break; poof(newest); shed = true;
-    S.clones = S.clones.filter(c=>!c.dead);
-    rate = totalDrain(count6(), countM(), ctrl)*dt;
+  const rate = totalDrain(count6(), countM(), ctrl)*dt;
+  if(rate > (pl.chakra||0)){
+    // up13: the whole squad dispels at once when the upkeep can't be paid,
+    // instead of shedding one clone per frame and pinning chakra at 0.
+    releaseAll("silent");
+    toast("Out of chakra: your shadow clones vanished");
+    return;
   }
   pl.chakra = Math.max(0, (pl.chakra||0) - rate);
-  if(shed && !liveCount()){
-    for(const p of S.pending) refund(p); S.pending.length = 0;
-    toast("Out of chakra: your shadow clones vanished");
-  }
 }
 
 function think(c, pl, prof, tt, still, dt){
@@ -565,19 +699,66 @@ function think(c, pl, prof, tt, still, dt){
   for(const e of S.foes){ if(e.dead) continue; const d = Math.hypot(e.pos.x-c.pos.x, e.pos.z-c.pos.z); if(d < bd){ bd = d; best = e; } }
   c.foe = best;
   if(best){ c.tx = best.pos.x; c.tz = best.pos.z; c.stop = 1.9; c.run = 7.5; return; }
-  // formation: rings around the player, slowly drifting, idle fidgets when the player stands still
-  const n = Math.max(1, liveCount());
-  const idx = c.slot % Math.max(1, n);
-  const ring = idx < 8 ? 0 : idx < 20 ? 1 : 2;
-  const per = ring === 0 ? Math.min(8, n) : ring === 1 ? Math.min(12, n-8) : Math.max(1, n-20);
-  const k = ring === 0 ? idx : ring === 1 ? idx-8 : idx-20;
-  const R = 2.3 + ring*1.45;
-  const arc = ring === 0 && n <= 4;   // a few clones flank behind, a crowd surrounds
-  const a = (pl.yaw||0) + Math.PI + (arc ? (k - (per-1)/2)*0.8 : (k/per)*Math.PI*2 + ring*0.4) + Math.sin(tt*0.3 + c.phase)*0.12;
+  // formation: each clone owns one slot on a ring (see solveFormation); small idle fidgets only
+  if(c.fa == null){ S.formDirty = true; c.fa = Math.atan2(c.pos.x - pl.pos.x, c.pos.z - pl.pos.z); c.fr = CFG.form.r0; }
   c.wander.t -= dt;
-  if(c.wander.t <= 0){ c.wander.t = still ? 1.5 + Math.random()*2.5 : 0.8; const wr = still ? 0.9 : 0.25; c.wander.x = (Math.random()-0.5)*wr*2; c.wander.z = (Math.random()-0.5)*wr*2; c.lookAt = still && Math.random() < 0.4 ? Math.random()*6.28 : null; }
-  c.tx = pl.pos.x + Math.sin(a)*R + c.wander.x; c.tz = pl.pos.z + Math.cos(a)*R + c.wander.z;
-  c.stop = 0.25; c.run = Math.hypot(c.tx - c.pos.x, c.tz - c.pos.z) > 6 ? 8 : 5.2;
+  if(c.wander.t <= 0){ c.wander.t = still ? 1.5 + Math.random()*2.5 : 0.8; const wr = still ? CFG.form.fidget : 0.08; c.wander.x = (Math.random()-0.5)*wr*2; c.wander.z = (Math.random()-0.5)*wr*2; c.lookAt = still && Math.random() < 0.4 ? Math.random()*6.28 : null; }
+  c.tx = S.fc.x + Math.sin(c.fa)*c.fr + c.wander.x; c.tz = S.fc.z + Math.cos(c.fa)*c.fr + c.wander.z;
+  c.stop = 0.12; c.run = Math.hypot(c.tx - c.pos.x, c.tz - c.pos.z) > 4 ? 8.5 : 5.5;
+}
+/* up13 formation: rings of slots spaced CFG.form.spacing apart. Clones are matched to
+   slots in angular order (no crossing), inner rings go to the nearest clones, and the
+   whole ring trails behind the player while running so nobody is run through. */
+function angDiff(a, b){ return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
+export function formationRings(n){
+  const F = CFG.form, rings = [];
+  if(n <= 0) return rings;
+  if(n <= 4) return [{ R:F.r0, m:n, arc:true }];
+  let left = n, r = 0;
+  while(left > 0){
+    const R = F.r0 + r*F.ringStep, cap = Math.max(1, Math.floor(2*Math.PI*R/F.spacing)), m = Math.min(cap, left);
+    rings.push({ R, m, arc:false }); left -= m; r++;
+  }
+  return rings;
+}
+function solveFormation(pl, t, dt){
+  const F = CFG.form;
+  // smoothed movement direction of the player -> trailing offset of the formation centre
+  if(S.fLast){ const vx = (pl.pos.x - S.fLast.x)/Math.max(dt, 1e-3), vz = (pl.pos.z - S.fLast.z)/Math.max(dt, 1e-3); if(Math.hypot(vx, vz) < 30){ const k = Math.min(1, dt*5); S.pv.x += (vx - S.pv.x)*k; S.pv.z += (vz - S.pv.z)*k; } }
+  S.fLast = { x:pl.pos.x, z:pl.pos.z };
+  const sp = Math.hypot(S.pv.x, S.pv.z), moving = sp > 1.5;
+  S.fYaw += angDiff(pl.yaw||0, S.fYaw)*Math.min(1, dt*2.5);
+  const arr = S.clones.filter(c => !c.dead && !c.foe);
+  const rings = formationRings(arr.length);
+  const outer = rings.length ? rings[rings.length-1].R : 0;
+  const offT = moving ? outer*F.trail + F.trailAdd : 0;
+  S.fOff += (offT - S.fOff)*Math.min(1, dt*(moving ? 3 : 1.5));
+  if(sp > 0.3){ S.fDir = { x:S.pv.x/sp, z:S.pv.z/sp }; }
+  const dir = S.fDir || { x:Math.sin(pl.yaw||0), z:Math.cos(pl.yaw||0) };
+  S.fc.x = pl.pos.x - dir.x*S.fOff; S.fc.z = pl.pos.z - dir.z*S.fOff;
+  if(!S.formDirty && t - S.formT < F.solveMs) return;
+  S.formT = t; S.formDirty = false;
+  const cx = S.fc.x, cz = S.fc.z;
+  arr.sort((a, b) => Math.hypot(a.pos.x-cx, a.pos.z-cz) - Math.hypot(b.pos.x-cx, b.pos.z-cz));
+  let k = 0;
+  rings.forEach((ring, ri) => {
+    const mem = arr.slice(k, k + ring.m); k += ring.m;
+    const m = mem.length; if(!m) return;
+    const back = S.fYaw + Math.PI;
+    const slots = [];
+    for(let j=0; j<m; j++) slots.push(ring.arc ? back + (j - (m-1)/2)*(F.spacing/ring.R) : ri*0.35 + j*2*Math.PI/m);
+    const ang = c => Math.atan2(c.pos.x - cx, c.pos.z - cz);
+    if(ring.arc){
+      mem.sort((a, b) => angDiff(ang(a), back) - angDiff(ang(b), back));
+      mem.forEach((c, j) => { c.fa = slots[j]; c.fr = ring.R; });
+      return;
+    }
+    mem.sort((a, b) => ((ang(a)+7*Math.PI) % (2*Math.PI)) - ((ang(b)+7*Math.PI) % (2*Math.PI)));
+    const sl = slots.map(a => (a + 7*Math.PI) % (2*Math.PI)).sort((a, b) => a - b);
+    let best = 0, bc = Infinity;
+    for(let s=0; s<m; s++){ let cost = 0; for(let i=0; i<m; i++) cost += Math.abs(angDiff(ang(mem[i]), sl[(i+s)%m])); if(cost < bc){ bc = cost; best = s; } }
+    mem.forEach((c, i) => { c.fa = sl[(i+best)%m]; c.fr = ring.R; });
+  });
 }
 function move(c, pl, dt, grid, CS, T){
   let dx = c.tx - c.pos.x, dz = c.tz - c.pos.z;
@@ -586,14 +767,24 @@ function move(c, pl, dt, grid, CS, T){
   if(d > (c.stop||0.3) + 0.05){ const sp = Math.min(d, (c.run||5)*dt); vx = dx/d*sp; vz = dz/d*sp; }
   // separation from neighbours and the player
   const gx = Math.floor(c.pos.x/CS), gz = Math.floor(c.pos.z/CS);
+  // up13: separation is a positional constraint (half the overlap per frame), not a weak force
+  const SEP = CFG.form.sep, PS = CFG.form.playerSep;
   let sx = 0, sz = 0;
   for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){
     const a = grid.get((gx+i)*73856 + (gz+j)); if(!a) continue;
-    for(const o of a){ if(o === c || o.dead) continue; const ex = c.pos.x-o.pos.x, ez = c.pos.z-o.pos.z, e = Math.hypot(ex, ez); if(e < CFG.place.minSep && e > 1e-4){ const f = (CFG.place.minSep - e)/CFG.place.minSep; sx += ex/e*f; sz += ez/e*f; } }
+    for(const o of a){
+      if(o === c || o.dead) continue;
+      let ex = c.pos.x-o.pos.x, ez = c.pos.z-o.pos.z, e = Math.hypot(ex, ez);
+      if(e >= SEP) continue;
+      if(e < 1e-4){ const r = (c.uid*2.399) % 6.283; ex = Math.sin(r); ez = Math.cos(r); e = 1e-4; }
+      const f = (SEP - e)*0.5/Math.max(e, 1e-4); sx += ex*f; sz += ez*f;
+    }
   }
   const px = c.pos.x - pl.pos.x, pz = c.pos.z - pl.pos.z, pd = Math.hypot(px, pz);
-  if(pd < 1.1 && pd > 1e-4){ sx += px/pd*(1.1-pd); sz += pz/pd*(1.1-pd); }
-  vx += sx*dt*4; vz += sz*dt*4;
+  if(pd < PS){ const ux = pd > 1e-4 ? px/pd : Math.sin(c.uid), uz = pd > 1e-4 ? pz/pd : Math.cos(c.uid); sx += ux*(PS-pd); sz += uz*(PS-pd); }
+  const sm = Math.hypot(sx, sz), cap = 0.3;
+  if(sm > cap){ sx *= cap/sm; sz *= cap/sm; }
+  vx += sx; vz += sz;
   const nx = c.pos.x + vx, nz = c.pos.z + vz;
   const ny = groundY(nx, nz, c.pos.y);
   if(Math.abs(ny - c.pos.y) < 1.2 || ny < c.pos.y){   // never climb walls or cliffs
@@ -652,19 +843,21 @@ function visual(c, pl, dt, tt, far, doAnim){
   } else c.animAcc = (c.animAcc||0) + dt;
 }
 function updateLite(force){
-  const L = S.lite; if(!L) return;
+  let L = S.lite;
+  if(!L || S.liteKey !== appearanceKey()){ let any = false; for(const c of S.clones) if(!c.dead && c.lite){ any = true; break; } if(!any && !L) return; L = ensureLite(); if(!L) return; }
   let i = 0; const d = L.dummy;
   const tt = now()/1000;
+  const ims = L.ims;
   for(const c of S.clones){
     if(c.dead || !c.lite) continue;
-    const bob = c.moving ? Math.abs(Math.sin(tt*9 + c.phase))*0.06 : Math.sin(tt*1.7 + c.phase)*0.02;
-    d.position.set(c.pos.x, c.pos.y + 0.62 + bob, c.pos.z); d.rotation.set(0, c.yaw, c.moving ? 0.08 : 0); d.scale.set(1,1,1); d.updateMatrix();
-    L.body.setMatrixAt(i, d.matrix);
-    d.position.set(c.pos.x, c.pos.y + 1.45 + bob, c.pos.z); d.updateMatrix();
-    L.head.setMatrixAt(i, d.matrix);
+    const bob = c.moving ? Math.abs(Math.sin(tt*9 + c.phase))*0.05 : Math.sin(tt*1.7 + c.phase)*0.015;
+    let lx = 0, lz = 0;
+    if(c.lungeT > 0){ const k = Math.sin(Math.PI*(1 - c.lungeT/0.18))*0.4; lx = Math.sin(c.yaw)*k; lz = Math.cos(c.yaw)*k; }
+    d.position.set(c.pos.x + lx, c.pos.y + bob, c.pos.z + lz); d.rotation.set(c.moving ? 0.1 : 0, c.yaw, 0, "YXZ"); d.scale.set(1,1,1); d.updateMatrix();
+    for(const im of ims) im.setMatrixAt(i, d.matrix);
     i++;
   }
-  if(L.body.count !== i || i || force){ L.body.count = i; L.head.count = i; L.body.instanceMatrix.needsUpdate = true; L.head.instanceMatrix.needsUpdate = true; }
+  if(ims[0].count !== i || i || force){ for(const im of ims){ im.count = i; im.instanceMatrix.needsUpdate = true; } }
 }
 function assignLod(g){
   const cam = g.camera && g.camera.position, pl = g.player;
@@ -774,8 +967,11 @@ let cssDone = false;
 function css(){
   if(cssDone || !W.document || !document.head) return; cssDone = true;
   const st = document.createElement("style"); st.id = "scCss";
-  st.textContent = "#scInd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(112px + env(safe-area-inset-bottom,0px));z-index:30;pointer-events:none;background:rgba(10,12,20,.78);border:1px solid rgba(159,216,255,.45);color:#dff1ff;border-radius:999px;padding:3px 10px;font:700 12px system-ui,sans-serif;display:none;white-space:nowrap}"
-    + "#scInd.hot{border-color:#ff7a5a;color:#ffd2c4}body.touch #scInd{bottom:auto;top:calc(70px + env(safe-area-inset-top,0px))}"
+  st.textContent = "#scInd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(112px + env(safe-area-inset-bottom,0px));z-index:45;pointer-events:auto;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;background:rgba(10,12,20,.78);border:1px solid rgba(159,216,255,.45);color:#dff1ff;border-radius:999px;padding:3px 6px 3px 10px;font:700 12px system-ui,sans-serif;display:none;white-space:nowrap;align-items:center;gap:6px}"
+    + "#scInd:hover{border-color:#9fd8ff}#scInd .scX{opacity:.8;font-weight:800;padding:0 4px}#scInd .scLow{color:#ffb38a}"
+    + "#scInd #scRel{display:none;font:800 12px system-ui,sans-serif;color:#fff;background:#b8324a;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 10px;margin-left:2px;cursor:pointer;touch-action:manipulation}"
+    + "body.touch #scInd #scRel{display:inline-block}body.touch #scInd .scX{display:none}"
+    + "#scInd.hot{border-color:#ff7a5a;color:#ffd2c4}body.touch #scInd{bottom:auto;top:calc(70px + env(safe-area-inset-top,0px));padding:3px 4px 3px 10px}"
     + ".jslot.scSeal .ic{opacity:.45;filter:grayscale(1)}.jslot.scFull .c{color:#ff9a7a}.jslot.scSlot .c{font-size:10px;letter-spacing:-.02em}";
   document.head.appendChild(st);
 }
@@ -785,15 +981,20 @@ function hud(t, off){
   try{
     css();
     const prof = W.SL && W.SL.profile, pl = S.game && S.game.player;
-    let ind = document.getElementById("scInd");
+    const ind = pill();
     const n = liveCount();
-    if(!ind){ ind = document.createElement("div"); ind.id = "scInd"; ind.setAttribute("aria-live","polite"); document.body.appendChild(ind); }
     if(off || !n || !prof || !pl){ ind.style.display = "none"; }
     else {
-      const rate = totalDrain(count6(), countM(), controlOf(prof, pl));
-      ind.textContent = String.fromCodePoint(128101) + " " + n + " clone" + (n>1?"s":"") + " \u00b7 -" + rate.toFixed(rate < 10 ? 1 : 0) + " chakra/s";
-      ind.classList.toggle("hot", rate > 20);
-      ind.style.display = "block";
+      const ctrl = controlOf(prof, pl), n6 = count6(), nm = countM();
+      const rate = totalDrain(n6, nm, ctrl);
+      const left = rate > 0 ? (pl.chakra||0)/rate : Infinity;
+      // total on the pill, split by slot when both are out (slot 6 counts only its own clones, slot 7 its squad)
+      ind.__t.textContent = String.fromCodePoint(128101) + " " + n + " clone" + (n>1?"s":"") + (n6 && nm ? " (" + n6 + " + " + nm + ")" : "") + " \u00b7 -" + rate.toFixed(rate < 10 ? 1 : 0) + " chakra/s";
+      ind.__l.textContent = left < 15 ? " \u00b7 " + Math.max(0, Math.floor(left)) + "s left" : "";
+      ind.classList.toggle("hot", rate > 20 || left < 8);
+      const k = relKeyLabel();
+      ind.title = "Release all clones" + (k ? " (" + k + ")" : "") + (n6 && nm ? " \u00b7 Shadow Clone " + n6 + "/" + CFG.s6.cap + ", squad " + nm : "");
+      ind.style.display = "flex";
     }
     if(off || !prof || !Array.isArray(prof.jutsuSlots)) return;
     const c6 = count6(), sealed = !multiKnown(prof);
@@ -810,6 +1011,23 @@ function hud(t, off){
     }
   }catch(e){}
 }
+function pill(){
+  let ind = document.getElementById("scInd");
+  if(ind && ind.__t) return ind;
+  if(!ind){ ind = document.createElement("div"); ind.id = "scInd"; document.body.appendChild(ind); }
+  ind.setAttribute("role", "button"); ind.setAttribute("aria-label", "Release all clones");
+  ind.textContent = "";
+  const t = document.createElement("span"), l = document.createElement("span"), x = document.createElement("span"), b = document.createElement("button");
+  l.className = "scLow"; x.className = "scX"; x.textContent = "\u2715"; b.id = "scRel"; b.type = "button"; b.textContent = "Release";
+  ind.appendChild(t); ind.appendChild(l); ind.appendChild(x); ind.appendChild(b);
+  ind.__t = t; ind.__l = l; ind.__b = b;
+  const go = e => { try{ e && e.preventDefault && e.preventDefault(); e && e.stopPropagation && e.stopPropagation(); }catch(err){} if(now() - S.relT < 250) return; releaseAll("pill"); };
+  const stop = e => { try{ e.stopPropagation(); }catch(err){} };
+  ind.addEventListener("pointerdown", stop); ind.addEventListener("touchstart", stop);
+  ind.addEventListener("click", go);
+  b.addEventListener("click", go);
+  return ind;
+}
 function jName(id){ try{ const c = ctxC(); return (c && c.JUTSU && c.JUTSU[id] && c.JUTSU[id].name) || (id === "shadowclone" ? "Shadow Clone" : ""); }catch(e){ return ""; } }
 function paintSlot(b, id, idx, label6, sealed, c6, touch){
   if(!b) return;
@@ -820,12 +1038,15 @@ function paintSlot(b, id, idx, label6, sealed, c6, touch){
   if(id === "shadowclone"){
     b.classList.add("scSlot"); b.classList.toggle("scFull", c6 >= CFG.s6.cap);
     if(c && c.textContent !== label6) c.textContent = label6;
-    if(!touch){ const pl = S.game && S.game.player; const r = pl ? totalDrain(c6, countM(), controlOf(W.SL.profile, pl)) : 0; b.title = "Shadow Clone " + label6 + (r ? " \u00b7 -" + r.toFixed(1) + " chakra/s" : "") + " \u00b7 block + cast to dismiss"; }
+    if(!touch){ const pl = S.game && S.game.player, nm = countM(); const r = pl ? totalDrain(c6, nm, controlOf(W.SL.profile, pl)) : 0; const k = relKeyLabel(); b.title = "Shadow Clone " + label6 + (nm ? " \u00b7 squad " + nm + " (" + (c6 + nm) + " total)" : "") + (r ? " \u00b7 -" + r.toFixed(1) + " chakra/s" : "") + " \u00b7 " + (k ? k + " releases all" : "click the clone counter to release all") + " \u00b7 block + cast also dismisses"; }
   } else if(id === "multiclone" && !sealed){
     b.classList.add("scSlot"); b.classList.remove("scFull");
     const wait = Math.max(0, Math.ceil((CFG.multi.cooldownMs - (now() - S.lastMulti))/1000));
-    const v = S.lastMulti && wait > 0 ? wait + "s" : String(countM());
+    const nm = countM();
+    // its own squad count while the squad is out, otherwise the cooldown
+    const v = nm ? String(nm) : (S.lastMulti && wait > 0 ? wait + "s" : "");
     if(c && c.textContent !== v) c.textContent = v;
+    if(!touch){ const k = relKeyLabel(); b.title = "Squad " + nm + (wait > 0 && S.lastMulti ? " \u00b7 ready in " + wait + "s" : "") + (nm && k ? " \u00b7 " + k + " releases all" : ""); }
   } else if(b.classList.contains("scSlot")){
     b.classList.remove("scSlot","scFull"); b.dataset.id = "scx";   // let the game repaint this slot
   }
@@ -937,7 +1158,7 @@ function siteTick(dt, t, pl){
   }catch(e){}
 }
 export const api = {
-  CFG, S, count6, countM, liveCount, dismissAll, unlockSealed, controlOf, maxChakraOf, toast, smoke,
+  CFG, S, count6, countM, liveCount, dismissAll, releaseAll, unlockSealed, controlOf, maxChakraOf, toast, smoke,
   anchor, groundY, terr, ctx: ctxC, openWorldOn, bleachOn, isMobile, now,
   setTrial(on, inside){ S.trial = !!on; if(S.site) S.site.inside = on ? inside : null; },
   game: () => W.SL && W.SL.game, profile: () => W.SL && W.SL.profile, V3: () => S.V3
@@ -958,5 +1179,5 @@ function attach(){
 try{ W.addEventListener && W.addEventListener("pagehide", ()=>{ try{ dismissAll(true); clearRemote(); }catch(e){} }); }catch(e){}
 
 export const boot = attach;
-export const __test = { S, tick: tickBody, attach, migrate, findSpot, hud, multiKnown, assignLod, updateLite, ensureLite, wrapRemote, remoteSet, paintSlot, enforceSlots, gate: (pl, id) => W.__SL2castGate(pl, id, 0) };
+export const __test = { S, tick: tickBody, attach, migrate, findSpot, hud, multiKnown, assignLod, updateLite, ensureLite, disposeLite, wrapRemote, remoteSet, paintSlot, enforceSlots, solveFormation, formationRings, pill, gate: (pl, id) => W.__SL2castGate(pl, id, 0) };
 attach();
