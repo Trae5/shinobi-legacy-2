@@ -1,6 +1,5 @@
 # Villages and regions
 
-Writer’s draft. Existing geographic labels are integration anchors, not new naming claims. Each entry stands alone so later regions can be added without rewriting the others. Village accounts are local traditions, not a fixed chronology.
 
 ## Main villages
 
