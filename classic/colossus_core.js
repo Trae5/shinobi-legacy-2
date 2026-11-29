@@ -1,4 +1,4 @@
-/* colossus_core.js (up41): the TETSUGAMI Colossus simulation. Pure logic: no THREE, no DOM, no game imports.
+/* colossus_core.js (up41, up49: chakra power from the pilot, autopilot, deck hands, crew that visibly works): the TETSUGAMI Colossus simulation. Pure logic: no THREE, no DOM, no game imports.
    One Mech object holds everything the machine is: where it stands, its seven damage sections, reactor energy and
    heat, the two detachable arms (unique entities with ids "<owner>:L" / "<owner>:R"), the seven crew stations,
    the AI crew, abilities and cooldowns, the interior (doors and lifts) and an event list the renderer, the audio
@@ -6,8 +6,8 @@
      W.ground(x, z) -> terrain height      W.foes() -> [{id, pos:{x,y,z}, hp, dead, radius}]
      W.hit(foe, dmg, o) -> deal damage      W.bounds -> map half size
    Every number is metres / seconds. Rest pose: soles at y 0, facing +z, left side +x (see colossus_lay.js). */
-import * as L from "./colossus_lay.js?v=up41b";
-import * as NV from "./colossus_nav.js?v=up41b";
+import * as L from "./colossus_lay.js?v=up49";
+import * as NV from "./colossus_nav.js?v=up49";
 
 export const VERSION = 1;
 export const SEC = L.SEC;
@@ -32,6 +32,28 @@ export const STATES = ["dormant", "boot", "stand", "walk", "run", "kneel", "guar
 export const POWER_MODES = { balanced: { spd: 1, dmg: 1, def: 1, regen: 1 }, mobility: { spd: 1.25, dmg: 0.9, def: 1, regen: 0.9 },
   weapons: { spd: 0.9, dmg: 1.25, def: 1, regen: 0.9 }, defense: { spd: 0.85, dmg: 0.9, def: 0.75, regen: 1.1 } };
 const CREW_NAMES = ["Kaito", "Rin", "Juro", "Asami", "Tetsu", "Mei", "Goro", "Hana"];
+const HAND_NAMES = ["Daichi", "Sora"];
+
+/* ------------------------------------------------------------------ chakra power (up49)
+   The pilot's chakra powers the frame. M.ck = {cur, max} mirrors the pilot (colossus.js copies it in and out each frame;
+   no M.ck = old behaviour, multiplier 1). The pilot's max chakra sets the strength on a curve with a cap; abilities cost
+   chakra; under 25% the frame weakens; at 0 it drops to LOW POWER (weaker, no chakra abilities) but it always walks,
+   guards, vents and lets you out: nobody is ever trapped. */
+export const CK = { base: 0.7, gain: 0.8, scale: 900, cap: 1.5, costK: 0.5, lowAt: 0.25, lowMul: 0.55 };
+export function chakraCurve(max){ const m = Math.max(0, num(max, 0)); return Math.min(CK.cap, CK.base + CK.gain * (1 - Math.exp(-m / CK.scale))); }
+export function chakraCost(id){ const a = ABIL[id]; return !a || id === "guard" ? 0 : Math.round(a.cost * CK.costK); }
+export function chakraState(M){
+  const c = M && M.ck; if(!c || !(c.max > 0)) return { on: false, mul: 1, frac: 1, low: false, zero: false, curve: 1 };
+  const frac = clamp(num(c.cur, 0) / c.max, 0, 1), curve = chakraCurve(c.max), zero = frac <= 0.0001;
+  const k = zero ? CK.lowMul : frac < CK.lowAt ? 0.75 + 0.25 * frac / CK.lowAt : 1;
+  return { on: true, mul: curve * k, frac, low: frac < CK.lowAt, zero, curve };
+}
+/* the power mode combined with the chakra multiplier: what every damage, speed, armour and regen number uses */
+export function PM(M){
+  const P = POWER_MODES[M.power] || POWER_MODES.balanced; if(!M.ck) return P;
+  const c = chakraState(M), m = c.mul;
+  return { spd: P.spd * (0.85 + 0.15 * m), dmg: P.dmg * m, def: P.def / (0.8 + 0.2 * m), regen: P.regen * (0.8 + 0.2 * m) * (c.zero ? 0.6 : 1) };
+}
 export const ORDERS = ["hold", "follow", "engage"];
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -136,6 +158,19 @@ export function startBoot(M){
 }
 const BOOT_STAGES = [[0, "Reactor ignition"], [1.6, "Core temperature rising"], [3.0, "Power to frame and joints"], [4.4, "Cockpit systems online"], [5.6, "Sensors and targeting calibrated"], [6.8, "TETSUGAMI ready"]];
 export function bootLines(M){ return M.boot ? BOOT_STAGES.filter(s => s[0] <= M.boot.t).map(s => s[1]) : []; }
+/* autopilot: M.auto = {x, z, r, why}. The pilot's own stick (or the AI pilot's) wins whenever it is pushed. */
+export function setAuto(M, x, z, o = {}){ if(!Number.isFinite(x) || !Number.isFinite(z)){ M.auto = null; return false; } M.auto = { x, z, r: o.r || 18, why: o.why || "", t: 0 }; return true; }
+function stepAuto(M, dt){
+  const A = M.auto; if(!A) return;
+  A.t += dt; const dr = M.drive || { mx: 0, my: 0 };
+  if(A.manual && Math.abs(dr.mx) + Math.abs(dr.my) > 0.25){ M.auto = null; say(M, "TETSUGAMI", "Manual control. Autopilot off."); return; }
+  const dx = A.x - M.x, dz = A.z - M.z, d = Math.hypot(dx, dz);
+  if(d < A.r){ M.auto = null; M.drive = { mx: 0, my: 0, run: false }; ev(M, { k: "arrive", why: A.why }); say(M, "TETSUGAMI", A.why === "hangar" ? "Docked at the hangar." : "Arrived."); return; }
+  if(A.t > 240){ M.auto = null; say(M, "TETSUGAMI", "Autopilot timed out."); return; }
+  const want = Math.atan2(dx, dz), da = wrap(want - M.yaw);
+  M.drive = { mx: clamp(-da * 1.8, -1, 1), my: Math.abs(da) < 0.7 ? (d > 60 ? 1 : 0.55) : 0.15, run: d > 160 && M.energy > 40 };
+  A.manual = true;
+}
 function stepBoot(M, dt){
   const B = M.boot; B.t += dt;
   const st = BOOT_STAGES.filter(s => s[0] <= B.t).length - 1;
@@ -169,7 +204,7 @@ export function sectionAt(M, w){
 }
 export function damage(M, sec, amt, o = {}){
   if(!(amt > 0) || !M.hp[sec] && M.hp[sec] !== 0) return 0;
-  let m = POWER_MODES[M.power].def;
+  let m = PM(M).def;
   if(M.shieldT > 0) m *= 0.2;
   if(M.guard){ const f = fwd(M); const from = o.from; let front = true; if(from){ const dx = from.x - M.x, dz = from.z - M.z; front = dx * f[0] + dz * f[1] >= 0; } if(front || !from) m *= 0.35; }
   if(M.vulnT > 0) m *= 1.4;
@@ -227,6 +262,7 @@ export function canUse(M, id, side){
   if(M.overheatT > 0 && id !== "guard") return "overheated";
   if(M.cd[id] > 0) return "cooling down";
   if(M.energy < a.cost) return "not enough energy";
+  if(M.ck && chakraCost(id) > 0){ const c = chakraState(M); if(c.zero) return "low power · no chakra"; if(num(M.ck.cur, 0) < chakraCost(id)) return "not enough chakra"; }
   if(M.state === "fallen" || M.state === "recover") return "mech is down";
   if(id === "rocket" || id === "launch"){ const s = side || pickArm(M); if(!s) return "no arm ready"; if(!armUsable(M, s)) return M.arms[s].state === "docked" ? "arm destroyed" : "arm detached"; }
   if(id === "cannon" && ratio(M, "head") <= 0) return "targeting offline";
@@ -238,8 +274,9 @@ export function canUse(M, id, side){
 export function pickArm(M){ if(armUsable(M, "R")) return "R"; if(armUsable(M, "L")) return "L"; return null; }
 export function use(M, id, o = {}){
   const why = canUse(M, id, o.side); if(why){ ev(M, { k: "deny", id, why }); return why; }
-  const a = ABIL[id], P = POWER_MODES[M.power];
+  const a = ABIL[id], P = PM(M);
   if(id !== "guard"){ M.energy -= a.cost; M.cd[id] = a.cd * (M.power === "weapons" ? 0.85 : 1); M.heat += a.heat; }
+  if(M.ck){ const cc = chakraCost(id); if(cc){ M.ck.cur = Math.max(0, num(M.ck.cur, 0) - cc); M.ck.spent = (M.ck.spent || 0) + cc; } }
   ev(M, { k: "abil", id, side: o.side || "" });
   if(id === "rocket") launchArm(M, o.side || pickArm(M), "rocket");
   else if(id === "launch") launchArm(M, o.side || pickArm(M), "remote");
@@ -278,7 +315,7 @@ export function attack(M, kind){
 function stepAttack(M, dt, W){
   const A = M.atk; if(!A) return; A.t += dt;
   if(!A.hit && A.t >= A.wind){
-    A.hit = true; const P = POWER_MODES[M.power], od = M.odT > 0 ? 1.5 : 1;
+    A.hit = true; const P = PM(M), od = M.odT > 0 ? 1.5 : 1;
     const n = arc(M, W, A.range, A.arc, A.dmg * P.dmg * od, { knock: A.knock, kind: "melee" });
     ev(M, { k: "impact", kind: A.kind, arm: A.arm || "", n });
     if(A.kind === "heavy") ev(M, { k: "shake", amp: 0.9 });
@@ -370,7 +407,7 @@ function stepArm(M, A, dt, W){
     A.x += A.vx * dt; A.y += A.vy * dt; A.z += A.vz * dt;
     const g = ground(A.x, A.z);
     if(A.mode === "rocket"){
-      const P = POWER_MODES[M.power], od = M.odT > 0 ? 1.5 : 1;
+      const P = PM(M), od = M.odT > 0 ? 1.5 : 1;
       const hit = contact(180 * P.dmg * od, 7, "rocket");
       const far = Math.hypot(A.x - A.sx, A.z - A.sz) > SPEC.armRange;
       let ground = false;
@@ -389,7 +426,7 @@ function stepArm(M, A, dt, W){
     A.vx += (f[0] * want * sp - A.vx) * Math.min(1, dt * 3); A.vz += (f[1] * want * sp - A.vz) * Math.min(1, dt * 3);
     const g = ground(A.x, A.z); A.vy += ((g + 26 + (d.up || 0) * 20) - A.y) * dt * 1.5 - A.vy * dt * 1.2;
     A.x += A.vx * dt; A.y = Math.max(g + 3, A.y + A.vy * dt); A.z += A.vz * dt;
-    if(A.punchT > 0) contact(120 * POWER_MODES[M.power].dmg, 6, "armPunch");
+    if(A.punchT > 0) contact(120 * PM(M).dmg, 6, "armPunch");
     if(A.grab && W){ const e = foes.find(x => x.id === A.grab); if(!e || e.dead) A.grab = null; else { e.pos.x = A.x; e.pos.y = A.y - 4; e.pos.z = A.z; W.hold && W.hold(e); } }
     A.energy -= (SPEC.armDrain + (mv > 0.1 ? SPEC.armMoveDrain : 0)) * dt;
     const far = Math.hypot(A.x - M.x, A.z - M.z); if(far > 420){ A.energy -= 6 * dt; alert(M, "armRange:" + A.side, (A.side === "L" ? "Left" : "Right") + " arm losing link (range)", 1); }
@@ -433,8 +470,15 @@ export function step(M, dt, W){
   M.ventCd = Math.max(0, M.ventCd - dt); M.resetCd = Math.max(0, M.resetCd - dt);
   M.recentDmg *= Math.pow(0.35, dt);
   if(M._pendingAoe && W){ for(const p of M._pendingAoe) for(const e of W.foes()){ if(e.dead) continue; const d = Math.hypot(e.pos.x - p.c[0], e.pos.z - p.c[2]); if(d <= p.r + (e.radius || 1)){ W.hit(e, p.dmg * (1 - 0.4 * d / p.r), { ...p.o, from: { x: p.c[0], z: p.c[2] } }); M.stats.dmgDealt += p.dmg; } } M._pendingAoe = null; }
-  const R = ratios(M), P = POWER_MODES[M.power];
+  const R = ratios(M), P = PM(M);
   if(M.boot) stepBoot(M, dt);
+  // ---- chakra: low-power mode (never traps anyone: walking, guard, vent and the hatch keep working)
+  if(M.ck){ const c = chakraState(M);
+    if(c.zero && !M.lowPower){ M.lowPower = true; alert(M, "chakra", "LOW POWER · pilot chakra empty · frame weakened", 2); say(M, "TETSUGAMI", "Chakra depleted. Low-power mode: I can still walk and guard."); }
+    else if(!c.zero && M.lowPower && c.frac > 0.08){ M.lowPower = false; M.alerts = M.alerts.filter(a => a.key !== "chakra"); say(M, "TETSUGAMI", "Chakra flowing again. Full systems."); }
+    if(M.odT > 0 && c.zero){ M.odT = 0.01; } }
+  // ---- autopilot ("go to hangar" and friends): steers until it arrives; any manual stick input takes over
+  stepAuto(M, dt);
   // ---- reactor, energy and heat
   if(M.reactorOn){
     let regen = SPEC.eRegen * (0.25 + 0.75 * R.reactor) * P.regen * (M.odT > 0 ? 2 : 1);
@@ -564,8 +608,9 @@ export function kneel(M){
 
 /* ------------------------------------------------------------------ AI crew */
 export function crewFill(M){
-  // one AI per vacant, working station, if AI crew is on
+  // one AI per vacant, working station, if AI crew is on (up49: plus the two deck hands)
   if(!M.aiOn) return;
+  handsFill(M);
   for(const id of L.ST_IDS){
     const s = M.st[id]; if(s.who) continue; if(ratio(M, L.STATION[id].sec) <= 0) continue;
     let c = M.crew.find(c => !c.station && c.task !== "repair" && !(c.cool > 0));
@@ -580,12 +625,39 @@ function newCrew(M){
   M.crew.push(c); return c;
 }
 export function standPoint(id){ const s = L.STATION[id]; const W = L.makeWalker(s.room); L.sit(W, id); L.stand(W); return W.p; }
+/* deck hands (up49): two engineers with no station. They do maintenance rounds between panels and stations, run to
+   whatever section takes damage, and brace when the frame is hit. Kept apart from M.crew (the station crew). */
+export function handsFill(M){
+  M.hands = M.hands || [];
+  if(!M.aiOn || M.state === "dormant") return M.hands;
+  while(M.hands.length < HAND_NAMES.length){ const n = M.hands.length; M.hands.push({ id: "hand" + n, name: HAND_NAMES[n], W: L.makeWalker(n ? "chestLo" : "hip"), station: null, task: "idle", think: 0, cool: 0, repairT: 0, role: "hand", busyT: 0 }); }
+  return M.hands;
+}
+/* send the nearest free crew member (deck hand first, else an AI from a station) to repair a section. Returns them or null. */
+export function dispatchRepair(M, sec, o = {}){
+  const pn = L.PANELS.find(p => p.kind === "repair" && p.sec === sec); if(!pn) return null;
+  const arm = L.armOfRoom(pn.room); if(arm && M.arms[arm].state !== "docked") return null;
+  if([...(M.hands || []), ...M.crew].some(c => c.repairSec === sec && (c.task === "toRepair" || c.task === "repair"))) return [...(M.hands || []), ...M.crew].find(c => c.repairSec === sec && (c.task === "toRepair" || c.task === "repair"));
+  const pool = [...(M.hands || []).filter(c => c.task !== "toRepair" && c.task !== "repair"), ...(o.crew ? M.crew.filter(c => c.task !== "toRepair" && c.task !== "repair") : [])];
+  for(const c of pool){
+    if(c.W.mode === "seat") L.stand(c.W);
+    c.repairSec = sec; c.W.nav = null;
+    if(NV.startNav(c.W, M.I, pn.room, pn.at, {})){ c.task = "toRepair"; c.busyT = 0; say(M, c.name, o.order ? "On it, heading to the " + L.SEC_NAME[sec] + "." : "Damage in the " + L.SEC_NAME[sec] + ", I'm on it!"); return c; }
+    if(c.station){ L.sit(c.W, c.station); }
+  }
+  return null;
+}
 export function crewOff(M){
   for(const id of L.ST_IDS){ const w = M.st[id].who; if(w && w.k === "ai") M.st[id].who = null; }
   for(const c of M.crew){ c.station = null; c.task = "idle"; if(c.W.mode === "seat") L.stand(c.W); c.W.nav = null; }
+  for(const c of M.hands || []){ c.task = "idle"; c.W.nav = null; }
 }
 /* AI brains: what each station does on its own; the crew also leave a broken station to repair it */
 export function stepCrew(M, dt, W, ctx = {}){
+  // combat reactions everyone shares: a big hit makes the whole crew brace for a moment (seen as a crouch)
+  const hard = M.recentDmg > 70 || (M.ev.length && M.ev[M.ev.length - 1].k === "fall");
+  for(const c of [...M.crew, ...(M.hands || [])]){ if(hard && !(c.braceT > 0) && c.task !== "repair") c.braceT = 1.1; c.braceT = Math.max(0, (c.braceT || 0) - dt); c.panelT = Math.max(0, (c.panelT || 0) - dt); }
+  stepHands(M, dt, W, ctx);
   for(const c of M.crew){
     c.cool = Math.max(0, (c.cool || 0) - dt);
     if(c.task === "toStation" || c.task === "toRepair" || c.task === "wander"){
@@ -615,6 +687,59 @@ export function stepCrew(M, dt, W, ctx = {}){
     }
     aiStation(M, id, c, W, ctx);
   }
+}
+/* deck hands: maintenance rounds (walk to a panel or a console, work it a few seconds), damage response, idling */
+const ROUND_PANELS = () => L.PANELS.filter(p => p.kind !== "eject" && p.kind !== "shutdown" && !L.armOfRoom(p.room));
+function stepHands(M, dt, W, ctx){
+  if(!M.hands || !M.hands.length) return;
+  for(const c of M.hands){
+    c.cool = Math.max(0, (c.cool || 0) - dt); c.busyT = (c.busyT || 0) + dt;
+    if(!M.aiOn){ if(c.W.nav){ NV.navTick(c.W, M.I, dt, { teleportOnStuck: true, stuckT: 8 }); } continue; }
+    if(c.task === "toRepair" || c.task === "toPanel" || c.task === "wander"){
+      const r = NV.navTick(c.W, M.I, dt, { teleportOnStuck: true, stuckT: 8 });
+      if(r === "done" || r === "fail"){
+        if(c.task === "toRepair"){ c.task = "repair"; c.repairT = 3; }
+        else if(c.task === "toPanel"){ c.task = "panel"; c.panelT = 2.5 + Math.random() * 2.5; c.W.yaw = c.faceYaw != null ? c.faceYaw : c.W.yaw; }
+        else c.task = "idle";
+        if(r === "fail" && c.task === "idle") L.rescue(c.W, M.I);
+      }
+    } else if(c.task === "repair"){
+      c.repairT -= dt; if(c.repairT <= 0){ const got = repair(M, c.repairSec, SEC_MAX[c.repairSec] * 0.3); say(M, c.name, "Patched the " + L.SEC_NAME[c.repairSec] + " (+" + Math.round(got / SEC_MAX[c.repairSec] * 100) + "%)."); ev(M, { k: "repair", sec: c.repairSec, by: c.name });
+        if(ratio(M, c.repairSec) < 0.6){ c.repairT = 3; } else { c.repairSec = null; c.task = "idle"; c.cool = 2; } }
+    } else if(c.task === "panel"){ if(!(c.panelT > 0)){ c.task = "idle"; c.cool = 1 + Math.random() * 3; } }
+    c.think -= dt; if(c.think > 0) continue; c.think = 0.6;
+    if(c.task === "toRepair" || c.task === "repair") continue;
+    // damage first: the worst hurt section nobody is fixing
+    let worst = null, wr = 0.6; for(const s of SEC){ const r = ratio(M, s); if(r > 0 && r < wr && !L.PANELS.every(p => p.kind !== "repair" || p.sec !== s)){ const taken = [...M.crew, ...M.hands].some(o => o !== c && o.repairSec === s && (o.task === "toRepair" || o.task === "repair")); if(!taken){ wr = r; worst = s; } } }
+    if(worst && dispatchOne(M, c, worst)) continue;
+    // otherwise rounds: walk to a panel and work it, now and then
+    if(c.task === "idle" && !(c.cool > 0) && !c.W.nav){
+      const list = ROUND_PANELS(), pn = list[Math.floor(Math.random() * list.length)];
+      if(pn && NV.startNav(c.W, M.I, pn.room, standNear(pn), {})){ c.task = "toPanel"; c.faceYaw = faceYaw(pn); c.panel = pn.id; }
+    }
+  }
+}
+function dispatchOne(M, c, sec){
+  const pn = L.PANELS.find(p => p.kind === "repair" && p.sec === sec); if(!pn) return false;
+  const arm = L.armOfRoom(pn.room); if(arm && M.arms[arm].state !== "docked") return false;
+  c.W.nav = null; c.repairSec = sec;
+  if(NV.startNav(c.W, M.I, pn.room, pn.at, {})){ c.task = "toRepair"; say(M, c.name, "Damage in the " + L.SEC_NAME[sec] + ", I'm on it!"); return true; }
+  c.repairSec = null; return false;
+}
+/* a spot in front of a panel (panels hang on walls) and the yaw that faces it */
+function standNear(pn){ const r = L.ROOM[pn.room].box, [x, y, z] = pn.at; const dx = Math.min(x - r[0], r[3] - x), dz = Math.min(z - r[2], r[5] - z);
+  if(dx < dz) return [x - r[0] < r[3] - x ? r[0] + 0.8 : r[3] - 0.8, y, z]; return [x, y, z - r[2] < r[5] - z ? r[2] + 0.8 : r[5] - 0.8]; }
+function faceYaw(pn){ const r = L.ROOM[pn.room].box, [x, , z] = pn.at; const dx = Math.min(x - r[0], r[3] - x), dz = Math.min(z - r[2], r[5] - z);
+  if(dx < dz) return x - r[0] < r[3] - x ? -Math.PI / 2 : Math.PI / 2; return z - r[2] < r[5] - z ? Math.PI : 0; }
+/* what a crew member is doing, for the renderer: walk | seat | repair | panel | brace | idle */
+export function crewAnim(c){
+  if(c.braceT > 0) return "brace";
+  if(c.task === "repair") return "repair";
+  if(c.task === "panel") return "panel";
+  if(c.W.mode === "seat") return "seat";
+  if(c.W.mode === "ride") return "idle";
+  if(c.W.nav) return "walk";
+  return "idle";
 }
 function aiStation(M, id, c, W, ctx){
   const tf = targetFoe(M, W), tpos = tf ? tf.pos : null, dist = tpos ? Math.hypot(tpos.x - M.x, tpos.z - M.z) : 1e9;

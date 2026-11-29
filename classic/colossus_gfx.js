@@ -1,14 +1,36 @@
-/* colossus_gfx.js (up41): everything you SEE of the TETSUGAMI Colossus, built from merged low-poly boxes.
+/* colossus_gfx.js (up41, up49: paint schemes with a separate metal trim material, service platform lifts, a real
+   opening/closing hangar hatch with lights and dust, crew poses): everything you SEE of the TETSUGAMI Colossus, built from merged low-poly boxes.
    - the exterior: a joint hierarchy (pelvis, torso, head, arms, legs), 2 draw calls per part (lit armour + glow lines)
    - the interior: inward-facing room shells with real openings for doors, hatches and windows, lift shafts with sliding
-     doors and moving cars, ladders, consoles, the reactor core, crew avatars. Built lazily, only once someone is inside.
+     doors and moving cars, service platform lifts, consoles, the reactor core, crew avatars. Built lazily, only once someone is inside.
    - the hangar (blast doors, lift platform, terminal) and the four seal stones
    - a small effects pool: shockwave rings, sparks, smoke, the energy beam, arm thruster trails
    T is the game's THREE subset (hr().T3, plus BufferGeometry / BufferAttribute taken from it by colossus.js three()). */
-import * as L from "./colossus_lay.js?v=up41b";
+import * as L from "./colossus_lay.js?v=up49";
 
 const COL = { iron: 0x2b2f37, plate: 0x3d424c, dark: 0x1a1c21, gold: 0xc9a24a, glow: 0x2ee8c8, red: 0xd2323c, white: 0xd8dde4, floor: 0x40454e, wall: 0x2e333b, trim: 0x59606b, panel: 0x232830 };
 export { COL };
+
+/* ------------------------------------------------------------------ paint schemes (up49)
+   The exterior is built from 4 colour roles: iron (main armour), plate (outer plates), dark (joints, vents), trim (the
+   gold boxes) and accent (the sloped plates: chest, helm, shins, toes). Trim + accent go in their own mesh with a
+   metallic material, so the frame reads as two finishes. glow = eyes / reactor / lines (heat still shifts it). */
+export const PAINTS = {
+  ronin:   { name: "Ronin (gunmetal · crimson · gold)", iron: 0x23262d, plate: 0x34373f, dark: 0x0d0e11, trim: 0xd4a640, accent: 0xa81c2a, glow: [1.0, 0.24, 0.2] },
+  classic: { name: "Classic (steel · gold · teal)", iron: 0x2b2f37, plate: 0x3d424c, dark: 0x1a1c21, trim: 0xc9a24a, accent: 0x3d424c, glow: null },
+  shiro:   { name: "Shiro (white · red · gold)", iron: 0x9aa1ab, plate: 0xd9dee5, dark: 0x2a2d33, trim: 0xd8b25a, accent: 0xc4263a, glow: [0.35, 0.85, 1.0] }
+};
+export const PAINT_IDS = Object.keys(PAINTS);
+export const PAINT_KEY = "slColossusPaint";
+export function loadPaint(){ try{ const v = typeof localStorage !== "undefined" && localStorage.getItem(PAINT_KEY); if(v && PAINTS[v]) return v; }catch(e){} return "ronin"; }
+export function savePaint(id){ if(!PAINTS[id]) return false; try{ localStorage.setItem(PAINT_KEY, id); }catch(e){} return true; }
+/* route the EXT part builders into armour (a) and trim/accent (b) with the scheme's colours */
+class PaintGeo {
+  constructor(P){ this.P = P; this.a = new Geo(); this.b = new Geo(); }
+  col(c){ const P = this.P; return c === COL.iron ? P.iron : c === COL.plate ? P.plate : c === COL.dark ? P.dark : c === COL.gold ? P.trim : c; }
+  box(b, c, o){ (c === COL.gold ? this.b : this.a).box(b, this.col(c), o); return this; }
+  slope(b, c, dz){ if(c === COL.plate && this.P.accent !== this.P.plate) this.b.slope(b, this.P.accent, dz); else this.a.slope(b, this.col(c), dz); return this; }
+}
 
 /* ------------------------------------------------------------------ geometry builder */
 export class Geo {
@@ -79,7 +101,10 @@ export function mats(T){
   const toon = new T.MeshToonMaterial({ vertexColors: true });
   const glow = new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff });
   const glowAdd = new T.MeshBasicMaterial({ color: COL.glow, transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false });
-  return { toon, glow, glowAdd };
+  // the metal finish for trim + accents: a lit PBR material when the game hands one over, else a second toon material
+  let metal; try{ metal = T.MeshStandardMaterial ? new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.75, roughness: 0.32 }) : new T.MeshToonMaterial({ vertexColors: true }); }catch(e){ metal = new T.MeshToonMaterial({ vertexColors: true }); }
+  let armour; try{ armour = T.MeshStandardMaterial ? new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.62 }) : toon; }catch(e){ armour = toon; }
+  return { toon, glow, glowAdd, metal, armour };
 }
 
 /* ------------------------------------------------------------------ exterior */
@@ -121,9 +146,11 @@ const GLOW = {
   lshin: g => { g.box([6, 8, 4.65, 8, 12, 4.8], COL.glow, { flat: true }); }, rshin: g => { g.box([-8, 8, 4.65, -6, 12, 4.8], COL.glow, { flat: true }); },
   lfoot: g => { g.box([4, 1, 10.45, 10, 1.6, 10.6], COL.glow, { flat: true }); }, rfoot: g => { g.box([-10, 1, 10.45, -4, 1.6, 10.6], COL.glow, { flat: true }); }
 };
-function shifted(fn, pv){ const g = new Geo(); fn(g); for(let i = 0; i < g.p.length; i += 3){ g.p[i] -= pv[0]; g.p[i + 1] -= pv[1]; g.p[i + 2] -= pv[2]; } return g; }
+function shifted(fn, pv){ const g = new Geo(); fn(g); return shiftGeo(g, pv); }
+function shiftGeo(g, pv){ for(let i = 0; i < g.p.length; i += 3){ g.p[i] -= pv[0]; g.p[i + 1] -= pv[1]; g.p[i + 2] -= pv[2]; } return g; }
 
-export function buildExterior(T, M0){
+export function buildExterior(T, M0, paintId){
+  const paint = PAINTS[paintId] || PAINTS[loadPaint()] || PAINTS.ronin;
   const root = new T.Group(); root.name = "colossus";
   const glowMat = new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff });
   const parts = {}; let tris = 0;
@@ -131,7 +158,9 @@ export function buildExterior(T, M0){
     const g = new T.Group(); g.name = "cz_" + id; parts[id] = g;
     const par = def.parent ? L.PARTS[def.parent].pivot : [0, 0, 0];
     g.position.set(def.pivot[0] - par[0], def.pivot[1] - par[1], def.pivot[2] - par[2]);
-    if(EXT[id]){ const geo = shifted(EXT[id], def.pivot); tris += geo.tris; const m = geo.mesh(T, M0.toon); m.castShadow = false; g.add(m); g.userData.armour = m; }
+    if(EXT[id]){ const pg = new PaintGeo(paint); EXT[id](pg); const ga = shiftGeo(pg.a, def.pivot), gb = shiftGeo(pg.b, def.pivot); tris += ga.tris + gb.tris;
+      const m = ga.mesh(T, M0.armour || M0.toon); m.castShadow = false; g.add(m); g.userData.armour = m;
+      if(gb.tris){ const t2 = gb.mesh(T, M0.metal || M0.toon); t2.castShadow = false; g.add(t2); g.userData.trim = t2; } }
     if(GLOW[id]){ const geo = shifted(GLOW[id], def.pivot); tris += geo.tris; const m = geo.mesh(T, glowMat); g.add(m); g.userData.glow = m; }
   }
   for(const [id, def] of Object.entries(L.PARTS)) if(def.parent) parts[def.parent].add(parts[id]);
@@ -151,7 +180,7 @@ export function buildExterior(T, M0){
   for(const s of ["L", "R"]){ const rig = new T.Group(), inner = new T.Group(); inner.rotation.x = -Math.PI / 2; inner.position.set(0, 0, -15); rig.add(inner); rigs[s] = { rig, inner };
     const flame = new T.Mesh(new T.ConeGeometry(2.2, 12, 10, 1, true), new T.MeshBasicMaterial({ color: 0xffb44a, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false }));
     flame.rotation.x = -Math.PI / 2; flame.position.set(0, 0, -21); flame.visible = false; rig.add(flame); rigs[s].flame = flame; }
-  return { root, parts, core, sockets, shield, rigs, glowMat, tris };
+  return { root, parts, core, sockets, shield, rigs, glowMat, tris, paint: PAINTS[paintId] ? paintId : (PAINTS[loadPaint()] ? loadPaint() : "ronin"), glowTint: paint.glow };
 }
 
 /* pose the exterior from the sim state (M = mech, or a decoded remote state) */
@@ -175,16 +204,19 @@ export function pose(X, S, t){
   lerp(P.lthigh.rotation, "x", th[0], a); lerp(P.rthigh.rotation, "x", th[1], a);
   lerp(P.lshin.rotation, "x", kn[0], a); lerp(P.rshin.rotation, "x", kn[1], a);
   P.lfoot.rotation.x = -(P.lthigh.rotation.x + P.lshin.rotation.x) * 0.8; P.rfoot.rotation.x = -(P.rthigh.rotation.x + P.rshin.rotation.x) * 0.8;
-  lerp(P.pelvis.position, "y", L.PARTS.pelvis.pivot[1] + pel, a);
+  // up49: the body bob / crouch moves the ROOT only; every part keeps its rest offset from its parent joint
+  // (pelvis sits on its pivot, thighs on the hip joints, shins on the knees...), so nothing can slide apart
+  for(const id in P){ const d = L.PARTS[id]; if(!d || !d.parent || P[id].parent !== P[d.parent]) continue; const q = L.PARTS[d.parent].pivot; P[id].position.set(d.pivot[0] - q[0], d.pivot[1] - q[1], d.pivot[2] - q[2]); }
+  X.bob = (X.bob || 0) + (pel - (X.bob || 0)) * a;
   lerp(P.torso.rotation, "y", tor, a);
   lerp(P.lsh.rotation, "x", armL[0], a); lerp(P.lsh.rotation, "z", armL[1], a); lerp(P.rsh.rotation, "x", armR[0], a); lerp(P.rsh.rotation, "z", armR[1], a);
   lerp(P.lfore.rotation, "x", atk && atk.slice(1) === "L" ? 0 : -0.35, a); lerp(P.rfore.rotation, "x", atk && atk.slice(1) === "R" ? 0 : -0.35, a);
   lerp(P.head.rotation, "y", headY, a);
   lerp(P.root.rotation, "x", rootTilt, 0.08);
-  P.root.position.y = st === "fallen" || st === "recover" ? -P.root.rotation.x * 4 : 0;
+  P.root.position.set(0, X.bob + (st === "fallen" || st === "recover" ? -P.root.rotation.x * 4 : 0), 0);
   // glow + reactor core: power, heat, damage
   const on = S.on !== undefined ? S.on : S.reactorOn, heat = (S.heat || 0) / 100, pw = on ? 1 : (st === "boot" ? 0.4 + 0.6 * Math.abs(Math.sin(t * 6)) : 0.08);
-  const base = S.od ? [1, 0.55, 0.2] : S.vuln ? [0.85, 0.2, 0.25] : [0.18 + heat * 0.8, 0.91 - heat * 0.5, 0.78 - heat * 0.6];
+  const gt = X.glowTint, base = S.od ? [1, 0.55, 0.2] : S.vuln ? [0.85, 0.2, 0.25] : gt ? [Math.min(1, gt[0] + heat * 0.3), gt[1] * (1 - heat * 0.3) + heat * 0.3, gt[2] * (1 - heat * 0.6)] : [0.18 + heat * 0.8, 0.91 - heat * 0.5, 0.78 - heat * 0.6];
   X.glowMat.color.setRGB(base[0] * pw, base[1] * pw, base[2] * pw);
   X.core.material.color.setRGB(base[0] * pw, base[1] * pw, base[2] * pw); X.core.scale.setScalar(0.85 + 0.15 * Math.sin(t * (S.od ? 14 : 4)) * pw + heat * 0.25);
   X.shield.visible = !!S.shield; if(S.shield) X.shield.material.opacity = 0.12 + 0.05 * Math.sin(t * 7);
@@ -280,15 +312,28 @@ export function buildInterior(T, opts = {}){
     const arm = L.armOf(d.part) || (d.kind === "elev" ? L.armOf(L.ELEV[d.elev].part) : null);
     (arm ? arms[arm] : body).add(grp); doors[d.id] = grp;
   }
-  // ladders
+  // service platform lifts (up49): an open shaft frame with rails, a moving deck with a glowing edge and handrails
+  const plats = {};
   { const g = new Geo(), ga = { L: new Geo(), R: new Geo() };
-    for(const ld of L.LADDERS){ const gg = L.armOf(ld.part) ? ga[L.armOf(ld.part)] : g, x = ld.x, z = ld.z;
-      gg.box([x - 0.45, ld.y0, z - 0.05, x - 0.38, ld.y1 + 1.1, z + 0.05], 0x9aa3ad); gg.box([x + 0.38, ld.y0, z - 0.05, x + 0.45, ld.y1 + 1.1, z + 0.05], 0x9aa3ad);
-      for(let y = ld.y0 + 0.3; y < ld.y1 + 0.9; y += 0.4) gg.box([x - 0.4, y, z - 0.03, x + 0.4, y + 0.05, z + 0.03], 0x7b848e);
-      gg.box([x - 0.7, ld.y1 - 0.02, z - 0.7, x + 0.7, ld.y1 + 0.01, z + 0.7], 0x1d2026, { skip: { ny: true } });   // floor hole cover (grating)
-      // a tube round the climb so the in-between hull stays out of sight
-      gg.wall("x", x + 0.7, z - 0.7, z + 0.7, ld.y0 + 2.6, ld.y1 - 0.05, [], 0x23272d, true); gg.wall("x", x - 0.7, z - 0.7, z + 0.7, ld.y0 + 2.6, ld.y1 - 0.05, [], 0x23272d, false);
-      gg.wall("z", z + 0.7, x - 0.7, x + 0.7, ld.y0 + 2.6, ld.y1 - 0.05, [], 0x202429, true); gg.wall("z", z - 0.7, x - 0.7, x + 0.7, ld.y0 + 2.6, ld.y1 - 0.05, [], 0x202429, false); }
+    for(const P of L.PLATS){ const arm = L.armOf(P.part), gg = arm ? ga[arm] : g, x = P.x, z = P.z, h = P.hs + 0.12;
+      // four corner guide rails, from the lower floor to above the upper one
+      for(const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) gg.box([x + sx * h - 0.06, P.y0, z + sz * h - 0.06, x + sx * h + 0.06, P.y1 + 2.4, z + sz * h + 0.06], 0x8a6a2a);
+      // the opening in the upper floor: a yellow-black hazard frame
+      for(let i = 0; i < 8; i++){ const c = i % 2 ? 0x16181c : 0xe0b23a, u = -h + i * h / 4;
+        gg.box([x + u, P.y1 - 0.01, z - h - 0.18, x + u + h / 4, P.y1 + 0.03, z - h], c, { flat: true }); gg.box([x + u, P.y1 - 0.01, z + h, x + u + h / 4, P.y1 + 0.03, z + h + 0.18], c, { flat: true }); }
+      // a mesh tube between the floors so the hull between rooms stays out of sight
+      gg.wall("x", x + h + 0.02, z - h, z + h, P.y0 + 2.6, P.y1 - 0.05, [], 0x23272d, true); gg.wall("x", x - h - 0.02, z - h, z + h, P.y0 + 2.6, P.y1 - 0.05, [], 0x23272d, false);
+      gg.wall("z", z + h + 0.02, x - h, x + h, P.y0 + 2.6, P.y1 - 0.05, [], 0x202429, true); gg.wall("z", z - h - 0.02, x - h, x + h, P.y0 + 2.6, P.y1 - 0.05, [], 0x202429, false);
+      // call buttons at both floors
+      for(const y of [P.y0, P.y1]) gg.box([x + h + 0.05, y + 1.1, z - 0.12, x + h + 0.12, y + 1.35, z + 0.12], 0x2ee8c8, { flat: true });
+      // the moving deck (its own mesh, raised and lowered each frame)
+      const dg = new Geo(), hs = P.hs;
+      dg.box([-hs, -0.12, -hs, hs, 0, hs], 0x5d646e);
+      dg.box([-hs, 0, -hs, hs, 0.03, -hs + 0.08], 0x2ee8c8, { flat: true }); dg.box([-hs, 0, hs - 0.08, hs, 0.03, hs], 0x2ee8c8, { flat: true });
+      dg.box([-hs, 0, -hs, -hs + 0.05, 1.0, -hs + 0.05], 0xc9a24a); dg.box([hs - 0.05, 0, -hs, hs, 1.0, -hs + 0.05], 0xc9a24a); dg.box([-hs, 0.95, -hs, hs, 1.0, -hs + 0.05], 0xc9a24a);
+      const deck = dg.mesh(T, new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff })); deck.position.set(x, P.y0, z); deck.name = "cz_plat_" + P.id;
+      (arm ? arms[arm] : body).add(deck); plats[P.id] = { deck, P };
+    }
     const mt = new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff });
     body.add(g.mesh(T, mt)); arms.L.add(ga.L.mesh(T, mt)); arms.R.add(ga.R.mesh(T, mt)); }
   // stations (seats + consoles) and panels
@@ -324,7 +369,7 @@ export function buildInterior(T, opts = {}){
     mk(1.6, 0.8, -6.38 + 0, 44.2, 6.55, Math.PI);     // reactor station screen
     screen = { cv, tex, ctx: cv.getContext("2d") };
   }
-  return { body, arms, roomMats, roomMesh, lifts, doors, seats, core, screen };
+  return { body, arms, roomMats, roomMesh, lifts, plats, doors, seats, core, screen };
 }
 function face2(e, y){
   const f = e.face, r = f === "+x" || f === "-x" ? [e.z - 1, e.z + 1, y, y + 2.5] : [e.x - 1, e.x + 1, y, y + 2.5];
@@ -350,12 +395,29 @@ function furnish(g, r, lite){
 
 /* ------------------------------------------------------------------ crew avatars */
 export function buildAvatar(T, col){
-  const g = new Geo(); g.box([-0.25, 0.85, -0.15, 0.25, 1.45, 0.15], col); g.box([-0.18, 1.48, -0.16, 0.18, 1.78, 0.16], 0xe8c9a0);
-  g.box([-0.22, 0, -0.12, -0.04, 0.85, 0.12], 0x22252b); g.box([0.04, 0, -0.12, 0.22, 0.85, 0.12], 0x22252b); g.box([-0.19, 1.6, 0.16, 0.19, 1.66, 0.18], 0x2ee8c8, { flat: true });
-  const root = new T.Group(), m = g.mesh(T, new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff })); root.add(m);
-  const arm = s => { const ag = new Geo(); ag.box([-0.07, -0.6, -0.07, 0.07, 0, 0.07], col); const am = ag.mesh(T, m.material); am.position.set(s * 0.32, 1.42, 0); root.add(am); return am; };
-  root.userData = { la: arm(-1), ra: arm(1) };
+  const g = new Geo(); g.box([-0.25, 0, -0.15, 0.25, 0.6, 0.15], col); g.box([-0.18, 0.63, -0.16, 0.18, 0.93, 0.16], 0xe8c9a0);
+  g.box([-0.19, 0.75, 0.16, 0.19, 0.81, 0.18], 0x2ee8c8, { flat: true });
+  const root = new T.Group(), mat = new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff });
+  const upper = g.mesh(T, mat); upper.position.y = 0.85; root.add(upper);     // torso + head pivot at the hips: leans for brace/repair
+  const leg = s => { const lg = new Geo(); lg.box([-0.09, -0.85, -0.12, 0.09, 0, 0.12], 0x22252b); const lm = lg.mesh(T, mat); lm.position.set(s * 0.13, 0.85, 0); root.add(lm); return lm; };
+  const arm = s => { const ag = new Geo(); ag.box([-0.07, -0.6, -0.07, 0.07, 0, 0.07], col); const am = ag.mesh(T, mat); am.position.set(s * 0.32, 0.57, 0); upper.add(am); return am; };
+  root.userData = { la: arm(-1), ra: arm(1), ll: leg(-1), rl: leg(1), upper };
   return root;
+}
+/* pose a crew avatar: walk | seat | repair | panel | brace | idle */
+export function poseAvatar(a, anim, t, seed = 0){
+  const u = a.userData; if(!u || !u.upper) return;
+  let la = 0, ra = 0, ll = 0, rl = 0, lean = 0, dy = 0;
+  const w = Math.sin(t * 8 + seed);
+  if(anim === "walk"){ la = w * 0.6; ra = -w * 0.6; ll = -w * 0.55; rl = w * 0.55; }
+  else if(anim === "seat"){ ll = rl = -1.45; la = -1.1 + Math.sin(t * 6 + seed) * 0.2; ra = -1.1 + Math.cos(t * 5 + seed) * 0.2; dy = -0.35; }
+  else if(anim === "repair"){ lean = 0.55; ll = rl = -0.5; dy = -0.25; la = -1.3 + Math.sin(t * 14 + seed) * 0.35; ra = -1.0 + Math.cos(t * 11 + seed) * 0.3; }
+  else if(anim === "panel"){ la = -1.25 + Math.sin(t * 9 + seed) * 0.12; ra = -1.35 + Math.sin(t * 7 + seed + 1) * 0.15; lean = 0.12; }
+  else if(anim === "brace"){ lean = 0.35; ll = -0.7; rl = -0.4; dy = -0.3; la = -2.2; ra = -2.2; }
+  else { la = Math.sin(t * 1.3 + seed) * 0.06; ra = -la; }
+  u.la.rotation.x = la; u.ra.rotation.x = ra; u.ll.rotation.x = ll; u.rl.rotation.x = rl; u.upper.rotation.x = lean;
+  u.upper.position.y = 0.85 + dy * 0.6; u.ll.position.y = u.rl.position.y = 0.85 + dy * 0.6;
+  a.userData.anim = anim;
 }
 
 /* ------------------------------------------------------------------ hangar + seal stones */
@@ -373,15 +435,29 @@ export function buildHangar(T, M0, site, groundAt){
   for(let y = top - 85; y < top; y += 12) pit.box([-pw + 0.1, y, -pd + 0.1, pw - 0.1, y + 0.3, -pd + 0.4], 0xffb44a, { flat: true });
   const root = new T.Group(); root.position.set(site.x, 0, site.z); root.rotation.y = site.yaw || 0;
   root.add(g.mesh(T, M0.toon)); const pm = pit.mesh(T, new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff })); root.add(pm);
-  const door = (s) => { const d = new Geo(); d.box([0, -1.2, -pd, s * pw, 0, pd], 0x55595f); d.box([s * 2, 0, -pd + 2, s * (pw - 2), 0.08, -pd + 3], 0xc9a24a, { flat: true }); for(let z = -pd + 6; z < pd; z += 6) d.box([0, 0, z - 0.3, s * pw, 0.1, z + 0.3], 0x3a3d42, { flat: true });
-    const m = d.mesh(T, M0.toon); m.position.set(0, top + 0.02, 0); root.add(m); return m; };
+  // the hatch (up49): two heavy split doors raised above the pad, yellow-black hazard bands along the seam, a raised rim
+  // round the opening, a glow strip on the seam that lights up when they unlock. They slide apart over the pad.
+  const rim = new Geo(); rim.box([-pw - 1.2, top, -pd - 1.2, pw + 1.2, top + 0.5, -pd], 0x2b2e33); rim.box([-pw - 1.2, top, pd, pw + 1.2, top + 0.5, pd + 1.2], 0x2b2e33);
+  rim.box([-pw - 1.2, top, -pd, -pw, top + 0.5, pd], 0x2b2e33); rim.box([pw, top, -pd, pw + 1.2, top + 0.5, pd], 0x2b2e33);
+  for(let i = 0; i < 26; i++){ const x = -pw + i * pw * 2 / 26; rim.box([x, top + 0.5, -pd - 1.2, x + pw / 26, top + 0.53, -pd], i % 2 ? 0x16181c : 0xe0b23a, { flat: true }); rim.box([x, top + 0.5, pd, x + pw / 26, top + 0.53, pd + 1.2], i % 2 ? 0x16181c : 0xe0b23a, { flat: true }); }
+  root.add(rim.mesh(T, M0.toon));
+  const door = (s) => { const d = new Geo(); d.box([0, -1.6, -pd, s * pw, 0, pd], 0x4c5057);
+    for(let z = -pd; z < pd; z += 4){ const k = Math.round((z + pd) / 4) % 2; d.box([0, 0, z, s * 2.2, 0.06, z + 4], k ? 0x16181c : 0xe0b23a, { flat: true }); }   // hazard band on the seam
+    d.box([s * 4, 0, -pd + 2, s * (pw - 2), 0.08, -pd + 3], 0xc9a24a, { flat: true }); d.box([s * 4, 0, pd - 3, s * (pw - 2), 0.08, pd - 2], 0xc9a24a, { flat: true });
+    for(let z = -pd + 6; z < pd; z += 6) d.box([s * 3, 0, z - 0.3, s * pw, 0.12, z + 0.3], 0x34373d, { flat: true });
+    d.box([s * (pw * 0.5 - 3), 0, -3, s * (pw * 0.5 + 3), 0.4, 3], 0x3a3d42);   // hinge housing
+    const m = d.mesh(T, M0.toon); m.position.set(0, top + 0.55, 0); m.name = "cz_hatch_" + (s < 0 ? "L" : "R"); root.add(m); return m; };
   const dl = door(-1), dr = door(1);
+  const seam = new T.Mesh(new T.BoxGeometry(0.5, 0.1, pd * 2), new T.MeshBasicMaterial({ color: 0x331a08 })); seam.position.set(0, top + 0.6, 0); root.add(seam);
+  // lights down the pit walls, dark until the hatch opens
+  const pitLights = new Geo(); for(let y = top - 78; y < top - 2; y += 9) for(const x of [-pw + 0.15, pw - 0.15]) pitLights.box([x - 0.1, y, -pd + 3, x + 0.1, y + 0.6, pd - 3], 0xffffff, { flat: true });
+  const pitLightMat = new T.MeshBasicMaterial({ vertexColors: true, color: 0x222222 }); root.add(pitLights.mesh(T, pitLightMat));
   const plat = new Geo(); plat.box([-22, -1.5, -18, 22, 0, 18], 0x5b6068); plat.box([-22, 0, -18, 22, 0.08, -16.5], 0xffb44a, { flat: true });
   const platform = plat.mesh(T, M0.toon); platform.position.y = top - 80; root.add(platform);
   const term = new Geo(); term.box([-1.2, top, hd + 2, 1.2, top + 2.6, hd + 3.4], 0x2c3036); term.box([-0.9, top + 1.6, hd + 1.98, 0.9, top + 2.4, hd + 2.0], 0x2ee8c8, { flat: true });
   const tm = term.mesh(T, new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff })); root.add(tm);
   const lights = []; for(const [x, z] of [[-hw + 3, -hd + 3], [hw - 3, -hd + 3], [-hw + 3, hd - 3], [hw - 3, hd - 3]]){ const m = new T.Mesh(new T.SphereGeometry(1.1, 8, 6), new T.MeshBasicMaterial({ color: 0x552222 })); m.position.set(x, top + 14.8, z); root.add(m); lights.push(m); }
-  return { root, dl, dr, platform, pit: pm, lights, terminal: tm, top, pw, pd, termLocal: [0, top, hd + 2.7] };
+  return { root, dl, dr, seam, pitLightMat, platform, pit: pm, lights, terminal: tm, top, pw, pd, doorY: top + 0.55, termLocal: [0, top, hd + 2.7] };
 }
 export function buildSeal(T, glyph){
   const g = new Geo(); g.box([-1.2, 0, -1.2, 1.2, 3.6, 1.2], 0x50545a); g.box([-1.5, 0, -1.5, 1.5, 0.5, 1.5], 0x3a3d42);

@@ -1,4 +1,5 @@
-/* colossus.js (up41b): SECRET COLOSSUS PROJECT, the TETSUGAMI (鉄神, "iron god"). Non-canon giant mech for the SHINOBI open world.
+/* colossus.js (up41b, up49: chakra-powered frame, command bar, chase cam, service platforms, deck hands, paint schemes,
+   a hangar floor you can't fall through, cleared trees, a hatch you see open and close): SECRET COLOSSUS PROJECT, the TETSUGAMI (鉄神, "iron god"). Non-canon giant mech for the SHINOBI open world.
    It is absent from Soul Society: hidden, paused and unreachable there and while the game is entering it (same test as game.js slBwMB).
    Entry point, loaded by index.html (<script type="module" src="colossus.js?v=...">). No game.js edits: it hooks the game from outside,
    the way summon2.js does, on the live objects window.SL exposes:
@@ -10,16 +11,19 @@
      - the game's toast bus, its menu header (a "Colossus" button) and its touch input (all its buttons feed the mech).
    Pieces:  colossus_lay.js  interior layout + walker      colossus_core.js  the simulation (mech, crew, AI, arms, damage, net)
             colossus_nav.js  AI crew walking               colossus_gfx.js   models, interior, hangar, effects
-            colossus_ui.js   HUD, touch buttons, sound
+            colossus_ui.js   HUD, touch buttons, sound, command bar
+            colossus_site.js the hangar in the world (tree clearing, floors, aboard HUD)   colossus_cmd.js  command bar parser
    Off switch: window.__slColossus = false, or localStorage slColossus = "0".
    Saves only under profile.colossus (and a localStorage mirror "slColossus_v1"); never touches anything else. */
-import * as L from "./colossus_lay.js?v=up41b";
-import * as C from "./colossus_core.js?v=up41b";
-import * as N from "./colossus_nav.js?v=up41b";
-import * as G from "./colossus_gfx.js?v=up41b";
-import * as U from "./colossus_ui.js?v=up41b";
+import * as L from "./colossus_lay.js?v=up49";
+import * as C from "./colossus_core.js?v=up49";
+import * as N from "./colossus_nav.js?v=up49";
+import * as G from "./colossus_gfx.js?v=up49";
+import * as U from "./colossus_ui.js?v=up49";
+import * as ST from "./colossus_site.js?v=up49";
+import * as K from "./colossus_cmd.js?v=up49";
 
-export const BUILD = "up41b";
+export const BUILD = "up49";
 /* the hidden hangar, on real Shinobi terrain, checked by up41/test/site_check.mjs (villages, Leaf wall, exam arenas, map spots,
    camps, summon quiet zones, Eye Lineage sites, sage pond, wai sites, lore mission spots, flat dry apron, road access) */
 export const SITE = { x: 2850, z: -2450, yaw: 0, world: "shinobi", r: 140, region: "Duskpine Forest" };
@@ -27,6 +31,12 @@ export const SEAL_A0 = 0.098;
 export const SEAL_GLYPHS = ["鉄", "巨", "神", "兵"];
 export const SEAL_POS = [230, 250, 240, 260].map((r, i) => [SEAL_A0 + i * Math.PI / 2, r]).map(([a, r], i) => ({ id: "seal" + i, glyph: SEAL_GLYPHS[i], x: SITE.x + Math.sin(a) * r, z: SITE.z + Math.cos(a) * r }));
 const SAVE_KEY = "colossus", LS_KEY = "slColossus_v1";
+/* the end of the Duskpine Trail: the hangar's entrance path is kept clear from the terminal side of the pad to here */
+export const TRAIL_END = [2560, -2580];
+export const ZONE = ST.makeZone(SITE, SEAL_POS, TRAIL_END);
+/* the hangar hatch timeline (seconds): unlock, doors slide, the lift rises, settle */
+export const SEQ = { unlock: 1, doors: 3, rise: 6, settle: 2 };
+SEQ.open = SEQ.unlock + SEQ.doors; SEQ.top = SEQ.open + SEQ.rise; SEQ.len = SEQ.top + SEQ.settle;
 
 export function enabled(){
   try{ if(typeof window !== "undefined" && window.__slColossus === false) return false; }catch(e){}
@@ -88,8 +98,20 @@ export function shinobiHost(SL, ctx){
     toast(text){ try{ ctx.bus.emit("toast", { text: "🤖 " + text, quiet: true }); }catch(e){ try{ U.msg(text); }catch(e2){} } },
     save(){ try{ window.__SL2saveProfile && window.__SL2saveProfile(); }catch(e){} },
     enemies: () => g.enemies || [], game: () => g, applyHit: (e, t) => (SL.applyHit ? SL.applyHit(e, t) : ctx.applyHit(g, e, t)),
-    state: { active: false, camOv: null }, app: { get profile(){ return SL.profile; } }
+    state: { active: false, camOv: null }, app: { get profile(){ return SL.profile; } }, TER: ctx.TER || null
   };
+}
+
+/* the chase camera (pure): well behind and above the frame so the whole Colossus is on screen, pushed up out of the
+   terrain (camera point and the line to the target), farther in a portrait phone screen. Returns { pos, look, d }. */
+export const CHASE = { d: 150, h: 64, armD: 46, armH: 16, portrait: 1.3, clear: 6 };
+export function chaseCam(tx, ty, tz, yaw, arm, ground, portrait){
+  const d = (arm ? CHASE.armD : CHASE.d) * (portrait ? CHASE.portrait : 1), hgt = (arm ? CHASE.armH : CHASE.h) * (portrait ? 1.15 : 1);
+  const px = tx - Math.sin(yaw) * d, pz = tz - Math.cos(yaw) * d; let py = ty + hgt;
+  const look = [tx + Math.sin(yaw) * 30, ty + (arm ? 0 : -10), tz + Math.cos(yaw) * 30];
+  if(ground){ for(let i = 1; i <= 6; i++){ const k = i / 6, x = tx + (px - tx) * k, z = tz + (pz - tz) * k, y = ty + (py - ty) * k, g = ground(x, z) + CHASE.clear;
+      if(Number.isFinite(g) && y < g) py += (g - y) / k; } const g0 = ground(px, pz) + CHASE.clear; if(Number.isFinite(g0) && py < g0) py = g0; }
+  return { pos: [px, py, pz], look, d };
 }
 
 /* ------------------------------------------------------------------ the runtime (one per page) */
@@ -98,7 +120,7 @@ export function create(api, env = {}){
   const T = api.T3, R = {
     api, env, M: null, X: null, I: null, H: null, seals: [], fx: null, hud: null, touch: null, snd: new U.Sound(), mats: null,
     me: { where: "out", W: null, on: null, focus: null, view: "cock", yaw: 0, pitch: -0.15, holdE: 0, req: null, repair: null, shake: 0, cmdSeq: 0, q: [], call: null, callSeq: 0 },
-    save: null, seq: null, built: false, inBuilt: false, remotes: new Map(), seen: {}, evN: 0, t: 0, saveT: 0, hintT: 0, lastSync: 0, crewAv: new Map(), foeW: new WeakMap(), foeN: 0, pad: null, hooks: false
+    save: null, seq: null, built: false, hatch: { open: 0, plat: 0, closing: 0 }, F: null, sweepT: 0, swept: 0, paint: G.loadPaint(), cmd: null, bubbles: new Map(), camS: null, inBuilt: false, remotes: new Map(), seen: {}, evN: 0, t: 0, saveT: 0, hintT: 0, lastSync: 0, crewAv: new Map(), foeW: new WeakMap(), foeN: 0, pad: null, hooks: false
   };
   const prof = () => (env.profile ? env.profile() : api.app && api.app.profile) || null;
   const myId = () => { try{ const mp = env.mp ? env.mp() : (window.SL && window.SL.game && window.SL.game.mp); return mp && mp.real ? mp.real.id : mp && mp.id || "solo"; }catch(e){ return "solo"; } };
@@ -128,8 +150,20 @@ export function create(api, env = {}){
     let top = -1e9; for(let a = 0; a < 16; a++) for(const r of [0, 20, 40]){ const x = SITE.x + Math.sin(a / 16 * Math.PI * 2) * r, z = SITE.z + Math.cos(a / 16 * Math.PI * 2) * r; top = Math.max(top, terrain(x, z)); }
     R.pad = top + 0.4;
     R.H = G.buildHangar(T, R.mats, { x: SITE.x, z: SITE.z, yaw: SITE.yaw, pad: R.pad }, terrain); api.scene.add(R.H.root);
+    R.hatch = { open: 0, plat: 0, closing: 0, unlock: 0 };
     R.seals = SEAL_POS.map(s => { const m = G.buildSeal(T, s.glyph); m.position.set(s.x, terrain(s.x, s.z), s.z); api.scene.add(m); return { ...s, m }; });
     R.fx = G.buildFx(T, api.scene, !!api.lite);
+    // up49: a solid floor over the whole pad (the game's own ground now stands on it), solid pylons / terminal / seal stones,
+    // and the trees, bushes and rocks cleared off the pad, its entrance path and round the seals
+    R.TER = api.TER || env.TER || null;
+    R.F = ST.addFloors(R.TER, ZONE, R.pad, ST.solidsFor(ZONE, SEAL_POS));
+    R.sweep(true);
+  };
+  R.sweep = (force) => {
+    const root = api.sceneRoot ? api.sceneRoot() : api.scene; let n = 0;
+    try{ n += ST.sweepInstances(root, ZONE, { force: !!force }); }catch(e){}
+    try{ n += ST.sweepColliders(R.TER, ZONE, R.F ? new Set(R.F.cols) : null); }catch(e){}
+    R.swept += n; return n;
   };
   R.termWorld = () => { const c = Math.cos(SITE.yaw), s = Math.sin(SITE.yaw), p = R.H.termLocal; return [SITE.x + p[0] * c + p[2] * s, R.pad, SITE.z - p[0] * s + p[2] * c]; };
   R.ensureMech = () => {
@@ -137,10 +171,17 @@ export function create(api, env = {}){
     R.M = C.makeMech({ owner: myId(), x: SITE.x, z: SITE.z, yaw: SITE.yaw + Math.PI, state: "dormant" });
     C.applySave(R.M, R.save); R.M.y = R.ground(R.M.x, R.M.z);
     if(!R.save.deployed){ R.M.x = SITE.x; R.M.z = SITE.z; R.M.yaw = SITE.yaw + Math.PI; }
-    R.mats = R.mats || G.mats(T); R.X = G.buildExterior(T, R.mats); api.scene.add(R.X.root);
+    R.mats = R.mats || G.mats(T); R.X = G.buildExterior(T, R.mats, R.paint); api.scene.add(R.X.root);
     for(const s of ["L", "R"]) api.scene.add(R.X.rigs[s].rig);
     R.X.root.visible = !!R.save.deployed;
     return R.M;
+  };
+  /* paint schemes: rebuild the exterior (arms re-dock to it on the next frame) */
+  R.setPaint = (id) => {
+    if(!G.PAINTS[id]) return false; R.paint = id; G.savePaint(id);
+    if(R.X){ const vis = R.X.root.visible; api.scene.remove(R.X.root); for(const s of ["L", "R"]) api.scene.remove(R.X.rigs[s].rig);
+      R.X = G.buildExterior(T, R.mats || (R.mats = G.mats(T)), id); api.scene.add(R.X.root); for(const s of ["L", "R"]) api.scene.add(R.X.rigs[s].rig); R.X.root.visible = vis; }
+    toast("Paint: " + G.PAINTS[id].name); return true;
   };
   R.buildInside = () => {
     if(R.inBuilt) return; R.inBuilt = true;
@@ -219,7 +260,7 @@ export function create(api, env = {}){
   R.board = (on, side) => {
     R.buildInside();
     R.me.where = "in"; R.me.on = on; R.me.W = L.makeWalker(side === "L" ? "lfoot" : "rfoot", { yaw: Math.PI }); R.me.W.yaw = 0; R.me.yaw = 0; R.me.pitch = -0.1;
-    R.me.focus = null; R.anchor.visible = true; R.hud.show(true); R.touchShow();
+    R.me.focus = null; R.anchor.visible = true; R.hud.show(true); R.touchShow(); R.aboard(true);
     const P = api.player; if(P){ P.__czLock = true; P.vy = 0; } R.showPlayer(false);
     R.snd.door(); toast("Aboard the TETSUGAMI · walk to the Command Center (spine lift, hip deck) · H for help");
     if(!R.save.ever){ R.save.ever = true; R.persist(); }
@@ -232,11 +273,43 @@ export function create(api, env = {}){
     const arm = R.me.W && L.armOfRoom(R.me.W.room);
     if(arm && R.me.on === "own" && R.M && R.M.arms[arm].state !== "docked"){ const A = R.M.arms[arm]; out = [A.x + 6, R.ground(A.x + 6, A.z), A.z]; }
     R.me.where = "out"; R.me.on = null; R.me.W = null; R.me.req = null; R.me.focus = null; R.me.repair = null;
-    if(R.anchor) R.anchor.visible = false; R.hud && R.hud.show(false); R.touch && R.touch.show(false);
+    if(R.anchor) R.anchor.visible = false; R.hud && R.hud.show(false); R.touch && R.touch.show(false); R.aboard(false);
+    if(R.M && R.me.wasOwn){ R.M.ck = null; } R.me.wasOwn = false;
     R.showPlayer(true);
     if(P){ P.__czLock = false; P.vy = 0; if(out && P.pos){ P.pos.x = out[0]; P.pos.z = out[2]; P.pos.y = R.ground(out[0], out[2]) + 0.2; } }
-    api.state && (api.state.camOv = null); R.restoreNear(); R.snd.stopHum(); if(why) toast(why);
+    api.state && (api.state.camOv = null); R.restoreNear(); R.restoreFog(); R.snd.stopHum(); if(why) toast(why);
     R.persist();
+  };
+  /* aboard: the game's jutsu bar, powers bar and combat buttons hide; the command bar shows */
+  R.aboard = (on) => {
+    try{ ST.aboard(on, env.doc || null); }catch(e){}
+    if(on && !R.cmd && typeof document !== "undefined"){ try{ R.cmd = new U.CmdBar(t => R.command(t)); }catch(e){} }
+    if(R.cmd) R.cmd.show(!!on);
+    if(on) R.keys();
+  };
+  /* Enter (outside the box) opens the command bar while you are aboard; while it has focus no key reaches the game */
+  R.keys = () => {
+    if(R.keysOn || typeof window === "undefined" || !window.addEventListener) return; R.keysOn = true;
+    const onKey = e => {
+      if(R.me.where !== "in" || !R.cmd || !R.cmd.on) return;
+      if(R.cmd.focused()){ if(e.target !== R.cmd.inp){ e.stopPropagation(); e.stopImmediatePropagation && e.stopImmediatePropagation(); } return; }
+      if(e.type === "keydown" && (e.key === "Enter" || e.key === "/") && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || ""))){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation && e.stopImmediatePropagation(); R.cmd.focus(); }
+    };
+    R.onKey = onKey; window.addEventListener("keydown", onKey, true); window.addEventListener("keyup", onKey, true);
+  };
+  /* a typed command: the frame (or the crew) answers in the log */
+  R.command = (text) => {
+    const hud = R.hud; hud && hud.say("You", text);
+    if(R.me.where !== "in"){ return null; }
+    const own = R.me.on === "own" ? R.M : null;
+    const P = K.parse(text);
+    if(!own){ const r = { who: "TETSUGAMI", text: "Only the owner's crew can give me orders. Ask " + ((R.remotes.get(R.me.on) || {}).name || "the owner") + ".", ok: false }; hud && hud.say(r.who, r.text); return r; }
+    const pp = api.player && api.player.pos;
+    const r = K.exec(own, P.intent, P.arg, { W: R.W, ownerPos: R.me.where === "in" ? null : pp ? [pp.x, pp.y, pp.z] : null, site: [SITE.x, SITE.z], leave: () => R.leave("You step out through the heel hatch.") });
+    if(r && r.text) hud && hud.say(r.who, r.text);
+    if(r && r.ok) R.snd.beep();
+    R.lastCmd = { text, intent: P.intent, reply: r };
+    return r;
   };
   R.touchShow = () => { if(!R.touch) return; const touch = !!(window.SL && window.SL.isTouch) || env.touch; R.touch.show(touch && R.me.where === "in"); };
 
@@ -249,6 +322,14 @@ export function create(api, env = {}){
     const P = api.player, pp = P && P.pos;
     // multiplayer: keep syncing while a Colossus matters here
     R.net(dt);
+    // the pilot's chakra powers your own frame while you are aboard (read fresh every frame: the game's own regen flows in)
+    R.ckIn(P);
+    // knocked out while aboard (a scripted death, a debug kill): out you go, the HUD comes back
+    if(R.me.where === "in" && P && (P.dead || (Number.isFinite(P.hp) && P.hp <= 0))) R.leave("You were thrown from the Colossus.");
+    // the hangar: never under the floor, trees kept off it as the forest streams back in
+    if(pp && R.me.where !== "in" && R.pad != null){ if(ST.catchFall(ZONE, R.pad, P)) R.caught = (R.caught || 0) + 1; }
+    if(pp && (R.sweepT -= dt) <= 0){ R.sweepT = 1.5; if(Math.hypot(pp.x - SITE.x, pp.z - SITE.z) < 900) R.sweep(false); }
+    R.stepHatch(dt);
     if(R.me.where === "in"){
       const t = R.touch ? R.touch.take() : { pressed: {}, held: {} };
       const inp = { move: { ...m.move }, look: { ...m.look }, pressed: { ...(m.pressed || {}), ...t.pressed }, held: { ...(m.held || {}), ...t.held } };
@@ -266,12 +347,24 @@ export function create(api, env = {}){
     if(R.M && (R.save.deployed || R.seq)){
       const ctx = { ownerOutside: R.me.where !== "in", ownerPos: pp ? [pp.x, pp.y, pp.z] : null, pilotOverride: !!(R.M.st.pilot.who && R.M.st.pilot.who.k !== "ai") };
       C.crewFill(R.M); C.step(R.M, dt, R.W); C.stepCrew(R.M, dt, R.W, ctx);
-      const near = L.nearDoorFn([...(R.me.on === "own" && R.me.W ? [R.me.W] : []), ...R.M.crew.map(c => c.W), ...R.remoteCrewWalkers()]);
+      const near = L.nearDoorFn([...(R.me.on === "own" && R.me.W ? [R.me.W] : []), ...R.M.crew.map(c => c.W), ...(R.M.hands || []).map(c => c.W), ...R.remoteCrewWalkers()]);
       L.stepInterior(R.M.I, dt, near);
       R.events();
       R.saveT -= dt; if(R.saveT <= 0){ R.saveT = 20; R.persist(); }
     }
     if(R.seq) R.stepSeq(dt);
+    R.ckOut(P);
+  };
+  R.ckIn = (P) => {
+    const M = R.M; if(!M) return;
+    if(R.me.where === "in" && R.me.on === "own" && P && Number.isFinite(P.maxChakra) && P.maxChakra > 0){
+      const cur = Number.isFinite(P.chakra) ? P.chakra : P.maxChakra; M.ck = { cur, max: P.maxChakra, in: cur }; R.me.wasOwn = true;
+    } else if(M.ck && R.me.where !== "in"){ M.ck = null; }
+  };
+  R.ckOut = (P) => {
+    const M = R.M; if(!M || !M.ck || !P || !Number.isFinite(M.ck.in)) return;
+    const spent = M.ck.in - M.ck.cur; if(spent > 0 && Number.isFinite(P.chakra)) P.chakra = Math.max(0, P.chakra - spent);
+    M.ck.in = M.ck.cur;
   };
   R.remoteCrewWalkers = () => { const out = []; for(const r of R.crewIn()) out.push(r.W); return out; };
   R.crewIn = () => { const out = []; const mp = R.mp(); if(!mp || !R.M) return out; for(const [id, r] of mp.remotes){ const c = r.vx && r.vx.cr && C.decodeCrew(r.vx.cr); if(c && c.m === R.M.owner && c.w && c.w.length >= 3) out.push({ id, name: r.s && r.s.name || "Player", W: { p: c.w.slice(0, 3), yaw: c.w[3] || 0, mode: c.st && R.M.st[c.st] && R.M.st[c.st].who && R.M.st[c.st].who.id === id ? "seat" : "walk", room: c.rm } }); } return out; };
@@ -280,6 +373,7 @@ export function create(api, env = {}){
   R.outside = (dt, m, pp) => {
     let prompt = "";
     const dS = Math.hypot(pp.x - SITE.x, pp.z - SITE.z), pressed = m.pressed || {};
+    if(R.seq && R.seq.cine && R.seq.t > 1 && (pressed.interact || pressed.jump)){ R.seq.cine = false; R.camS = null; api.state && (api.state.camOv = null); }
     if(dS < 170 && !R.save.unlocked && (R.hintT -= dt) <= 0){ R.hintT = 1e9; toast("A low mechanical hum rises from beneath the ground…", 5000); R.snd.tone("sine", 55, 50, 3, 0.08); }
     // seals
     for(const s of R.seals){
@@ -322,17 +416,67 @@ export function create(api, env = {}){
   R.deploy = () => {
     R.ensureMech(); const M = R.M;
     M.x = SITE.x; M.z = SITE.z; M.yaw = SITE.yaw + Math.PI; M.state = "dormant"; M.lift = -80; M.y = R.pad;
-    R.X.root.visible = true; R.seq = { t: 0, len: 10 }; R.snd.alarm(); R.snd.tone("sawtooth", 50, 40, 9, 0.05); toast("HANGAR OPENING", 3000);
+    R.X.root.visible = true; R.seq = { t: 0, len: SEQ.len, door: 0, cine: true, log: [] }; R.snd.alarm(); toast("HANGAR OPENING", 3000);
+    // nobody stands on the hatch while it opens: step them back to the terminal
+    const P = api.player, pp = P && P.pos; if(pp && R.H && R.inPit(pp.x, pp.z, 3)){ const tw = R.termWorld(); pp.x = tw[0]; pp.z = tw[2] + 3; pp.y = R.pad + 0.1; }
+  };
+  R.inPit = (x, z, m = 0) => { if(!R.H) return false; const lx = x - SITE.x, lz = z - SITE.z, c = Math.cos(SITE.yaw), s = Math.sin(SITE.yaw), u = lx * c - lz * s, v = lx * s + lz * c; return Math.abs(u) < R.H.pw + m && Math.abs(v) < R.H.pd + m; };
+  /* the hatch meshes follow R.hatch: open (0 closed .. 1 fully apart), plat (0 down in the pit .. 1 at the pad) */
+  R.applyHatch = () => {
+    const H = R.H, h = R.hatch; if(!H) return;
+    const crack = h.unlock ? Math.min(1, h.unlock) * 0.35 : 0;
+    H.dl.position.x = -h.open * (H.pw + 1); H.dr.position.x = h.open * (H.pw + 1);
+    H.dl.position.y = H.dr.position.y = crack * (1 - h.open);
+    H.platform.position.y = H.top - 80 * (1 - h.plat) - 0.02;
+    const lit = h.open > 0.01 || h.unlock > 0;
+    H.seam && H.seam.material.color.setHex(lit ? (Math.sin(R.t * 10) > 0 ? 0xffa030 : 0x803808) : 0x331a08);
+    H.pitLightMat && H.pitLightMat.color.setHex(h.open > 0.05 ? 0xffd890 : 0x222222);
   };
   R.stepSeq = (dt) => {
-    const S = R.seq, M = R.M, H = R.H; S.t += dt;
-    const door = Math.min(1, S.t / 3); H.dl.position.x = -door * H.pw; H.dr.position.x = door * H.pw;
-    const k = Math.max(0, Math.min(1, (S.t - 3) / 6)), e = k * k * (3 - 2 * k);
-    M.lift = -80 * (1 - e); H.platform.position.y = H.top - 80 * (1 - e) - 0.02;
+    const S = R.seq, M = R.M, H = R.H, h = R.hatch; S.t += dt;
+    const sm = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+    h.unlock = Math.min(1, S.t / SEQ.unlock);
+    const was = h.open; h.open = sm((S.t - SEQ.unlock) / SEQ.doors); S.door = h.open;
+    if(was <= 0 && h.open > 0){ R.snd.hydraulic(); R.snd.tone("sawtooth", 46, 38, SEQ.doors, 0.06); }
+    const e = sm((S.t - SEQ.open) / SEQ.rise);
+    M.lift = -80 * (1 - e); h.plat = e;
+    S.log.push([S.t, h.open, M.lift]); if(S.log.length > 2000) S.log.shift();
     for(const l of H.lights) l.material.color.setHex(Math.sin(S.t * 8) > 0 ? 0xff2a2a : 0x551111);
-    if(Math.floor(S.t * 2) !== Math.floor((S.t - dt) * 2)) R.snd.alarm();
-    if(R.fx && S.t > 3 && S.t < 9 && Math.random() < dt * 8) R.fx.smoke(SITE.x + (Math.random() - 0.5) * 40, R.pad, SITE.z + (Math.random() - 0.5) * 30, 2);
-    if(S.t >= S.len){ R.seq = null; M.lift = 0; R.save.deployed = true; M.x = SITE.x; M.z = SITE.z; R.persist(); for(const l of H.lights) l.material.color.setHex(0x22aa55); toast("The TETSUGAMI stands in the open. Board it through a heel hatch.", 5000); }
+    if(Math.floor(S.t * 2) !== Math.floor((S.t - dt) * 2) && S.t < SEQ.top) R.snd.alarm();
+    if(R.fx){
+      // dust blown out of the seam while the doors part, then smoke round the rising lift
+      if(h.open > 0 && h.open < 1 && Math.random() < dt * 30){ const c = Math.cos(SITE.yaw), s = Math.sin(SITE.yaw), u = (Math.random() < 0.5 ? -1 : 1) * (h.open * (H.pw + 1)), v = (Math.random() - 0.5) * H.pd * 2;
+        R.fx.smoke(SITE.x + u * c + v * s, R.pad + 0.6, SITE.z - u * s + v * c, 2); }
+      if(S.t > SEQ.open && S.t < SEQ.top && Math.random() < dt * 10) R.fx.smoke(SITE.x + (Math.random() - 0.5) * 50, R.pad, SITE.z + (Math.random() - 0.5) * 40, 2);
+    }
+    if(S.t >= S.len){ R.seq = null; M.lift = 0; h.plat = 1; h.open = 1; h.unlock = 0; R.save.deployed = true; M.x = SITE.x; M.z = SITE.z; R.persist(); for(const l of H.lights) l.material.color.setHex(0x22aa55); api.state && (api.state.camOv = null); toast("The TETSUGAMI stands in the open. Board it through a heel hatch.", 5000); }
+    R.applyHatch();
+  };
+  /* after the launch: once the Colossus walks off the lift, the platform sinks and the doors close behind it */
+  R.stepHatch = (dt) => {
+    if(R.seq || !R.H) return; const h = R.hatch, M = R.M;
+    const away = !M || !R.save.deployed || Math.hypot(M.x - SITE.x, M.z - SITE.z) > ST.PAD.hd - 4;
+    if(away && (h.open > 0 || h.plat > 0)){
+      if(!h.closing){ h.closing = 1; R.snd.hydraulic(); R.snd.alarm(); }
+      if(h.plat > 0) h.plat = Math.max(0, h.plat - dt / 2);              // the lift goes back down first
+      else { h.open = Math.max(0, h.open - dt / 2.5); if(R.fx && h.open > 0 && Math.random() < dt * 20) R.fx.smoke(SITE.x, R.pad + 0.6, SITE.z + (Math.random() - 0.5) * R.H.pd * 2, 1); }
+      for(const l of R.H.lights) l.material.color.setHex(h.open > 0 && Math.sin(R.t * 8) > 0 ? 0xffa020 : 0x22aa55);
+      if(h.open <= 0 && h.plat <= 0){ h.closing = 0; R.snd.door(); }
+      R.applyHatch();
+    }
+  };
+  /* the launch camera: from above the terminal, so you watch the hatch split and the Colossus rise through it */
+  R.seqCamera = (cam) => {
+    const S = R.seq, P = api.player && api.player.pos; if(!S || !S.cine || !P || R.me.where === "in" || !R.H) return false;
+    if(Math.hypot(P.x - SITE.x, P.z - SITE.z) > 320) return false;
+    const c = Math.cos(SITE.yaw), s = Math.sin(SITE.yaw), W = (u, y, v) => [SITE.x + u * c + v * s, y, SITE.z - u * s + v * c];
+    const k = Math.max(0, Math.min(1, (S.t - SEQ.open) / SEQ.rise)), top = R.pad;
+    const pos = W(10 * k, top + 34 - 6 * k, ST.PAD.hd + 46 + 20 * k), look = W(0, top + Math.max(0, 40 + R.M.lift) * (k > 0 ? 1 : 0), -4 * (1 - k));
+    const prev = R.camS || pos.concat(look), a = 0.12;
+    const cur = prev.map((v, i) => v + ((pos.concat(look))[i] - v) * a); R.camS = cur;
+    cam.position.set(cur[0], cur[1], cur[2]); cam.lookAt(cur[3], cur[4], cur[5]);
+    api.state && (api.state.camOv = [[cur[0], cur[1], cur[2]], [cur[3], cur[4], cur[5]]]);
+    return true;
   };
 
   /* ---------------------------------------------------------------- inside */
@@ -368,7 +512,7 @@ export function create(api, env = {}){
     if(near.kind === "station"){
       if(M){ const r = C.takeStation(M, near.id, { k: "me", id: myId(), name: myName() }); if(r.ok){ L.sit(W, near.id); R.snd.beep(); me.focus = near.id; if(near.id === "pilot" && M.state === "dormant"){ C.startBoot(M); R.snd.startup(); } } else toast("Station " + L.STATION[near.id].short + ": " + r.why); }
       else if(rem){ me.req = near.id; rem.reqT = R.t; toast("Requesting " + L.STATION[near.id].name + "…", 1500); }
-    } else if(near.kind === "ladder"){ L.grabLadder(W, near.id); }
+    } else if(near.kind === "plat"){ const r = L.boardPlat(W, I, near.id); if(r === "ride"){ R.snd.hydraulic(); } else if(r === "called"){ R.snd.beep(); toast("Service lift called · " + L.PLAT[near.id].name, 1400); } }
     else if(near.kind === "hatch"){ R.leave(); }
     else if(near.kind === "call"){ R.callLift(near.id, near.stop); }
     else if(near.kind === "car"){ const s = I.elevs[near.id], e = L.ELEV[near.id]; R.callLift(near.id, (s.at + 1) % e.stops.length); toast("Lift → " + e.stops[(s.at + 1) % e.stops.length].name, 1200); }
@@ -438,7 +582,7 @@ export function create(api, env = {}){
         case "abil": if(e.id === "cannon") R.snd.charge(); if(e.id === "rocket" || e.id === "launch") R.snd.launch(); if(e.id === "shield" || e.id === "overdrive") R.snd.announce(); R.hud && R.hud.say("TETSUGAMI", C.ABIL[e.id].name); break;
         case "deny": break;
         case "alert": if(e.lvl >= 2) R.snd.alarm(); break;
-        case "say": R.hud && R.hud.say(e.who, e.text); break;
+        case "say": R.hud && R.hud.say(e.who, e.text); R.bubbles.set(e.who, { text: e.text, t: R.t }); break;
         case "boot": R.snd.announce(); break;
         case "online": R.snd.announce(); R.hud && R.hud.say("TETSUGAMI", "All systems online. Crew, to your stations."); break;
         case "shutdown": R.snd.shutdown(); break;
@@ -465,6 +609,7 @@ export function create(api, env = {}){
       if(R.fx && Math.random() < 0.3) for(const s of C.SEC){ const r = C.ratio(M, s); if(r < 0.5 && Math.random() < (0.5 - r)){ const off = { head: [0, 66, 0], chest: [0, 50, 6], reactor: [0, 50, 8], larm: [15, 45, 0], rarm: [-15, 45, 0], lleg: [7, 20, 0], rleg: [-7, 20, 0] }[s]; const w = C.toWorld(M, off); R.fx.sparks(w[0], w[1], w[2], 4, 10); if(r < 0.25) R.fx.smoke(w[0], w[1], w[2], 1); } }
     }
     for(const [, r] of R.remotes) R.renderRemote(r, t);
+    if(R.seq) R.seqCamera(cam); else R.camS = null;
     // interior
     if(me.where === "in" && R.IN){
       const MP = R.mechPose(); const I = R.interior();
@@ -504,6 +649,7 @@ export function create(api, env = {}){
       if(u.ax === "x"){ u.p1.position.x = -sl; u.p2.position.x = sl; } else { u.p1.position.z = -sl; u.p2.position.z = sl; }
       if(s && (s.jam || s.lock)){ u.p1.material.color.setRGB(1, 0.55, 0.45); } else u.p1.material.color.setRGB(1, 1, 1); }
     for(const id in IN.lifts){ IN.lifts[id].car.position.y = I.elevs[id].y; }
+    if(IN.plats && I.plats) for(const id in IN.plats){ const s = I.plats[id]; if(s) IN.plats[id].deck.position.y = s.y; }
     // section lighting: power, damage, emergency red
     const pw = on ? 1 : 0.35;
     for(const r of L.ROOMS){ const mat = IN.roomMats[r.id]; if(!mat) continue; const v = h[r.sec] == null ? 1 : h[r.sec];
@@ -531,17 +677,23 @@ export function create(api, env = {}){
   R.renderCrew = (t) => {
     const want = new Map();
     const M = R.M, me = R.me;
-    if(me.on === "own" && M){ for(const c of M.crew){ want.set(c.id, { W: c.W, col: c.station ? parseInt(L.STATION[c.station].col.slice(1), 16) : 0x9aa3ad, seat: c.W.mode === "seat" }); }
+    if(me.on === "own" && M){ for(const c of M.crew){ want.set(c.id, { W: c.W, col: c.station ? parseInt(L.STATION[c.station].col.slice(1), 16) : 0x9aa3ad, seat: c.W.mode === "seat", anim: C.crewAnim(c), name: c.name }); }
+      for(const c of M.hands || []) want.set(c.id, { W: c.W, col: 0xff9a3a, seat: false, anim: C.crewAnim(c), name: c.name });
       for(const r of R.crewIn()) want.set("pl:" + r.id, { W: r.W, col: 0xffffff, seat: r.W.mode === "seat" }); }
     else if(me.on){ const r = R.remotes.get(me.on); if(r && r.S) L.ST_IDS.forEach(id => { const v = r.S.st[id]; if(v && v[0] === "@"){ const s = L.STATION[id]; want.set("ai:" + id, { W: { p: [...s.seat], yaw: s.yaw, room: s.room, mode: "seat" }, col: parseInt(s.col.slice(1), 16), seat: true }); } }); }
     for(const [id, a] of R.crewAv) if(!want.has(id)){ a.parent && a.parent.remove(a); R.crewAv.delete(id); }
     for(const [id, o] of want){
       let a = R.crewAv.get(id); if(!a){ a = G.buildAvatar(T, o.col); R.crewAv.set(id, a); }
       const arm = L.armOfRoom(o.W.room), g = arm ? R.IN.arms[arm] : R.IN.body; if(a.parent !== g) g.add(a);
-      a.position.set(o.W.p[0], o.W.p[1] - (o.seat ? 0.35 : 0), o.W.p[2]); a.rotation.y = o.W.yaw || 0;
-      const u = a.userData, sw = o.seat ? -1.1 + Math.sin(t * 6 + o.W.p[0]) * 0.25 : Math.sin(t * 8 + o.W.p[0]) * 0.5; u.la.rotation.x = sw; u.ra.rotation.x = o.seat ? -1.1 + Math.cos(t * 5 + o.W.p[2]) * 0.25 : -sw;
+      a.position.set(o.W.p[0], o.W.p[1], o.W.p[2]); a.rotation.y = o.W.yaw || 0;
+      G.poseAvatar(a, o.anim || (o.seat ? "seat" : o.W.nav ? "walk" : "idle"), t, o.W.p[0] * 3.1);
+      // chatter: a speech bubble over whoever spoke in the last 3.5 s
+      const b = o.name && R.bubbles.get(o.name), u = a.userData;
+      if(b && R.t - b.t < 3.5){ if(!u.bub || u.bubT !== b.t){ if(u.bub) a.remove(u.bub); u.bub = G.label(T, b.text.length > 38 ? b.text.slice(0, 36) + "…" : b.text, { size: 30, scale: 0.32 }); u.bub.position.set(0, 2.25, 0); a.add(u.bub); u.bubT = b.t; } }
+      else if(u.bub){ a.remove(u.bub); u.bub = null; }
     }
   };
+  R.showInside = on => { if(R.anchor) R.anchor.visible = on; if(R.IN) for(const s of ["L", "R"]) if(R.IN.arms[s]) R.IN.arms[s].visible = on; R.insideShown = on; };
   R.camera = (cam, MP, t) => {
     const me = R.me, W = me.W; if(!W) return;
     const V = T.Vector3, M = R.M, own = me.on === "own";
@@ -556,24 +708,31 @@ export function create(api, env = {}){
       let tx, ty, tz, yaw;
       if(armFocus){ const A = armsS[focus === "larm" ? "L" : "R"]; tx = A.x; ty = A.y; tz = A.z; yaw = A.yaw; }
       else { tx = MP.x; ty = MP.y + 40; tz = MP.z; yaw = MP.yaw; }
-      const yy = yaw + me.yaw, d = armFocus ? 42 : 105, hgt = armFocus ? 14 : 48;
-      cam.position.set(tx - Math.sin(yy) * d + jx * 20, ty + hgt + jy * 20, tz - Math.cos(yy) * d);
-      cam.lookAt(tx + Math.sin(yy) * 30, ty + (armFocus ? 0 : -6), tz + Math.cos(yy) * 30);
+      R.showInside(false);   // up49: outside view: the rest-pose interior must not show through the walking armour
+      const yy = yaw + me.yaw, cp = chaseCam(tx, ty, tz, yy, armFocus, R.ground, R.portrait());
+      cam.position.set(cp.pos[0] + jx * 20, cp.pos[1] + jy * 20, cp.pos[2]);
+      cam.lookAt(cp.look[0], cp.look[1], cp.look[2]);
+      R.restoreNear(); R.fogFor(cp.d);
       api.state && (api.state.camOv = [[cam.position.x, cam.position.y, cam.position.z], [tx, ty, tz]]);
-      return;
+      R.lastCam = cp; return;
     }
+    R.showInside(true);
     let eye, dirYaw, pitch = me.pitch;
     if(st){ const s = L.STATION[st]; eye = [s.seat[0], s.seat[1] + 1.25, s.seat[2] + 0.1]; dirYaw = s.yaw + me.yaw; }
     else { eye = [W.p[0], W.p[1] + L.BODY.eye, W.p[2]]; dirYaw = me.yaw; }
     const e = g.localToWorld(new V(eye[0] + jx, eye[1] + jy, eye[2]));
     const f = [Math.sin(dirYaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(dirYaw) * Math.cos(pitch)];
     const l = g.localToWorld(new V(eye[0] + f[0] * 10, eye[1] + f[1] * 10, eye[2] + f[2] * 10));
-    cam.position.copy ? cam.position.copy(e) : cam.position.set(e.x, e.y, e.z); cam.lookAt(l.x, l.y, l.z);
+    cam.position.copy ? cam.position.copy(e) : cam.position.set(e.x, e.y, e.z); cam.lookAt(l.x, l.y, l.z); R.restoreFog();
     if(cam.near !== 0.08 && cam.updateProjectionMatrix){ R._near = R._near || cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     api.state && (api.state.camOv = [[e.x, e.y, e.z], [l.x, l.y, l.z]]);
     void t;
   };
   R.restoreNear = () => { const cam = api.camera; if(R._near && cam && cam.updateProjectionMatrix){ cam.near = R._near; cam.updateProjectionMatrix(); R._near = 0; } };
+  R.portrait = () => { try{ return typeof window !== "undefined" && window.innerHeight > window.innerWidth; }catch(e){ return false; } };
+  /* the chase view needs the whole frame inside the fog: push the fog out while it's on, put it back after */
+  R.fogFor = (d) => { const f = api.scene && api.scene.fog; if(!f || !Number.isFinite(f.far)) return; const need = d + 320; if(f.far < need){ if(R._fog == null) R._fog = [f.near, f.far]; f.far = need; f.near = Math.min(f.near, need * 0.5); } };
+  R.restoreFog = () => { const f = api.scene && api.scene.fog; if(f && R._fog){ f.near = R._fog[0]; f.far = R._fog[1]; } R._fog = null; };
   R.renderHud = () => {
     const me = R.me, W = me.W, hud = R.hud; if(!hud || !W) return;
     const own = me.on === "own", M = own ? R.M : null, rem = own ? null : R.remotes.get(me.on), S = own ? null : rem && rem.S;
@@ -581,13 +740,13 @@ export function create(api, env = {}){
     let prompt = "";
     if(!st && me.near){ const n = me.near;
       prompt = n.kind === "station" ? "E · Take the " + L.STATION[n.id].name + " station" + (M ? " (" + C.stationStatus(M, n.id) + ")" : "")
-        : n.kind === "ladder" ? "E · Climb" : n.kind === "hatch" ? "E · Leave through the hatch" : n.kind === "call" ? "E · Call the " + L.ELEV[n.id].name + " to " + L.ELEV[n.id].stops[n.stop].name
+        : n.kind === "plat" ? (n.here ? "E · Ride the " + L.PLAT[n.id].name + (n.end ? " down" : " up") : "E · Call the " + L.PLAT[n.id].name) : n.kind === "hatch" ? "E · Leave through the hatch" : n.kind === "call" ? "E · Call the " + L.ELEV[n.id].name + " to " + L.ELEV[n.id].stops[n.stop].name
         : n.kind === "car" ? "E · Next floor · " + L.ELEV[n.id].stops.map((s, i) => (i + 1) + " " + s.name).join(" · ")
         : n.kind === "door" ? (I.doors[n.id].lock ? "Locked · " + I.doors[n.id].lock : "E · Force the jammed door") : n.kind === "panel" ? "E · " + L.PANEL[n.id].name : ""; }
     if(me.repair) prompt = "Repairing… " + me.repair.t.toFixed(1) + " s";
     if(me.req) prompt = "Requesting station…";
     const sec = room ? room.sec : "head", hv = M ? C.ratio(M, sec) : S ? S.h[sec] : 1;
-    const V = { mode: st ? "seat" : W.mode, station: st, focus: me.focus, M, S, roomName: room ? room.name : "", sign: signFor(W.room), prompt, view: me.view,
+    const V = { ck: M ? C.chakraState(M) : null, mode: st ? "seat" : W.mode, station: st, focus: me.focus, M, S, roomName: room ? room.name : "", sign: signFor(W.room), prompt, view: me.view,
       boot: M ? C.bootLines(M) : null, red: hv < 0.25 || (M && M.alerts.some(a => a.lvl >= 3)), static: M && C.ratio(M, "head") < 0.3 && st ? (0.3 - C.ratio(M, "head")) * 2.5 : 0,
       solo: M ? L.ST_IDS.filter(id => M.st[id].who && M.st[id].who.k !== "ai").length === 1 : false,
       target: M && M._tpos ? "locked · " + Math.round(Math.hypot(M._tpos[0] - M.x, M._tpos[2] - M.z)) + " m" : "",
@@ -597,8 +756,8 @@ export function create(api, env = {}){
     if(R.touch){ R.touch.layout(!st ? "walk" : (me.focus === "larm" || me.focus === "rarm") ? "arm" : st === "pilot" ? "pilot" : "station"); R.touchShow(); }
     if(M && M.reactorOn) R.snd.humOn(0.7 + M.heat / 200), R.snd.humPitch(1 + M.heat / 250 + (M.odT > 0 ? 0.3 : 0)); else if(S && S.on) R.snd.humOn(0.6); else R.snd.humOn(0);
   };
-  const SIGNS = { rfoot: "↑ Right leg lift / ladder → Knee → Hip Deck", lfoot: "↑ Left leg lift / ladder → Knee → Hip Deck", rknee: "↑ Hip Deck · ↓ Right Foot (hatch)", lknee: "↑ Hip Deck · ↓ Left Foot (hatch)",
-    hip: "Spine lift → Reactor Hall · Command Center · Leg lifts ↓ feet", chestLo: "Reactor Operator ⟶ front · Spine lift ↑ Command Center · Ladders ↑ Upper Deck", chestUp: "Defense ⟶ front right · Blast doors ⟷ shoulders · Ladder ↑ Command Center",
+  const SIGNS = { rfoot: "↑ Right leg lift / service lift → Knee → Hip Deck", lfoot: "↑ Left leg lift / service lift → Knee → Hip Deck", rknee: "↑ Hip Deck · ↓ Right Foot (hatch)", lknee: "↑ Hip Deck · ↓ Left Foot (hatch)",
+    hip: "Spine lift → Reactor Hall · Command Center · Leg lifts ↓ feet", chestLo: "Reactor Operator ⟶ front · Spine lift ↑ Command Center · Service lifts ↑ Upper Deck", chestUp: "Defense ⟶ front right · Blast doors ⟷ shoulders · Service lift ↑ Command Center",
     rshoulder: "↓ Right arm lift → Forearm weapon station", lshoulder: "↓ Left arm lift → Forearm weapon station", rfore: "Right Arm Operator · ↑ Shoulder", lfore: "Left Arm Operator · ↑ Shoulder", head: "Pilot (front) · Commander (dais) · Weapons (left)" };
   const signFor = id => SIGNS[id] || "";
 
@@ -677,8 +836,8 @@ export function create(api, env = {}){
     set(R.H && R.H.root, vis); for(const s of R.seals) set(s.m, vis);
     if(R.X){ set(R.X.root, vis && !!(R.save && (R.save.deployed || R.seq))); for(const k of ["L", "R"]) set(R.X.rigs[k].rig, false); }
     for(const [, o] of R.remotes) if(o.X){ set(o.X.root, vis); for(const k of ["L", "R"]) set(o.X.rigs[k].rig, false); }
-    if(h){ set(R.anchor, false); R.fx && R.fx.show && R.fx.show(false); R.hud && R.hud.show(false); R.touch && R.touch.show(false); R.snd.stopHum(); try{ U.help(false); }catch(e){} api.state.camOv = null; }
-    else R.fx && R.fx.show && R.fx.show(true);
+    if(h){ set(R.anchor, false); R.fx && R.fx.show && R.fx.show(false); R.hud && R.hud.show(false); R.touch && R.touch.show(false); R.snd.stopHum(); try{ U.help(false); }catch(e){} api.state.camOv = null; R.aboard(false); R.restoreFog(); }
+    else { R.fx && R.fx.show && R.fx.show(true); if(R.me && R.me.where === "in"){ R.aboard(true); R.hud && R.hud.show(true); } }
   };
   R.late = () => {
     if(!enabled() || R.hidden || !R.built) return;
@@ -694,7 +853,7 @@ export function create(api, env = {}){
     if(R.me.where === "in") out.push(["🚪 Leave the Colossus", () => R.leave("You step outside.")]);
     return out;
   };
-  R.panel = (on) => U.help(on, R.acts());
+  R.panel = (on) => U.help(on, R.acts(), { ids: G.PAINT_IDS, names: Object.fromEntries(G.PAINT_IDS.map(id => [id, G.PAINTS[id].name])), cur: R.paint, set: id => R.setPaint(id) });
   /* a "Colossus" button in the game menu's header (next to Switch World), once the seals are found */
   R.menuButton = () => {
     try{
@@ -713,6 +872,8 @@ export function create(api, env = {}){
     rm(R.H && R.H.root); for(const s of R.seals) rm(s.m); if(R.X){ rm(R.X.root); for(const k of ["L", "R"]) rm(R.X.rigs[k].rig); } rm(R.anchor);
     for(const [, o] of R.remotes) if(o.X){ rm(o.X.root); for(const k of ["L", "R"]) rm(o.X.rigs[k].rig); }
     try{ R.fx && R.fx.dispose(); }catch(e){} try{ R.hud && R.hud.root && R.hud.root.remove(); R.touch && R.touch.remove(); U.help(false); }catch(e){} R.snd.stopHum();
+    try{ ST.aboard(false, env.doc || null); R.cmd && R.cmd.remove(); R.cmd = null; if(R.onKey && typeof window !== "undefined"){ window.removeEventListener("keydown", R.onKey, true); window.removeEventListener("keyup", R.onKey, true); } }catch(e){}
+    try{ ST.removeFloors(R.TER, R.F); }catch(e){} R.restoreFog();
   };
   return R;
 }

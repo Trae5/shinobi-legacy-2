@@ -1,7 +1,7 @@
-/* colossus_nav.js (up41): how a crew member walks through the Colossus on their own (AI crew, tests, "auto-walk").
-   Pure logic on top of colossus_lay.js: a room-to-room route (doors, ladders, lifts), then a small grid search
+/* colossus_nav.js (up41, up49: service platforms instead of ladders): how a crew member walks through the Colossus on their own (AI crew, tests, "auto-walk").
+   Pure logic on top of colossus_lay.js: a room-to-room route (doors, service platforms, lifts), then a small grid search
    inside each room so the walker goes round the reactor column, lift shafts and consoles. No THREE, no DOM. */
-import * as L from "./colossus_lay.js?v=up41b";
+import * as L from "./colossus_lay.js?v=up49";
 
 const CELL = 0.35;
 
@@ -13,8 +13,8 @@ export function liftCallPoint(e, stopIdx){
   return p;
 }
 export function carCentre(e, y){ return [e.x, y, e.z]; }
-/* where to stand to get on a ladder at its bottom (top = false) or top */
-export function ladderPoint(Ld, top){ return L.ladderAccess(Ld, top); }
+/* where to stand to get on a service platform at its bottom (top = false) or top */
+export function platPoint(Ld, top){ return L.platAccess(Ld, top); }
 function doorSidePoint(d, room){
   const b = d.box, r = L.ROOM[room].box, cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2;
   const rx = (r[0] + r[3]) / 2, rz = (r[2] + r[5]) / 2;
@@ -31,13 +31,13 @@ export function plan(I, fromRoom, toRoom, toPoint, opts = {}){
     if(e.via.startsWith("elev:")) return !!I.elevs[e.via.slice(5)].off && !opts.ignoreLifts;
     return false;
   };
-  const r = L.route(fromRoom, toRoom, { blocked: e => (opts.noLifts && e.via.startsWith("elev:")) || (opts.noLadders && e.via.startsWith("ladder:")) || blocked(e) });
+  const r = L.route(fromRoom, toRoom, { blocked: e => (opts.noLifts && e.via.startsWith("elev:")) || ((opts.noPlats || opts.noLadders) && e.via.startsWith("plat:")) || blocked(e) });
   if(!r) return null;
   const steps = [];
   for(const h of r){
     const [kind, id] = h.via.split(":"); const ref = h.via.slice(kind.length + 1);
     if(kind === "door"){ const d = L.DOOR[ref]; steps.push({ t: "go", p: doorSidePoint(d, h.from) }, { t: "go", p: doorSidePoint(d, h.to) }); }
-    else if(kind === "ladder"){ const Ld = L.LADDER[ref], up = Ld.a === h.from; steps.push({ t: "go", p: ladderPoint(Ld, !up) }, { t: "ladder", id: ref, up }); }
+    else if(kind === "plat"){ const Ld = L.PLAT[ref], up = Ld.a === h.from; steps.push({ t: "go", p: platPoint(Ld, !up) }, { t: "plat", id: ref, up }); }
     else if(kind === "elev"){
       const e = L.ELEV[ref], fi = e.stops.findIndex(s => s.room === h.from), ti = e.stops.findIndex(s => s.room === h.to);
       // consecutive hops on the same lift merge into one ride
@@ -106,14 +106,17 @@ export function navTick(W, I, dt, o = {}){
   if(N.i >= N.steps.length){ W.nav = null; return "done"; }
   const s = N.steps[N.i]; N.t += dt;
   const moved = Math.hypot(W.p[0] - N.last[0], W.p[1] - N.last[1], W.p[2] - N.last[2]); N.last = [...W.p];
-  if(moved < 0.01 && s.t === "go") N.stuck += dt; else N.stuck = 0;
-  if(N.stuck > (o.stuckT || 6)){
-    if(o.teleportOnStuck){ const g = N.toPoint || L.roomPoint(N.toRoom); W.mode = "walk"; W.ladder = null; W.p = [...g]; W.room = N.toRoom; W.nav = null; W.navTeleports = (W.navTeleports || 0) + 1; return "done"; }
+  if(moved < 0.01 && s.t === "go") N.stuck += dt;
+  else if(s.t === "plat" && W.mode !== "ride") N.stuck += dt * 0.4;     // queueing for a busy service platform: give up much later
+  else N.stuck = 0;
+  N.age = (N.age || 0) + dt;   // up49: a crew trip that drags on (slow backup platforms, queues) is cut short too
+  if(N.stuck > (o.stuckT || 6) || (o.teleportOnStuck && N.age > (o.maxTrip || 26))){
+    if(o.teleportOnStuck){ const g = N.toPoint || L.roomPoint(N.toRoom); W.mode = "walk"; W.plat = null; W.p = [...g]; W.room = N.toRoom; W.nav = null; W.navTeleports = (W.navTeleports || 0) + 1; return "done"; }
     W.nav = null; return "fail";
   }
   const next = () => { N.i++; N.sub = null; N.t = 0; N.stuck = 0; };
   if(s.t === "go"){
-    if(W.mode === "ladder"){ L.walk(W, I, dt, { my: W._ladUp ? 1 : -1 }); return "walk"; }
+    if(W.mode === "ride"){ L.walk(W, I, dt, {}); return "wait"; }
     const d = Math.hypot(s.p[0] - W.p[0], s.p[2] - W.p[2]);
     if(d < 0.3 && Math.abs(s.p[1] - W.p[1]) < 0.7){ next(); return "walk"; }
     if(!N.sub || N.sub.k >= N.sub.pts.length || N.t > 12){ const g = gridPath(I, W, s.p); N.sub = g ? { pts: g.pts, k: 0 } : { pts: [s.p], k: 0 }; N.t = 0; if(!N.sub.pts.length) N.sub.pts = [s.p]; }
@@ -125,12 +128,16 @@ export function navTick(W, I, dt, o = {}){
     W.yaw = yaw; L.walk(W, I, dt, { my: sp, mx: 0, yaw });
     return "walk";
   }
-  if(s.t === "ladder"){
-    if(W.mode !== "ladder"){ W._ladUp = s.up; L.grabLadder(W, s.id); }
-    const before = W.mode;
-    L.walk(W, I, dt, { my: s.up ? 1 : -1 });
-    if(before === "ladder" && W.mode === "walk") next();
-    return "walk";
+  if(s.t === "plat"){
+    // step on (calling the platform first if it is at the other floor), ride, step off at the far end
+    if(W.mode !== "ride"){
+      if(N.sub === "riding"){ next(); return "walk"; }
+      const r = L.boardPlat(W, I, s.id); if(r !== "ride") return "wait";
+      N.sub = "riding"; N.stuck = 0; return "wait";
+    }
+    L.walk(W, I, dt, {});
+    if(W.mode === "walk"){ next(); return "walk"; }
+    return "wait";
   }
   if(s.t === "call"){ if(L.callElev(I, s.id, s.stop)) next(); else return "wait"; return "wait"; }
   if(s.t === "board"){

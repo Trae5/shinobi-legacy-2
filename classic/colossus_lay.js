@@ -1,9 +1,9 @@
-/* colossus_lay.js (up41): the TETSUGAMI Colossus interior, as data + a walker. Pure logic, no THREE, no DOM.
+/* colossus_lay.js (up41, up49: service platform lifts replace the ladders): the TETSUGAMI Colossus interior, as data + a walker. Pure logic, no THREE, no DOM.
    Coordinates are the mech's rest pose, root-local, in metres: y up from the soles, +z forward. The model faces +z, so
    its LEFT side is +x and its right side is -x (seen from behind, as the chase camera sees it, left is on the left).
    Every room belongs to one body part ("part"), so the renderer parents it to that part and it moves with the limb.
    Rooms are boxes you can stand in. Doors are passage boxes that join two rooms (blocked while closed).
-   Ladders and elevators join rooms vertically. Nothing is decorative: every room is reachable (see graph()). */
+   Elevators and service platform lifts join rooms vertically (up49: no ladders left). Nothing is decorative: every room is reachable (see graph()). */
 
 export const PARTS = {
   // pivot = the part's joint in the rest pose (root-local); parent = the part it hangs from
@@ -85,8 +85,11 @@ export function elevDoorBox(e){
 }
 export function carBox(e, y){ return [e.x - e.w / 2, y, e.z - e.d / 2, e.x + e.w / 2, y + 2.7, e.z + e.d / 2]; }
 
-/* ------------------------------------------------------------------ ladders (backup to every lift: no softlock when a lift is down) */
-export const LADDERS = [
+/* ------------------------------------------------------------------ service platform lifts (up49: they replace the old ladders)
+   An open platform in a short shaft between two floors. Step up to it and press E (mobile: USE): it carries you smoothly
+   to the other floor and you step off. They run on their own hydraulics, so they keep working (slowly) when a section is
+   wrecked or the reactor is down: the backup to every main lift, so nobody is ever stuck. hs = half size of the deck. */
+export const PLATS = [
   { id: "spineLo", sec: "chest", part: "torso", x: 3.0, z: -5.9, y0: 35, y1: 42, a: "hip", b: "chestLo", yaw: Math.PI },
   { id: "spineMid", sec: "chest", part: "torso", x: -9.8, z: -5.9, y0: 42, y1: 54, a: "chestLo", b: "chestUp", yaw: Math.PI },
   { id: "spineMidR", sec: "chest", part: "torso", x: 9.8, z: -5.9, y0: 42, y1: 54, a: "chestLo", b: "chestUp", yaw: Math.PI },
@@ -98,7 +101,11 @@ export const LADDERS = [
   { id: "rarm", sec: "rarm", part: "rsh", x: -12.8, z: -2.2, y0: 33, y1: 54, a: "rfore", b: "rshoulder", yaw: Math.PI },
   { id: "larm", sec: "larm", part: "lsh", x: 12.8, z: -2.2, y0: 33, y1: 54, a: "lfore", b: "lshoulder", yaw: Math.PI }
 ];
-export const LADDER = Object.fromEntries(LADDERS.map(l => [l.id, l]));
+const PLAT_NAME = { spineLo: "Hip service lift", spineMid: "Reactor west service lift", spineMidR: "Reactor east service lift", spineHi: "Command service lift",
+  rshin: "Right shin service lift", rthigh: "Right thigh service lift", lshin: "Left shin service lift", lthigh: "Left thigh service lift", rarm: "Right arm service lift", larm: "Left arm service lift" };
+for(const P of PLATS){ P.hs = 0.75; P.speed = 4.2; P.slowSpeed = 1.2; P.name = PLAT_NAME[P.id] || "Service lift"; }
+export const PLAT = Object.fromEntries(PLATS.map(l => [l.id, l]));
+export const PLAT_ACC = 3.5;
 
 /* ------------------------------------------------------------------ doors: passage boxes [x0,y0,z0,x1,y1,z1] between rooms */
 export const DOORS = [
@@ -149,12 +156,12 @@ export const PANELS = [
 ];
 export const PANEL = Object.fromEntries(PANELS.map(p => [p.id, p]));
 
-/* ------------------------------------------------------------------ connection graph (doors, lifts, ladders) */
+/* ------------------------------------------------------------------ connection graph (doors, lifts, service platforms) */
 export function graph(){
   const g = {}; const add = (a, b, via) => { (g[a] = g[a] || []).push({ to: b, via }); (g[b] = g[b] || []).push({ to: a, via }); };
   for(const r of ROOMS) g[r.id] = g[r.id] || [];
   for(const d of DOORS) if(d.kind !== "elev") add(d.a, d.b, "door:" + d.id);
-  for(const l of LADDERS) add(l.a, l.b, "ladder:" + l.id);
+  for(const l of PLATS) add(l.a, l.b, "plat:" + l.id);
   for(const e of ELEVS) for(let i = 1; i < e.stops.length; i++) add(e.stops[i - 1].room, e.stops[i].room, "elev:" + e.id);
   return g;
 }
@@ -177,7 +184,8 @@ export function route(from, to, opts = {}){
 export function makeInterior(){
   const doors = {}; for(const d of DOORS) doors[d.id] = { open: 0, want: 0, lock: "", jam: 0, forced: 0 };
   const elevs = {}; for(const e of ELEVS) elevs[e.id] = { y: e.stops[0].y, to: 0, at: 0, moving: false, off: false, wait: 0 };
-  return { doors, elevs, t: 0 };
+  const plats = {}; for(const P of PLATS) plats[P.id] = { y: P.y0, to: 0, v: 0, moving: false, slow: 0, wait: 0, lock: 0 };
+  return { doors, elevs, plats, t: 0 };
 }
 /* section health -> which doors jam and which lifts are offline (h = {sec: ratio 0..1}); arms detached -> blast doors locked */
 export function applyDamage(I, h, armsDocked){
@@ -187,6 +195,8 @@ export function applyDamage(I, h, armsDocked){
     if(d.kind === "blast"){ const side = d.id[0] === "l" ? "L" : "R"; s.lock = armsDocked && armsDocked[side] === false ? "ARM DETACHED" : ""; }
   }
   for(const e of ELEVS){ const r = h[e.sec] == null ? 1 : h[e.sec], rc = h.reactor == null ? 1 : h.reactor; I.elevs[e.id].off = r < 0.3 || rc <= 0.0001 ? 1 : 0; }
+  // service platforms never go offline: on their own hydraulics they only slow down
+  if(I.plats) for(const P of PLATS){ const r = h[P.sec] == null ? 1 : h[P.sec], rc = h.reactor == null ? 1 : h.reactor; I.plats[P.id].slow = r < 0.3 || rc <= 0.0001 ? 1 : 0; }
 }
 export function doorPassable(I, id){ const s = I.doors[id]; return !!s && s.open > 0.85 && !s.lock; }
 export function stepInterior(I, dt, near){
@@ -216,7 +226,25 @@ export function stepInterior(I, dt, near){
       if(Math.abs(s.y - ty) < 0.001){ s.y = ty; s.at = s.to; s.moving = false; s.wait = 0.25; }
     } else { s.moving = false; s.at = s.to; }
   }
+  stepPlats(I, dt);
 }
+/* the service platforms: smooth (accelerate, cruise, brake), hold 0.6 s at each end so riders step off */
+export function stepPlats(I, dt){
+  if(!I.plats) I.plats = makeInterior().plats;
+  for(const P of PLATS){
+    const s = I.plats[P.id]; if(!s) continue;
+    if(s.wait > 0){ s.wait -= dt; s.v = 0; s.moving = false; continue; }
+    const ty = s.to ? P.y1 : P.y0, d = ty - s.y, vmax = s.slow ? P.slowSpeed : P.speed;
+    if(Math.abs(d) < 0.004 && Math.abs(s.v) < 0.3){ if(s.moving){ s.wait = 0.6; s.lock = 0; } s.y = ty; s.v = 0; s.moving = false; continue; }
+    const want = Math.sign(d) * Math.min(vmax, Math.sqrt(2 * PLAT_ACC * Math.abs(d)));
+    s.v += Math.sign(want - s.v) * Math.min(Math.abs(want - s.v), PLAT_ACC * 1.6 * dt);
+    let step = s.v * dt; if(Math.abs(step) > Math.abs(d)) step = d;
+    s.y += step; s.moving = true;
+  }
+}
+/* call a platform to one end (0 = bottom, 1 = top). A platform carrying someone ignores calls until it arrives. */
+export function callPlat(I, id, end){ const s = I.plats && I.plats[id]; if(!s || !PLAT[id]) return false; if(s.lock) return false; s.to = end ? 1 : 0; return true; }
+export function platAt(I, id, end){ const P = PLAT[id], s = I.plats && I.plats[id]; return !!(P && s && !s.moving && Math.abs(s.y - (end ? P.y1 : P.y0)) < 0.02); }
 export function callElev(I, id, stopIdx){ const e = ELEV[id], s = I.elevs[id]; if(!e || stopIdx < 0 || stopIdx >= e.stops.length) return false; if(s.off) return false; s.to = stopIdx; return true; }
 export function elevStopAt(id, y){ const e = ELEV[id]; let b = -1, bd = 1e9; e.stops.forEach((s, i) => { const d = Math.abs(s.y - y); if(d < bd){ bd = d; b = i; } }); return bd < 0.05 ? b : -1; }
 
@@ -263,7 +291,7 @@ function blockedBySolid(x, y, z, I){
   }
   return false;
 }
-function inside(V, x, y, z){
+export function inside(V, x, y, z){
   for(const o of V){ if(inBox(o.box, x, y, z, BODY.r) && o.box[4] - Math.max(o.box[1], y) >= BODY.h * 0.6) return true; }
   return false;
 }
@@ -276,23 +304,25 @@ export function probe(I, V, y, x, z){
   if(fl.f > y + BODY.step) return null;
   return fl;
 }
-/* which detachable arm a room / ladder / lift belongs to ("L", "R" or null) */
+/* which detachable arm a room / platform / lift belongs to ("L", "R" or null) */
 export function armOf(part){ return part === "lsh" || part === "lfore" ? "L" : part === "rsh" || part === "rfore" ? "R" : null; }
 export function armOfRoom(id){ const r = ROOM[id]; return r ? armOf(r.part) : null; }
 export function makeWalker(room, o = {}){
   const r = ROOM[room] || ROOM.head;
-  return { p: [...r.spawn], yaw: o.yaw || 0, pitch: 0, mode: "walk", room: r.id, ladder: null, seat: null, car: null, vy: 0, t: 0, moved: 0 };
+  return { p: [...r.spawn], yaw: o.yaw || 0, pitch: 0, mode: "walk", room: r.id, plat: null, seat: null, car: null, vy: 0, t: 0, moved: 0 };
 }
 /* move one step. inp = {mx, my (stick, my = forward), yaw (view yaw)} */
 export function walk(W, I, dt, inp){
   W.t += dt;
   if(W.mode === "seat") return W;
   const V = volumes(I);
-  if(W.mode === "ladder"){
-    const L = LADDER[W.ladder]; W.p[0] = L.x; W.p[2] = L.z;
-    W.p[1] = Math.max(L.y0, Math.min(L.y1, W.p[1] + (inp.my || 0) * BODY.climb * dt));
-    if(W.p[1] >= L.y1 - 0.001 && (inp.my || 0) > 0){ exitLadder(W, L, true); }
-    else if(W.p[1] <= L.y0 + 0.001 && (inp.my || 0) < 0){ exitLadder(W, L, false); }
+  if(W.mode === "ride"){
+    // on a service platform: you ride it (no walking off the edge, no falling), and step off when it stops at the far end
+    const P = PLAT[W.plat], s = P && I.plats && I.plats[W.plat];
+    if(!P || !s){ W.mode = "walk"; W.plat = null; return W; }
+    W.p[0] = P.x; W.p[1] = s.y; W.p[2] = P.z;
+    const end = W.rideTo ? P.y1 : P.y0;
+    if(!s.moving && Math.abs(s.y - end) < 0.02) exitPlat(W, P, !!W.rideTo);
     return W;
   }
   // in an elevator car: ride it
@@ -321,9 +351,9 @@ export function carOf(W, I){
   for(const e of ELEVS){ const s = I.elevs[e.id], b = carBox(e, s.y); if(inXZ(b, W.p[0], W.p[2]) && Math.abs(W.p[1] - s.y) < 0.7) return e; }
   return null;
 }
-/* a free spot next to a ladder end (top = the upper room): out of the lift shafts and consoles, on a floor */
+/* a free spot next to a platform end (top = the upper room): out of the lift shafts and consoles, on a floor */
 const _acc = {};
-export function ladderAccess(L, top){
+export function platAccess(L, top){
   const k = L.id + (top ? "^" : "v"); if(_acc[k]) return _acc[k];
   const room = ROOM[top ? L.b : L.a], y = top ? L.y1 : L.y0;
   const cx = (room.box[0] + room.box[3]) / 2, cz = (room.box[2] + room.box[5]) / 2, a0 = Math.atan2(cx - L.x, cz - L.z);
@@ -332,24 +362,33 @@ export function ladderAccess(L, top){
     for(const s of room.solids) if(x > s[0] - BODY.r && x < s[3] + BODY.r && z > s[2] - BODY.r && z < s[5] + BODY.r && y + BODY.h > s[1] && y < s[4]) return false;
     for(const e of ELEVS){ const lo = e.stops[0].y - 0.5, hi = e.stops[e.stops.length - 1].y + 2.9; if(y + BODY.h > lo && y < hi && x > e.x - e.w / 2 - BODY.r - 0.05 && x < e.x + e.w / 2 + BODY.r + 0.05 && z > e.z - e.d / 2 - BODY.r - 0.05 && z < e.z + e.d / 2 + BODY.r + 0.05) return false; }
     if(room.noFloor && !room.slabs.some(sl => x > sl[0] && x < sl[2] && z > sl[1] && z < sl[3] && Math.abs(sl[4] - y) < 0.05)) return false;
+    // not on the platform deck itself
+    if(Math.abs(x - L.x) < L.hs + BODY.r && Math.abs(z - L.z) < L.hs + BODY.r) return false;
     return true;
   };
-  for(const rad of [1.0, 1.3, 0.8, 1.7]) for(let i = 0; i < 16; i++){
+  for(const rad of [1.25, 1.5, 1.1, 1.9]) for(let i = 0; i < 16; i++){
     const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8, x = L.x + Math.sin(a) * rad, z = L.z + Math.cos(a) * rad;
     if(free(x, z)) return (_acc[k] = [x, y, z]);
   }
   return (_acc[k] = [...room.spawn]);
 }
-function exitLadder(W, L, top){
-  W.mode = "walk"; W.ladder = null;
+function exitPlat(W, L, top){
+  W.mode = "walk"; W.plat = null; W.rideTo = null;
   const room = ROOM[top ? L.b : L.a];
-  W.p = [...ladderAccess(L, top)]; W.room = room.id;
+  W.p = [...platAccess(L, top)]; W.room = room.id;
 }
-export function grabLadder(W, id){
-  const L = LADDER[id]; if(!L) return false;
-  W.mode = "ladder"; W.ladder = id; W.seat = null;
-  const atTop = Math.abs(W.p[1] - L.y1) < 1.5; W.p = [L.x, atTop ? L.y1 - 0.05 : L.y0 + 0.05, L.z];
-  return true;
+/* step onto a service platform. Returns "ride" (aboard, it now carries you to the other floor), "called" (it is on its
+   way to your floor: press again / wait) or "" (no such platform). */
+export function boardPlat(W, I, id){
+  const P = PLAT[id]; if(!P) return "";
+  if(!I.plats) I.plats = makeInterior().plats;
+  const s = I.plats[id], atTop = Math.abs(W.p[1] - P.y1) < Math.abs(W.p[1] - P.y0), here = atTop ? 1 : 0;
+  // a platform already loading the other way at this floor takes more riders until it leaves
+  const boarding = s.lock && s.to === 1 - here && !s.moving;
+  if(!platAt(I, id, here) || (s.lock && !boarding)){ callPlat(I, id, here); return "called"; }
+  W.mode = "ride"; W.plat = id; W.seat = null; W.rideTo = 1 - here; W.p = [P.x, s.y, P.z];
+  s.to = 1 - here; s.lock = 1; s.wait = Math.min(s.wait, 0.25);
+  return "ride";
 }
 export function sit(W, stId){ const s = STATION[stId]; if(!s) return false; W.mode = "seat"; W.seat = stId; W.p = [...s.seat]; W.room = s.room; W.yaw = s.yaw; return true; }
 export function stand(W){
@@ -362,23 +401,23 @@ export function stand(W){
 }
 /* recovery: a walker outside every volume (or NaN) goes back to the spawn of its room, or of the nearest room */
 export function rescue(W, I){
-  const ok = W.p.every(Number.isFinite) && (W.mode !== "walk" || inside(volumes(I), W.p[0], W.p[1] + 0.05, W.p[2]));
+  const ok = W.p.every(Number.isFinite) && (W.mode === "ride" ? !!PLAT[W.plat] : W.mode !== "walk" || inside(volumes(I), W.p[0], W.p[1] + 0.05, W.p[2]));
   if(ok) return false;
   let best = ROOM[W.room] || null;
   if(!best || !W.p.every(Number.isFinite)) best = ROOM.head;
   else { let bd = 1e9; for(const r of ROOMS){ const c = [(r.box[0] + r.box[3]) / 2, r.box[1], (r.box[2] + r.box[5]) / 2], d = Math.hypot(c[0] - W.p[0], c[1] - W.p[1], c[2] - W.p[2]); if(d < bd){ bd = d; best = r; } } }
-  W.mode = "walk"; W.ladder = null; W.seat = null; W.p = [...best.spawn]; W.room = best.id; return true;
+  W.mode = "walk"; W.plat = null; W.seat = null; W.p = [...best.spawn]; W.room = best.id; return true;
 }
 /* what can be used from here: nearest interactable within reach */
 export function nearby(W, I, opts = {}){
   const out = [], p = W.p, reach = opts.reach || 1.7;
   const d3 = (x, y, z) => Math.hypot(x - p[0], (y - p[1]) * 1.5, z - p[2]);
-  if(W.mode === "ladder") return out;
+  if(W.mode === "ride") return out;
   for(const s of STATIONS){ const d = d3(s.seat[0], s.seat[1], s.seat[2]); if(d < reach + 0.6) out.push({ kind: "station", id: s.id, d }); }
   for(const pn of PANELS){ const d = d3(pn.at[0], pn.at[1], pn.at[2]); if(d < reach) out.push({ kind: "panel", id: pn.id, d }); }
-  for(const L of LADDERS){
-    const db = d3(L.x, L.y0, L.z), dt = d3(L.x, L.y1, L.z);
-    if(Math.min(db, dt) < reach) out.push({ kind: "ladder", id: L.id, d: Math.min(db, dt) });
+  for(const L of PLATS){
+    const db = d3(L.x, L.y0, L.z), dt = d3(L.x, L.y1, L.z), top = dt < db;
+    if(Math.min(db, dt) < reach) out.push({ kind: "plat", id: L.id, end: top ? 1 : 0, here: platAt(I, L.id, top ? 1 : 0), d: Math.min(db, dt) });
   }
   for(const d of DOORS){
     const b = d.box, cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2, dd = d3(cx, b[1], cz);
@@ -392,7 +431,7 @@ export function nearby(W, I, opts = {}){
   }
   // what you face wins over what is merely closest (the arm seats sit right in front of their lift doors)
   const yaw = opts.yaw != null ? opts.yaw : W.yaw;
-  if(Number.isFinite(yaw)) for(const o of out){ const t = o.kind === "station" ? STATION[o.id].seat : o.kind === "panel" ? PANEL[o.id].at : o.kind === "ladder" ? [LADDER[o.id].x, 0, LADDER[o.id].z] : o.kind === "call" ? (() => { const b = elevDoorBox(ELEV[o.id]); return [(b[0] + b[2]) / 2, 0, (b[1] + b[3]) / 2]; })() : null;
+  if(Number.isFinite(yaw)) for(const o of out){ const t = o.kind === "station" ? STATION[o.id].seat : o.kind === "panel" ? PANEL[o.id].at : o.kind === "plat" ? [PLAT[o.id].x, 0, PLAT[o.id].z] : o.kind === "call" ? (() => { const b = elevDoorBox(ELEV[o.id]); return [(b[0] + b[2]) / 2, 0, (b[1] + b[3]) / 2]; })() : null;
     if(!t) continue; const dx = t[0] - p[0], dz = t[2] - p[2], l = Math.hypot(dx, dz); if(l < 0.05) continue; o.s = o.d - 0.7 * (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / l; }
   out.sort((a, b) => (a.s ?? a.d) - (b.s ?? b.d));
   return out;

@@ -1,7 +1,7 @@
-/* colossus_ui.js (up41): the Colossus HUD (one per station), the touch buttons, and the synthesized sound.
+/* colossus_ui.js (up41, up49: chakra power gauge, command bar, paint picker, service platform prompts): the Colossus HUD (one per station), the touch buttons, and the synthesized sound.
    DOM only (no THREE). Class names start with "cz". */
-import * as L from "./colossus_lay.js?v=up41b";
-import * as C from "./colossus_core.js?v=up41b";
+import * as L from "./colossus_lay.js?v=up49";
+import * as C from "./colossus_core.js?v=up49";
 
 const CSS = `
 .czHud{position:fixed;inset:0;pointer-events:none;z-index:40;font-family:system-ui,sans-serif;color:#d9fbf4;text-shadow:0 1px 2px #000;user-select:none}
@@ -35,13 +35,20 @@ const CSS = `
 .czTouch button:active,.czTouch button.on{background:rgba(46,232,200,.35)}
 .czMsg{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:45;background:rgba(6,16,20,.85);border:1px solid #2ee8c8;border-radius:10px;padding:10px 16px;color:#d9fbf4;font:600 14px system-ui,sans-serif;pointer-events:none;transition:opacity .6s;text-align:center;max-width:86vw}
 .czHelp{position:fixed;inset:10% 8%;z-index:46;background:rgba(6,14,18,.95);border:1px solid #2ee8c8;border-radius:12px;padding:16px;color:#d9fbf4;font:13px/1.5 system-ui,sans-serif;overflow:auto;pointer-events:auto}
+.czHud .czBar.c i{background:linear-gradient(90deg,#3a7bff,#7fd4ff)}.czHud .czBar.c.low i{background:linear-gradient(90deg,#ff3a3a,#ffb44a)}
+.czCmd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + var(--safe-b,0px));z-index:42;display:flex;gap:6px;align-items:center;pointer-events:auto;width:min(92vw,520px)}
+.czCmd input{flex:1;min-width:0;height:36px;border-radius:10px;border:1px solid rgba(46,232,200,.6);background:rgba(6,16,20,.82);color:#d9fbf4;font:600 14px system-ui,sans-serif;padding:0 10px;outline:none}
+.czCmd input:focus{border-color:#ffd36a;box-shadow:0 0 0 2px rgba(255,211,106,.25)}
+.czCmd button{height:36px;min-width:52px;border-radius:10px;border:1px solid rgba(46,232,200,.6);background:rgba(46,232,200,.22);color:#d9fbf4;font:700 12px system-ui,sans-serif}
+@media (orientation:portrait){.czCmd{bottom:calc(196px + var(--safe-b,0px))}}
+.czHelp .czPaint{display:flex;gap:6px;flex-wrap:wrap}.czHelp .czPaint button.on{outline:2px solid #ffd36a}
 .czHelp h3{margin:.2em 0;color:#2ee8c8}.czHelp .czActs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.czHelp kbd{background:#1c2a30;border-radius:4px;padding:0 5px;color:#ffd36a}.czHelp button{margin-top:10px}
 `;
 const h = (tag, a = {}, ...kids) => { const e = document.createElement(tag); for(const k in a){ if(k === "class") e.className = a[k]; else if(k.startsWith("on")) e.addEventListener(k.slice(2), a[k]); else e.setAttribute(k, a[k]); } for(const c of kids) e.append(c); return e; };
 
 export const KEYS = { light: "J", heavy: "K", throw: "F", block: "Q", dodge: "Shift", jump: "Space", interact: "E", sage: "V", realm: "R", origin: "T", formUp: "Y", baryon: "Z", gates: "B", fullbeast: "N", pill: "H" };
 export const HELP = [
-  ["Inside, walking", "WASD move · mouse/drag look · <kbd>Shift</kbd> run · <kbd>E</kbd> use (seats, lift buttons, ladders, panels, hatch) · hold <kbd>E</kbd> 1 s = emergency exit · <kbd>H</kbd> this help"],
+  ["Inside, walking", "WASD move · mouse/drag look · <kbd>Shift</kbd> run · <kbd>E</kbd> use (seats, lift buttons, service platforms, panels, hatch) · <kbd>Enter</kbd> command bar (type status, repair reactor, shields up, go to hangar…) · hold <kbd>E</kbd> 1 s = emergency exit · <kbd>H</kbd> this help"],
   ["Main Pilot", "<kbd>W</kbd>/<kbd>S</kbd> throttle · <kbd>A</kbd>/<kbd>D</kbd> turn · <kbd>Shift</kbd> boost · <kbd>Space</kbd> thruster hop · <kbd>Q</kbd> guard (hold) · <kbd>J</kbd> punch · <kbd>K</kbd> heavy punch · <kbd>F</kbd> kick · <kbd>Z</kbd> evade · <kbd>Y</kbd> kneel · <kbd>T</kbd> lock / switch target · <kbd>V</kbd> cockpit / outside view · <kbd>R</kbd> switch system (pilot → left arm → right arm)"],
   ["Abilities", "<kbd>1</kbd> Rocket Punch · <kbd>2</kbd> Ground Slam · <kbd>3</kbd> Energy Cannon · <kbd>4</kbd> Shield · <kbd>5</kbd> Reactor Burst · <kbd>6</kbd> Arm Launch (remote) · <kbd>7</kbd> Heavy Guard · <kbd>8</kbd> Overdrive · <kbd>9</kbd> vent heat · <kbd>0</kbd> recall / retrieve arms"],
   ["Arm control (arm station, or R as pilot)", "WASD fly · <kbd>Space</kbd> up · <kbd>Shift</kbd> down · <kbd>J</kbd> punch · <kbd>K</kbd> grab / throw · <kbd>0</kbd> recall · <kbd>X</kbd> drop arm to the ground"],
@@ -79,15 +86,16 @@ export class HUD {
     const legs = S.h ? (S.h.lleg + S.h.rleg) / 2 : (C.ratio(M, "lleg") + C.ratio(M, "rleg")) / 2;
     this.root.classList.toggle("red", !!V.red);
     this.stat.style.opacity = V.static ? String(V.static) : "0";
-    if(V.mode === "walk" || V.mode === "ladder"){
-      this.set("tl", `<b>${esc(V.roomName || "")}</b><br><span style="opacity:.8">${esc(V.sign || "")}</span>${bar(integ * 100)}<div style="font-size:11px">Integrity ${Math.round(integ * 100)}% · Energy ${Math.round(energy)} · ${S.on || (M && M.reactorOn) ? "Reactor online" : "Reactor offline"}</div>${V.mini || ""}`);
-      this.set("tr", crewHtml(V)); this.set("bc", `<span style="opacity:.85">WASD walk · Shift run · E use · hold E exit · H help</span>`); this.set("tc", "");
+    const ck = V.ck && V.ck.on ? `<div style="font-size:11px">Chakra power ${Math.round(V.ck.frac * 100)}% · x${V.ck.mul.toFixed(2)}${V.ck.zero ? " · <b style='color:#ff8a6a'>LOW POWER</b>" : V.ck.low ? " · weak" : ""}</div><div class="czBar c${V.ck.low ? " low" : ""}"><i style="width:${(V.ck.frac * 100).toFixed(0)}%"></i></div>` : "";
+    if(V.mode === "walk" || V.mode === "ride"){
+      this.set("tl", `<b>${esc(V.roomName || "")}</b><br><span style="opacity:.8">${esc(V.sign || "")}</span>${bar(integ * 100)}<div style="font-size:11px">Integrity ${Math.round(integ * 100)}% · Energy ${Math.round(energy)} · ${S.on || (M && M.reactorOn) ? "Reactor online" : "Reactor offline"}</div>${ck}${V.mini || ""}`);
+      this.set("tr", crewHtml(V)); this.set("bc", `<span style="opacity:.85">${V.mode === "ride" ? "Riding the service lift…" : "WASD walk · Shift run · E use · hold E exit · Enter talk · H help"}</span>`); this.set("tc", "");
       this.cross.style.display = "";
     } else if(V.mode === "seat"){
       const st = L.STATION[V.station], focus = V.focus || V.station;
       this.set("tc", `${esc(st.name.toUpperCase())}${V.solo ? " · SOLO" : ""}${focus !== V.station ? " · CONTROLLING " + (focus === "larm" ? "LEFT ARM" : focus === "rarm" ? "RIGHT ARM" : focus.toUpperCase()) : ""}`);
       const tgt = V.target ? `Target: <b>${esc(V.target)}</b>` : "No target (T)";
-      this.set("tl", `<b>TETSUGAMI</b> · ${esc((S.state || "").toUpperCase())}${flags ? " · <span style='color:#ffd36a'>" + flags + "</span>" : ""}<br>Integrity ${Math.round(integ * 100)}%${bar(integ * 100)}Energy ${Math.round(energy)}${bar(energy)}Heat ${Math.round(heat)}${bar(heat, "h")}<div class="czSecs">${secs}</div><div style="margin-top:4px;font-size:11px">${armTxt("L")} · ${armTxt("R")}<br>Legs ${Math.round(legs * 100)}% · Speed ${Math.abs(S.vel || 0).toFixed(1)} m/s · Power ${esc(M ? M.power : "")}<br>${tgt} · Orders ${esc(M ? M.order.toUpperCase() : "")}</div>`);
+      this.set("tl", `<b>TETSUGAMI</b> · ${esc((S.state || "").toUpperCase())}${flags ? " · <span style='color:#ffd36a'>" + flags + "</span>" : ""}<br>Integrity ${Math.round(integ * 100)}%${bar(integ * 100)}Energy ${Math.round(energy)}${bar(energy)}Heat ${Math.round(heat)}${bar(heat, "h")}${ck}<div class="czSecs">${secs}</div><div style="margin-top:4px;font-size:11px">${armTxt("L")} · ${armTxt("R")}<br>Legs ${Math.round(legs * 100)}% · Speed ${Math.abs(S.vel || 0).toFixed(1)} m/s · Power ${esc(M ? M.power : "")}<br>${tgt} · Orders ${esc(M ? M.order.toUpperCase() : "")}</div>`);
       this.set("tr", crewHtml(V) + (V.mini || ""));
       this.set("bc", abilHtml(V));
       this.cross.style.display = V.view === "ext" ? "none" : "";
@@ -131,12 +139,14 @@ export function msg(text, ms = 3200){
   el.textContent = text; el.style.opacity = "1"; clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = "0"; }, ms);
 }
 /* the controls panel; acts = extra buttons [[label, fn], ...] (safe reset, leave) shown on top */
-export function help(on, acts){
+export function help(on, acts, paint){
   let el = document.getElementById("czHelp");
   if(on === false || (on == null && el)){ el && el.remove(); return false; }
   if(el) el.remove();
   el = h("div", { class: "czHelp", id: "czHelp" }, h("h3", {}, "TETSUGAMI Colossus · controls"));
   if(acts && acts.length){ const row = h("div", { class: "czActs" }); for(const [lbl, fn] of acts) row.append(h("button", { class: "btn", onclick: () => { help(false); try{ fn(); }catch(e){} } }, lbl)); el.append(row); }
+  if(paint && paint.ids){ const row = h("div", { class: "czPaint" }); row.append(h("b", {}, "Paint: "));
+    for(const id of paint.ids){ const b = h("button", { class: "btn" + (id === paint.cur ? " on" : ""), onclick: () => { try{ paint.set(id); }catch(e){} help(false); } }, paint.names[id] || id); row.append(b); } el.append(row); }
   for(const [t, d] of HELP){ const p = h("p"); p.innerHTML = "<b>" + t + "</b><br>" + d; el.append(p); }
   el.append(h("button", { class: "btn", onclick: () => help(false) }, "Close (H)")); document.body.append(el); return true;
 }
@@ -189,4 +199,31 @@ export class Sound {
     this.hum.g.gain.setTargetAtTime(Math.max(0, level) * 0.05, c.currentTime, 0.3); }
   humPitch(k){ if(this.hum && this.ctx){ this.hum.o.frequency.setTargetAtTime(48 * k, this.ctx.currentTime, 0.4); this.hum.o2.frequency.setTargetAtTime(96 * k, this.ctx.currentTime, 0.4); } }
   stopHum(){ if(this.hum && this.ctx) this.hum.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.2); }
+}
+
+/* ------------------------------------------------------------------ the command bar (up49): only while aboard. Typing
+   never reaches the game (every key event stops at the box), Enter sends, Esc leaves the box. */
+export class CmdBar {
+  constructor(onSend){
+    if(!document.getElementById("czCss")){ const st = h("style", { id: "czCss" }); st.textContent = CSS; document.head.append(st); }
+    this.onSend = onSend;
+    this.el = h("div", { class: "czCmd", id: "czCmd" });
+    this.inp = h("input", { type: "text", maxlength: "80", placeholder: "Talk to the TETSUGAMI (Enter) · try: status, repair, shields up", autocomplete: "off", autocapitalize: "off", spellcheck: "false", enterkeyhint: "send" });
+    this.btn = h("button", { type: "button" }, "Send");
+    const stop = e => { e.stopPropagation(); if(e.stopImmediatePropagation) e.stopImmediatePropagation(); };
+    for(const ev of ["keydown", "keyup", "keypress"]) this.inp.addEventListener(ev, e => {
+      stop(e);
+      if(ev === "keydown" && e.key === "Enter"){ e.preventDefault(); this.send(); }
+      else if(ev === "keydown" && e.key === "Escape"){ e.preventDefault(); this.inp.blur(); }
+    });
+    for(const ev of ["pointerdown", "touchstart", "mousedown"]){ this.inp.addEventListener(ev, stop, { passive: true }); this.btn.addEventListener(ev, stop, { passive: true }); }
+    this.btn.addEventListener("click", e => { stop(e); if(this.inp.value.trim()) this.send(); else this.focus(); });
+    this.el.append(this.inp, this.btn); document.body.append(this.el); this.show(false);
+  }
+  show(on){ this.on = !!on; this.el.style.display = on ? "" : "none"; if(!on) this.blur(); }
+  focused(){ return document.activeElement === this.inp; }
+  focus(){ if(this.on) try{ this.inp.focus(); }catch(e){} }
+  blur(){ try{ this.inp.blur(); }catch(e){} }
+  send(){ const t = this.inp.value.trim(); this.inp.value = ""; if(t && this.onSend) this.onSend(t); }
+  remove(){ this.el.remove(); }
 }
