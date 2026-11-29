@@ -1,5 +1,5 @@
 /* ============================================================
-   Shinobi Legacy: Remastered - SHADOW CLONE SYSTEM v2.1 (up13)
+   Shinobi Legacy: Remastered - SHADOW CLONE SYSTEM v2.2 (up16)
    Slot 6: Shadow Clone. One clone per cast, shared cap 10,
    upfront chakra cost, upkeep that climbs steeply with count.
    Slot 7: sealed technique (see clx.js). Multi summon with a
@@ -73,7 +73,7 @@ const S = {
   trial:false, site:null, siteLoading:false, siteT:0, frame:0, uid:0,
   V3:null, grpC:null, Mesh:null, Sphere:null, MeshBasic:null, Color:null, Inst:null,
   perf:{ tickMs:0, frames:0 },
-  formT:0, formDirty:true, fYaw:0, fOff:0, pv:{x:0,z:0}, fc:{x:0,z:0}, relHeld:false, relT:0, liteKey:"", descT:0
+  formT:0, formDirty:true, fYaw:0, fOff:0, pv:{x:0,z:0}, fc:{x:0,z:0}, relHeld:false, relT:0, liteKey:"", descT:0, tpl:null, tplKey:"", liteSig:"", sigT:0, bakeFails:0
 };
 
 /* ---------- formulas (pure, exported for tests) ---------- */
@@ -243,7 +243,7 @@ function buildFull(){
 }
 function syncLook(){
   const k = appearanceKey();
-  if(k !== S.poolKey){ disposeLite(); disposePool(); S.poolKey = k; }
+  if(k !== S.poolKey){ disposePool(); S.poolKey = k; S.liteFail = false; S.bakeFails = 0; }
 }
 function takeModel(){
   syncLook();
@@ -255,95 +255,146 @@ function giveModel(m){
   if(S.pool.length < fullMax() + 2) S.pool.push(m);
   else disposeModel(m);
 }
-function disposeModel(m){ try{ m.root.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry.dispose) o.geometry.dispose(); }); }catch(e){} }
+function disposeModel(m){ try{ m.root.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry.dispose && !o.userData.g3body && !inG3(o)) o.geometry.dispose(); }); }catch(e){} }
+// g3d body and gear geometry is cached and shared by every character: never dispose it here
+function inG3(o){ for(let p = o.parent; p; p = p.parent) if(p.name && p.name.startsWith("g3:")) return true; return false; }
 function disposePool(){ for(const m of S.pool) disposeModel(m); S.pool.length = 0; for(const v of S.matCache.values()){ try{ v.dispose && v.dispose(); }catch(e){} } S.matCache.clear(); }
 
-/* up13: the cheap tier is the player's own avatar, baked once into one merged
-   geometry per material and drawn with InstancedMesh (one draw call per
-   material for ALL far clones). Before, it was a dark capsule + pale ball. */
+/* up16: the far tier is a bake of the SAME visible meshes a full clone renders.
+   The real character builder swaps in the g3d blocky body asynchronously: while that
+   body loads, model.body is hidden. up13 baked right then, found no visible body
+   meshes and fell back to a capsule, and kept it forever. Now a private template
+   model is built, the bake waits until the template is ready (g3d body in, nothing
+   hidden), and it is re-baked whenever what the template shows changes (body
+   loaded, gear added, look changed). Until a good bake exists, every clone is a full
+   model; there is no capsule stand-in any more. */
 function visibleIn(o, root){ for(let p = o; p; p = p.parent){ if(p.visible === false) return false; if(p === root) break; } return true; }
-function mergeParts(T, parts){
-  let total = 0; const prep = [];
-  let uv = true, col = true;
+function liteMeshes(root){
+  const out = [];
+  root.traverse(o => {
+    if(!o.isMesh || o.isInstancedMesh || o.isSprite || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+    if(!visibleIn(o, root)) return;
+    const mt = o.material; if(!mt || (Array.isArray(mt) ? !mt.length : mt.visible === false)) return;
+    out.push(o);
+  });
+  return out;
+}
+export function tplReady(m){
+  if(!m || !m.root) return false;
+  const u = m.root.userData || {};
+  if(u.g3mesh && !u.g3bodyOn) return false;           // g3d body still loading
+  if(m.body && m.body.visible === false) return false;  // builder hides the body while it swaps
+  return liteMeshes(m.root).length > 0;
+}
+export function tplSig(m){
+  if(!m || !m.root) return "";
+  const ms = liteMeshes(m.root); let v = 0; const ids = [];
+  for(const o of ms){ const g = o.geometry; v += g.index ? g.index.count : g.attributes.position.count; ids.push(g.uuid.slice(0, 8) + (Array.isArray(o.material) ? "a" : o.material.uuid.slice(0, 4))); }
+  return ms.length + ":" + v + ":" + ids.join(",");
+}
+function tpl(){
+  const k = appearanceKey();
+  if(S.tpl && S.tplKey === k) return S.tpl;
+  if(S.tpl){ disposeModel(S.tpl); S.tpl = null; }
+  const m = buildFull(); if(!m) return null;
+  try{ if(m.root.parent) m.root.parent.remove(m.root); }catch(e){}
+  S.tpl = m; S.tplKey = k;
+  return m;
+}
+function matSig(m){ return m.type + ":" + (m.color && m.color.getHex ? m.color.getHex() : "") + ":" + (m.map ? m.map.uuid : "") + ":" + (m.vertexColors ? "v" : "") + ":" + (m.transparent ? m.opacity : 1) + ":" + (m.side || 0); }
+function mergeParts(T, parts, mat){
+  const wantC = !!mat.vertexColors, wantUV = !!(mat.map || mat.alphaMap || mat.gradientMap && false);
+  let total = 0;
+  for(const p of parts){ const g = p.geo; total += g.index ? g.index.count : g.attributes.position.count; }
+  const pos = new Float32Array(total*3), nor = new Float32Array(total*3), cols = wantC ? new Float32Array(total*3) : null, uvs = wantUV ? new Float32Array(total*2) : null;
+  const v = new T.Vector3(), nm = new T.Matrix3();
+  let o = 0, allN = true;
   for(const p of parts){
-    const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
-    g.applyMatrix4(p.M);
-    if(!g.attributes.normal) g.computeVertexNormals();
-    if(!g.attributes.uv) uv = false;
-    if(!g.attributes.color) col = false;
-    total += g.attributes.position.count; prep.push(g);
-  }
-  const pos = new Float32Array(total*3), nor = new Float32Array(total*3), uvs = uv ? new Float32Array(total*2) : null, cols = col ? new Float32Array(total*3) : null;
-  let o = 0;
-  for(const g of prep){
-    const n = g.attributes.position.count;
-    pos.set(g.attributes.position.array.subarray(0, n*3), o*3);
-    nor.set(g.attributes.normal.array.subarray(0, n*3), o*3);
-    if(uvs) uvs.set(g.attributes.uv.array.subarray(0, n*2), o*2);
-    if(cols){ const a = g.attributes.color; for(let i=0;i<n;i++){ cols[(o+i)*3] = a.getX(i); cols[(o+i)*3+1] = a.getY(i); cols[(o+i)*3+2] = a.getZ(i); } }
-    o += n; g.dispose();
+    const g = p.geo, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, U = g.attributes.uv, I = g.index;
+    const n = I ? I.count : P.count, flip = p.M.determinant() < 0;
+    nm.getNormalMatrix(p.M);
+    if(!N) allN = false;
+    for(let k = 0; k < n; k++){
+      // a mirrored part keeps its faces pointing out
+      const kk = flip ? (k - k%3) + [0, 2, 1][k%3] : k;
+      const i = I ? I.getX(kk) : kk, w = o + k;
+      v.fromBufferAttribute(P, i).applyMatrix4(p.M); pos[w*3] = v.x; pos[w*3+1] = v.y; pos[w*3+2] = v.z;
+      if(N){ v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor[w*3] = v.x; nor[w*3+1] = v.y; nor[w*3+2] = v.z; }
+      if(cols){ if(C){ cols[w*3] = C.getX(i); cols[w*3+1] = C.getY(i); cols[w*3+2] = C.getZ(i); } else { cols[w*3] = cols[w*3+1] = cols[w*3+2] = 1; } }
+      if(uvs && U){ uvs[w*2] = U.getX(i); uvs[w*2+1] = U.getY(i); }
+    }
+    o += n;
   }
   const out = new T.BufferGeometry();
   out.setAttribute("position", new T.BufferAttribute(pos, 3));
   out.setAttribute("normal", new T.BufferAttribute(nor, 3));
-  if(uvs) out.setAttribute("uv", new T.BufferAttribute(uvs, 2));
   if(cols) out.setAttribute("color", new T.BufferAttribute(cols, 3));
+  if(uvs) out.setAttribute("uv", new T.BufferAttribute(uvs, 2));
+  if(!allN) out.computeVertexNormals();
   out.computeBoundingSphere();
   return out;
 }
-export function bakeAvatar(T){
-  const m = takeModel(); if(!m || !m.root) return null;
+export function bakeAvatar(T, m){
+  if(!m || !m.root) return null;
   const root = m.root;
   try{
-    if(root.parent) root.parent.remove(root);
-    root.visible = true;
     try{ m.animate && m.animate(0.016, { speed:0, state:"idle", t:9, grounded:true }); }catch(e){}
-    root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.updateMatrixWorld(true);
+    root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.scale.set(1, 1, 1); root.updateMatrixWorld(true);
     const inv = new T.Matrix4().copy(root.matrixWorld).invert();
-    const groups = new Map(), singles = [];
-    let meshes = 0, verts = 0;
-    root.traverse(o => {
-      if(!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
-      if(!visibleIn(o, root)) return;
+    const groups = new Map();
+    let meshes = 0, tris = 0;
+    for(const o of liteMeshes(root)){
       const M = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld);
-      meshes++; verts += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count;
-      if(Array.isArray(o.material) || o.isSkinnedMesh || !o.material){ singles.push({ geo:o.geometry, mat:o.material, M }); return; }
-      const key = o.material.uuid; let g = groups.get(key);
-      if(!g) groups.set(key, g = { mat:o.material, parts:[] });
-      g.parts.push({ geo:o.geometry, M });
-    });
-    const out = [];
-    for(const g of groups.values()) out.push({ geo: mergeParts(T, g.parts), mat: g.mat, own:true });
-    for(const p of singles){ const geo = p.geo.clone(); geo.applyMatrix4(p.M); out.push({ geo, mat:p.mat, own:true }); }
-    return { parts: out, meshes, verts };
-  }catch(e){ console.warn("clone bake", e); return null; }
-  finally{ giveModel(m); }
-}
-function ensureLite(){
-  if(S.lite && S.liteKey !== appearanceKey()) disposeLite();
-  if(S.lite || S.liteFail) return S.lite;
-  try{
-    const T = ctxT(); const Inst = S.Inst;
-    if(!T || !Inst || !S.game || !S.game.scene){ S.liteFail = true; return null; }
-    syncLook();
-    const cap = Math.max(CFG.multi.hardCapDesktop, CFG.multi.hardCapMobile);
-    const mk = (geo, mat) => { const im = new Inst(geo, mat, cap); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.name = "slCloneLite"; S.game.scene.add(im); return im; };
-    const dummy = new S.grpC();
-    const baked = bakeAvatar(T);
-    if(baked && baked.parts.length){
-      S.lite = { ims: baked.parts.map(p => mk(p.geo, p.mat)), dummy, scene:S.game.scene, avatar:true, meshes:baked.meshes, verts:baked.verts };
-    } else {
-      // no character builder available: plain stand-in (never expected in the real game)
-      const mat = new T.MeshToonMaterial({ color:0x2a3550, transparent:true, opacity:0.9 });
-      S.lite = { ims: [mk(new T.CylinderGeometry(0.24, 0.3, 1.15, 7).translate(0, 0.62, 0), mat), mk(new T.SphereGeometry(0.22, 8, 6).translate(0, 1.45, 0), new T.MeshToonMaterial({ color:0xe8c9a8 }))], dummy, scene:S.game.scene, avatar:false, ownMat:true };
+      const g = o.geometry, n = g.index ? g.index.count : g.attributes.position.count;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      // multi-material meshes: one part per geometry group
+      const grs = Array.isArray(o.material) && g.groups && g.groups.length ? g.groups : [{ start:0, count:n, materialIndex:0 }];
+      for(const gr of grs){
+        const mt = mats[gr.materialIndex || 0] || mats[0]; if(!mt || mt.visible === false) continue;
+        let geo = g;
+        if(grs.length > 1 || gr.start || gr.count < n){ geo = new T.BufferGeometry(); for(const k in g.attributes) geo.setAttribute(k, g.attributes[k]); const idx = []; for(let k = gr.start; k < Math.min(n, gr.start + gr.count); k++) idx.push(g.index ? g.index.getX(k) : k); geo.setIndex(idx); }
+        const key = matSig(mt); let G = groups.get(key);
+        if(!G) groups.set(key, G = { mat:mt, parts:[] });
+        G.parts.push({ geo, M });
+      }
+      meshes++; tris += Math.floor(n/3);
     }
-    S.liteKey = appearanceKey();
+    const out = [];
+    for(const G of groups.values()){ const mat = G.mat.clone(); out.push({ geo: mergeParts(T, G.parts, mat), mat }); }
+    return { parts: out, meshes, tris };
+  }catch(e){ console.warn("clone bake", e); return null; }
+}
+/* returns the far-tier batch, or null while no good bake exists (callers then use full models) */
+function ensureLite(){
+  const T = ctxT(), Inst = S.Inst;
+  if(!T || !Inst || !S.game || !S.game.scene) return null;
+  const t = now();
+  if(S.lite && S.liteKey === appearanceKey() && t - S.sigT < 500) return S.lite;
+  S.sigT = t;
+  const m = tpl();
+  if(!m) return S.lite && S.liteKey === appearanceKey() ? S.lite : null;
+  if(!tplReady(m)) return S.lite;                    // keep the previous look until the new body is in
+  const sig = S.liteKey === appearanceKey() ? tplSig(m) : "";
+  if(S.lite && sig && sig === S.liteSig) return S.lite;
+  if(S.liteFail && S.liteSig === "fail:" + tplSig(m)) return null;
+  try{
+    const baked = bakeAvatar(T, m);
+    if(!baked || !baked.parts.length || baked.tris < 12){ S.liteFail = true; S.liteSig = "fail:" + tplSig(m); S.bakeFails++; return null; }
+    const cap = Math.max(CFG.multi.hardCapDesktop, CFG.multi.hardCapMobile);
+    const old = S.lite;
+    const mk = (geo, mat) => { const im = new Inst(geo, mat, cap); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.name = "slCloneLite"; S.game.scene.add(im); return im; };
+    S.lite = { ims: baked.parts.map(p => mk(p.geo, p.mat)), dummy: old ? old.dummy : new S.grpC(), scene:S.game.scene, avatar:true, meshes:baked.meshes, tris:baked.tris, mats: baked.parts.map(p => matSig(p.mat)) };
+    S.liteKey = appearanceKey(); S.liteSig = tplSig(m); S.liteFail = false;
+    if(old) disposeLiteObj(old);
     return S.lite;
-  }catch(e){ console.warn("clone lite", e); S.liteFail = true; return null; }
+  }catch(e){ console.warn("clone lite", e); S.liteFail = true; S.liteSig = "fail:" + tplSig(m); return null; }
+}
+function disposeLiteObj(L){
+  for(const im of L.ims){ try{ im.parent && im.parent.remove(im); im.geometry.dispose(); im.material.dispose(); im.dispose && im.dispose(); }catch(e){} }
 }
 function disposeLite(){
-  const L = S.lite; if(!L) return; S.lite = null;
-  for(const im of L.ims){ try{ im.parent && im.parent.remove(im); im.geometry.dispose(); if(L.ownMat) im.material.dispose(); im.dispose && im.dispose(); }catch(e){} }
+  const L = S.lite; S.lite = null; S.liteSig = "";
+  if(L) disposeLiteObj(L);
 }
 
 function attachFull(c){
@@ -377,7 +428,7 @@ function makeClone(kind, spot, yaw, slotIdx){
 function placeClone(c, big){
   const wantFull = S.clones.filter(o=>!o.dead && !o.lite).length < fullMax();
   if(wantFull && !attachFull(c)){ /* falls back to instanced body */ }
-  if(c.lite && !ensureLite() && !attachFull(c)) return false;
+  if(c.lite && !ensureLite() && !attachFull(c)) return false;   // never drawn as a stand-in
   S.clones.push(c); S.formDirty = true;
   smoke(c.pos.x, c.pos.y+1, c.pos.z, big ? 18 : 12);
   hintOnce();
@@ -622,7 +673,7 @@ export function tickBody(t){
     hud(t, true);
     return;
   }
-  if(S.game !== g){ dismissAll(true); disposeLite(); S.game = g; S.liteFail = false; }
+  if(S.game !== g){ dismissAll(true); disposeLite(); S.game = g; S.liteFail = false; if(S.tpl){ disposeModel(S.tpl); S.tpl = null; } }
   if(g.scene !== S.scene){ if(S.scene) { dismissAll(true); disposeLite(); S.liteFail = false; } S.scene = g.scene; }
   harvest(g);
   const prof = W.SL.profile;
@@ -844,8 +895,9 @@ function visual(c, pl, dt, tt, far, doAnim){
   } else c.animAcc = (c.animAcc||0) + dt;
 }
 function updateLite(force){
-  let L = S.lite;
-  if(!L || S.liteKey !== appearanceKey()){ let any = false; for(const c of S.clones) if(!c.dead && c.lite){ any = true; break; } if(!any && !L) return; L = ensureLite(); if(!L) return; }
+  let any = false; for(const c of S.clones) if(!c.dead && c.lite){ any = true; break; }
+  let L = (any || S.lite) ? ensureLite() : null;
+  if(!L){ if(S.lite && !any) L = S.lite; else return; }
   let i = 0; const d = L.dummy;
   const tt = now()/1000;
   const ims = L.ims;
@@ -864,6 +916,12 @@ function assignLod(g){
   const cam = g.camera && g.camera.position, pl = g.player;
   const ref = cam || (pl && pl.pos); if(!ref) return;
   const arr = S.clones.filter(c=>!c.dead);
+  if(!ensureLite()){
+    // no good far-tier bake yet (body still loading): everyone is a full copy, a few per tick
+    let built = 0;
+    for(const c of arr) if(c.lite && built < 3){ if(attachFull(c)) built++; }
+    return;
+  }
   if(arr.length <= fullMax()){
     let built = 0;
     for(const c of arr) if(c.lite && built < 1){ if(attachFull(c)) built++; }
@@ -872,7 +930,6 @@ function assignLod(g){
   arr.sort((a,b)=>Math.hypot(a.pos.x-ref.x, a.pos.z-ref.z) - Math.hypot(b.pos.x-ref.x, b.pos.z-ref.z));
   const fm = fullMax();
   let swaps = 0;
-  if(!ensureLite()) return;
   for(let i=fm; i<arr.length; i++) if(!arr[i].lite && swaps < 2){ detachFull(arr[i]); swaps++; }
   for(let i=0; i<fm && i<arr.length; i++) if(arr[i].lite && swaps < 3){ if(S.clones.filter(o=>!o.dead && !o.lite).length < fm && attachFull(arr[i])) swaps++; }
 }
@@ -1180,5 +1237,5 @@ function attach(){
 try{ W.addEventListener && W.addEventListener("pagehide", ()=>{ try{ dismissAll(true); clearRemote(); }catch(e){} }); }catch(e){}
 
 export const boot = attach;
-export const __test = { S, tick: tickBody, attach, migrate, findSpot, hud, multiKnown, assignLod, updateLite, ensureLite, disposeLite, wrapRemote, remoteSet, paintSlot, enforceSlots, solveFormation, formationRings, pill, gate: (pl, id) => W.__SL2castGate(pl, id, 0) };
+export const __test = { tplReady, tplSig, bakeAvatar, S, tick: tickBody, attach, migrate, findSpot, hud, multiKnown, assignLod, updateLite, ensureLite, disposeLite, wrapRemote, remoteSet, paintSlot, enforceSlots, solveFormation, formationRings, pill, gate: (pl, id) => W.__SL2castGate(pl, id, 0) };
 attach();
