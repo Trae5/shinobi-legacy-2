@@ -1,5 +1,5 @@
 /* ============================================================
-   Shinobi Legacy: Remastered - SHADOW CLONE SYSTEM v2.3 (up19: remote clones)
+   Shinobi Legacy: Remastered - SHADOW CLONE SYSTEM v2.4 (up30: remote clones over a second channel)
    Slot 6: Shadow Clone. One clone per cast, shared cap 10,
    upfront chakra cost, upkeep that climbs steeply with count.
    Slot 7: sealed technique (see clx.js). Multi summon with a
@@ -59,7 +59,10 @@ export const CFG = {
   // up19: remote players' clones (visual only). rendered per remote player and in total, full models per remote player;
   // staleMs: the player's visuals stopped running; packetMs: no packet from them; legacy cl:N events from older clients last legacyLifeMs
   remote: { perPlayerDesktop: 10, perPlayerMobile: 5, totalDesktop: 30, totalMobile: 12, fullPerPlayerDesktop: 3, fullPerPlayerMobile: 1,
-            staleMs: 4000, packetMs: 15000, legacyLifeMs: 120000, evSettleMs: 400, evGapMs: 1200 },
+            staleMs: 4000, packetMs: 15000, legacyLifeMs: 120000, evSettleMs: 400, evGapMs: 1200,
+            // up30: the clone state also rides as a short alphanumeric ck event ("clx" + 5 chars) re-sent every hbMs while clones
+            // are out, because the live server does not relay vx.cl. A heartbeat state lasts hbLifeMs; release is sent hbOffN times.
+            hbMs: 3000, hbMinGapMs: 600, hbLifeMs: 10000, hbOffN: 2, hbOffGapMs: 1500 },
   unlock: { maxChakra: 1600 }   // see clx.js / REPORT.md
 };
 
@@ -72,7 +75,8 @@ const S = {
   clones:[], pending:[], bolts:[], remote:[],
   lastProfile:null, last6:0, lastMulti:0, castLock:0,
   pool:[], poolKey:"", matCache:new Map(),
-  lite:null, liteFail:false, lodT:0, foeT:0, foes:[], hudT:0, mpN:-1, mpT:0, mpWrapped:null, mpSeed:0, mpLastN:-1, mpChT:0, rSeen:new Map(), rGone:new WeakMap(), rMat:new Map(), rBuildF:-1,
+  lite:null, liteFail:false, lodT:0, foeT:0, foes:[], hudT:0, mpN:-1, mpT:0, mpWrapped:null, mpSeed:0, mpLastN:-1, mpChT:0, rSeen:new Map(), rGone:new WeakMap(), hbLast:"", hbT:-1e9, hbChT:0, hbSeen:"", hbOff:0,
+  net:{ sentVx:0, sentHb:0, sentLegacy:0, rxVx:0, rxHb:0, rxLegacy:0, lastVia:"" }, rMat:new Map(), rBuildF:-1,
   trial:false, site:null, siteLoading:false, siteT:0, frame:0, uid:0,
   V3:null, grpC:null, Mesh:null, Sphere:null, MeshBasic:null, Color:null, Inst:null,
   perf:{ tickMs:0, frames:0 },
@@ -682,7 +686,7 @@ export function tickBody(t){
   const prof = W.SL.profile;
   if(prof && prof !== S.lastProfile){ if(S.lastProfile) dismissAll(true); S.lastProfile = prof; migrate(prof); }
   const pl = g.player;
-  if(!pl || pl.dead){ if(S.clones.length || S.pending.length) dismissAll(true); hud(t); siteTick(dt, t, pl); mpSync(t); remoteTick(dt, t); return; }
+  if(!pl || pl.dead){ if(S.clones.length || S.pending.length) dismissAll(true); hud(t); siteTick(dt, t, pl); mpSync(t); hbSync(t); remoteTick(dt, t); return; }
   for(const c of S.clones) if(!c.dead && c.root && c.root.parent !== g.scene) poof(c, true);
   if(S.lastPos && Math.hypot(pl.pos.x - S.lastPos.x, pl.pos.z - S.lastPos.z) > 25 && liveCount()) dismissAll(true);   // travelled/teleported
   S.lastPos = { x:pl.pos.x, z:pl.pos.z };
@@ -727,6 +731,7 @@ export function tickBody(t){
   if(S.trial && S.site && S.site.tick) {} // trial runs in siteTick
   siteTick(dt, t, pl);
   mpSync(t);
+  hbSync(t);
   remoteTick(dt, t);
   injectMenu();
   hud(t);
@@ -1162,7 +1167,40 @@ function mpSync(t){
   if(n !== S.mpLastN){ S.mpLastN = n; S.mpChT = t; }
   if(n === S.mpN || t - S.mpChT < R.evSettleMs || t - S.mpT < R.evGapMs) return;
   S.mpN = n; S.mpT = t;
-  try{ const c = ctxC(); c && c.bus && c.bus.emit("ckev", { k:"ck", id:"cl:" + Math.min(99, n) }); }catch(e){}
+  try{ const c = ctxC(); c && c.bus && c.bus.emit("ckev", { k:"ck", id:"cl:" + Math.min(99, n) }); S.net.sentLegacy++; }catch(e){}
+}
+/* up30 heartbeat: the same state as vx.cl, as a ck event id made only of [a-z0-9] so a server that
+   sanitizes or whitelists event ids still carries it: "clx" + slot6 (1 base36) + squad (2) + seed (2).
+   Sent when the state settles, then every hbMs while clones are out; a release is sent hbOffN times. */
+export function hbId(st){
+  const p = parseCl(st);
+  const n6 = p ? p.n6 : 0, nm = p ? p.nm : 0, seed = p ? p.seed : 0;
+  return "clx" + n6.toString(36) + ("0" + nm.toString(36)).slice(-2) + ("0" + (seed % 1296).toString(36)).slice(-2);
+}
+export function parseHb(id){
+  const m = typeof id === "string" && /^clx([0-9a-z])([0-9a-z]{2})([0-9a-z]{2})$/.exec(id.toLowerCase());
+  if(!m) return null;
+  const n6 = Math.min(CFG.s6.cap, parseInt(m[1], 36)), nm = Math.min(CFG.multi.hardCapDesktop, parseInt(m[2], 36));
+  return { n6, nm, n: n6 + nm, seed: parseInt(m[3], 36) || 0 };
+}
+function hbSync(t){
+  const R = CFG.remote; let st = "";
+  try{ st = clState(); }catch(e){}
+  if(st !== S.hbSeen){ S.hbSeen = st; S.hbChT = t; if(!st && S.hbLast) S.hbOff = R.hbOffN; }
+  let send = false;
+  if(st){
+    S.hbOff = 0;
+    if(st !== S.hbLast){ if(t - S.hbChT >= R.evSettleMs && t - S.hbT >= R.hbMinGapMs) send = true; }
+    else if(t - S.hbT >= R.hbMs) send = true;
+  } else if(S.hbOff > 0 && t - S.hbChT >= R.evSettleMs && t - S.hbT >= (S.hbLast ? R.hbMinGapMs : R.hbOffGapMs)){ send = true; S.hbOff--; }
+  if(!send) return;
+  S.hbLast = st; S.hbT = t;
+  try{ const c = ctxC(); c && c.bus && c.bus.emit("ckev", { k:"ck", id:hbId(st) }); S.net.sentHb++; }catch(e){}
+}
+function remoteHb(rp, st){
+  if(!rp || !rp.model || !rp.model.root || !S.game) return;
+  const R = rEntry(rp); R.hb = { n6:st.n6, nm:st.nm, seed:st.seed, t:now() };
+  S.net.rxHb++; S.net.lastVia = "event";
 }
 export function clState(){
   const a = count6(), b = countM();
@@ -1183,10 +1221,17 @@ function wrapRemote(){
       const origEv = ck.remoteEv;
       ck.remoteEv = function(rp, e){
         try{
-          if(e && typeof e.id === "string" && /^cl:\d{1,2}$/.test(e.id)){
-            // a sender with the state key: the state wins, the event is only for older clients
-            if(!(rp && rp.vx && parseCl(rp.vx.cl))) remoteLegacy(rp, parseInt(e.id.slice(3), 10));
-            return;
+          if(e && typeof e.id === "string"){
+            const hb = parseHb(e.id);
+            if(hb){ remoteHb(rp, hb); return; }
+            // legacy count event; "cl4" is the same id after a server stripped the colon
+            const lm = /^cl:?(\d{1,2})$/.exec(e.id);
+            if(lm){
+              // a sender with the state key or a heartbeat: that wins, the event is only for older clients
+              const R = S.remote.find(r => r.rp === rp);
+              if(!(rp && rp.vx && parseCl(rp.vx.cl)) && !(R && R.hb && now() - R.hb.t < CFG.remote.hbLifeMs)){ remoteLegacy(rp, parseInt(lm[1], 10)); S.net.rxLegacy++; S.net.lastVia = "legacy"; }
+              return;
+            }
           }
         }catch(err){}
         return origEv.apply(this, arguments);
@@ -1203,7 +1248,7 @@ function wrapRemote(){
       const origV = ck.vx;
       ck.vx = function(){
         const o = origV.apply(this, arguments);
-        try{ const c = clState(); if(c) return Object.assign({}, o || {}, { cl:c }); }catch(err){}
+        try{ const c = clState(); if(c){ S.net.sentVx++; return Object.assign({}, o || {}, { cl:c }); } }catch(err){}
         return o;
       };
     }
@@ -1215,7 +1260,7 @@ const rTotal = () => isMobile() ? CFG.remote.totalMobile : CFG.remote.totalDeskt
 const rFull = () => isMobile() ? CFG.remote.fullPerPlayerMobile : CFG.remote.fullPerPlayerDesktop;
 function rEntry(rp){
   let R = S.remote.find(r => r.rp === rp);
-  if(!R){ R = { rp, list:[], want:0, n6:0, nm:0, seed:0, t:now(), pktT:now(), sRef:rp && rp.s, legacy:null, tpl:null, tplKey:"", lite:null, liteSig:"", pool:[], key:"", hidden:false, cx:rp.pos.x, cz:rp.pos.z, pv:{x:0,z:0}, off:0, last:null }; S.remote.push(R); }
+  if(!R){ R = { rp, list:[], want:0, n6:0, nm:0, seed:0, t:now(), pktT:now(), sRef:rp && rp.s, legacy:null, hb:null, tpl:null, tplKey:"", lite:null, liteSig:"", pool:[], key:"", hidden:false, cx:rp.pos.x, cz:rp.pos.z, pv:{x:0,z:0}, off:0, last:null }; S.remote.push(R); }
   return R;
 }
 function remoteLegacy(rp, n){
@@ -1323,11 +1368,12 @@ function remoteTick(dt, t){
 function rOne(R, dt, t, cam, Rr){
     const rp = R.rp;
     const inScene = rp && rp.model && rp.model.root && rp.model.root.parent && rp.pos;
-    if(rp && rp.s !== R.sRef){ R.sRef = rp.s; R.pktT = t; }
+    if(rp && rp.s !== R.sRef){ R.sRef = rp.s; R.pktT = t; if(rp.vx && parseCl(rp.vx.cl)){ S.net.rxVx++; S.net.lastVia = "vx"; } }
     const seen = S.rSeen.get(rp);
     const st = rp && rp.vx ? parseCl(rp.vx.cl) : null;
     let want = null;
     if(st){ want = st; R.legacy = null; }
+    else if(R.hb && t - R.hb.t < Rr.hbLifeMs){ want = R.hb; R.legacy = null; }
     else if(R.legacy && t - R.legacy.t < Rr.legacyLifeMs) want = { n6:R.legacy.n, nm:0, seed:0 };
     else want = { n6:0, nm:0, seed:0 };
     const stale = t - R.pktT > Rr.packetMs || (seen != null && t - seen > Rr.staleMs);
@@ -1427,5 +1473,7 @@ function attach(){
 try{ W.addEventListener && W.addEventListener("pagehide", ()=>{ try{ dismissAll(true); clearRemote(); }catch(e){} }); }catch(e){}
 
 export const boot = attach;
-export const __test = { tplReady, tplSig, bakeAvatar, S, tick: tickBody, attach, migrate, findSpot, hud, multiKnown, assignLod, updateLite, ensureLite, disposeLite, wrapRemote, remoteSet, remoteTick, clearRemote, clState, parseCl, paintSlot, enforceSlots, solveFormation, formationRings, pill, gate: (pl, id) => W.__SL2castGate(pl, id, 0) };
+// up30: what the clone network did on this device (open the console and run __SLcloneNet())
+try{ W.__SLcloneNet = () => Object.assign({}, S.net, { remotes: S.remote.map(r => ({ shown: r.list.length, via: (r.rp && r.rp.vx && parseCl(r.rp.vx.cl)) ? "vx" : r.hb ? "event" : r.legacy ? "legacy" : "none" })) }); }catch(e){}
+export const __test = { tplReady, tplSig, bakeAvatar, S, tick: tickBody, attach, migrate, findSpot, hud, multiKnown, assignLod, updateLite, ensureLite, disposeLite, wrapRemote, remoteSet, remoteTick, clearRemote, clState, parseCl, hbId, parseHb, hbSync, paintSlot, enforceSlots, solveFormation, formationRings, pill, gate: (pl, id) => W.__SL2castGate(pl, id, 0) };
 attach();
