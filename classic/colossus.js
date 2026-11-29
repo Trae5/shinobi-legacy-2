@@ -15,15 +15,17 @@
             colossus_site.js the hangar in the world (tree clearing, floors, aboard HUD)   colossus_cmd.js  command bar parser
    Off switch: window.__slColossus = false, or localStorage slColossus = "0".
    Saves only under profile.colossus (and a localStorage mirror "slColossus_v1"); never touches anything else. */
-import * as L from "./colossus_lay.js?v=up50";
-import * as C from "./colossus_core.js?v=up50";
-import * as N from "./colossus_nav.js?v=up50";
-import * as G from "./colossus_gfx.js?v=up50";
-import * as U from "./colossus_ui.js?v=up50";
-import * as ST from "./colossus_site.js?v=up50";
-import * as K from "./colossus_cmd.js?v=up50";
+import * as L from "./colossus_lay.js?v=up51";
+import * as C from "./colossus_core.js?v=up51";
+import * as N from "./colossus_nav.js?v=up51";
+import * as G from "./colossus_gfx.js?v=up51";
+import * as U from "./colossus_ui.js?v=up51";
+import * as ST from "./colossus_site.js?v=up51";
+import * as K from "./colossus_cmd.js?v=up51";
+import * as X from "./colossus_int.js?v=up51";
+import * as DG from "./colossus_deckgfx.js?v=up51";
 
-export const BUILD = "up50";
+export const BUILD = "up51";
 /* the hidden hangar, on real Shinobi terrain, checked by up41/test/site_check.mjs (villages, Leaf wall, exam arenas, map spots,
    camps, summon quiet zones, Eye Lineage sites, sage pond, wai sites, lore mission spots, flat dry apron, road access) */
 export const SITE = { x: 2850, z: -2450, yaw: 0, world: "shinobi", r: 140, region: "Duskpine Forest" };
@@ -120,6 +122,7 @@ export function create(api, env = {}){
   const T = api.T3, R = {
     api, env, M: null, X: null, I: null, H: null, seals: [], fx: null, hud: null, touch: null, snd: new U.Sound(), mats: null,
     me: { where: "out", W: null, on: null, focus: null, view: "cock", yaw: 0, pitch: -0.15, holdE: 0, req: null, repair: null, shake: 0, cmdSeq: 0, q: [], call: null, callSeq: 0 },
+    sys: X.makeSys(), map: null,
     save: null, seq: null, built: false, hatch: { open: 0, plat: 0, closing: 0 }, F: null, sweepT: 0, swept: 0, paint: G.loadPaint(), cmd: null, bubbles: new Map(), camS: null, inBuilt: false, remotes: new Map(), seen: {}, evN: 0, t: 0, saveT: 0, hintT: 0, lastSync: 0, crewAv: new Map(), foeW: new WeakMap(), foeN: 0, pad: null, hooks: false
   };
   const prof = () => (env.profile ? env.profile() : api.app && api.app.profile) || null;
@@ -268,6 +271,7 @@ export function create(api, env = {}){
   R.leave = (why) => {
     const P = api.player, MP = R.mechPose(); const side = R.me.W && R.me.W.room && R.me.W.room[0] === "r" ? "R" : "L";
     if(R.me.on === "own" && R.M){ C.leaveStation(R.M, myId()); }
+    try{ if(R.sys.lock && R.M) X.endLock(R.sys, R.M.I, "everyone out"); R.sys.job = null; R.sys.drill = null; R.sys.med = 0; R.sys.say.length = 0; R.me.seatAnim = null; }catch(e){}
     let out = MP ? hatchWorld(MP, side) : null;
     // leaving a detached arm: step out next to it
     const arm = R.me.W && L.armOfRoom(R.me.W.room);
@@ -282,15 +286,21 @@ export function create(api, env = {}){
   };
   /* aboard: the game's jutsu bar, powers bar and combat buttons hide; the command bar shows */
   R.aboard = (on) => {
+    on = !!on && !R.domGated;
     try{ ST.aboard(on, env.doc || null); }catch(e){}
     if(on && !R.cmd && typeof document !== "undefined"){ try{ R.cmd = new U.CmdBar(t => R.command(t)); }catch(e){} }
     if(R.cmd) R.cmd.show(!!on);
+    if(on && !R.map && typeof document !== "undefined"){ try{ R.map = new U.DeckMap(id => R.mapPick(id)); R.map.toggle = () => R.toggleMap(); }catch(e){} }
+    if(R.map){ if(on) R.map.showBtn(true); else R.map.hide(); }
     if(on) R.keys();
   };
   /* Enter (outside the box) opens the command bar while you are aboard; while it has focus no key reaches the game */
   R.keys = () => {
     if(R.keysOn || typeof window === "undefined" || !window.addEventListener) return; R.keysOn = true;
     const onKey = e => {
+      if(R.me.where === "in" && !R.domGated && (e.code === "KeyM" || e.key === "m" || e.key === "M") && !(R.cmd && R.cmd.focused && R.cmd.focused()) && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || ""))){
+        e.preventDefault && e.preventDefault(); e.stopPropagation && e.stopPropagation(); e.stopImmediatePropagation && e.stopImmediatePropagation();   // up51: the deck map, not the world map
+        if(e.type === "keydown" && !e.repeat) R.toggleMap(); return; }
       if(R.me.where !== "in" || !R.cmd || !R.cmd.on) return;
       if(R.cmd.focused()){ if(e.target !== R.cmd.inp){ e.stopPropagation(); e.stopImmediatePropagation && e.stopImmediatePropagation(); } return; }
       if(e.type === "keydown" && (e.key === "Enter" || e.key === "/") && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || ""))){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation && e.stopImmediatePropagation(); R.cmd.focus(); }
@@ -311,7 +321,7 @@ export function create(api, env = {}){
     R.lastCmd = { text, intent: P.intent, reply: r };
     return r;
   };
-  R.touchShow = () => { if(!R.touch) return; const touch = !!(window.SL && window.SL.isTouch) || env.touch; R.touch.show(touch && R.me.where === "in"); };
+  R.touchShow = () => { if(!R.touch) return; const touch = !!(window.SL && window.SL.isTouch) || env.touch; R.touch.show(touch && R.me.where === "in" && !R.domGated); };
 
   /* ---------------------------------------------------------------- frame: update (from the input wrapper, before the game moves) */
   R.update = (dt, m) => {
@@ -331,7 +341,7 @@ export function create(api, env = {}){
     if(pp && (R.sweepT -= dt) <= 0){ R.sweepT = 1.5; if(Math.hypot(pp.x - SITE.x, pp.z - SITE.z) < 900) R.sweep(false); }
     R.stepHatch(dt);
     if(R.me.where === "in"){
-      const t = R.touch ? R.touch.take() : { pressed: {}, held: {} };
+      const t = (R.touch && R.touch.take()) || { pressed: {}, held: {} };
       const inp = { move: { ...m.move }, look: { ...m.look }, pressed: { ...(m.pressed || {}), ...t.pressed }, held: { ...(m.held || {}), ...t.held } };
       // the game must not act on this input (no attacks / movement of the hidden body)
       m.move = { x: 0, y: 0 }; m.pressed = {}; m.held = {}; m.look = { x: 0, y: 0 }; m.zoom = 0;
@@ -409,7 +419,7 @@ export function create(api, env = {}){
     // detached arms on the ground are solid too
     if(R.M) for(const l of C.worldLimbs(R.M)){ const dx = pp.x - l.x, dz = pp.z - l.z, dd = Math.hypot(dx, dz); if(dd < 4 && dd > 0.01 && pp.y < l.y + 30){ pp.x = l.x + dx / dd * 4; pp.z = l.z + dz / dd * 4; } }
     R.outPrompt = prompt;
-    if(R.hud){ R.hud.show(!!prompt); if(prompt) R.hud.render({ mode: "out", M: R.M, prompt }); }
+    if(R.hud && !R.domGated){ R.hud.show(!!prompt); if(prompt) R.hud.render({ mode: "out", M: R.M, prompt }); }
   };
 
   /* ---------------------------------------------------------------- deployment sequence (hangar doors, lift) */
@@ -485,6 +495,7 @@ export function create(api, env = {}){
     const own = me.on === "own", M = own ? R.M : null, rem = own ? null : R.remotes.get(me.on);
     const pr = inp.pressed, hd = inp.held;
     if(pr.pill){ R.panel(); }
+    if(pr.czmap) R.toggleMap();
     // hold E: emergency exit from anywhere
     if(hd.interact) me.holdE += dt; else me.holdE = 0;
     if(me.holdE > 1.0 || pr.exit){ me.holdE = 0; R.leave("Emergency exit · you drop out through the heel hatch."); return; }
@@ -503,22 +514,109 @@ export function create(api, env = {}){
       if(me.repair){ me.repair.t -= dt; if(me.repair.t <= 0){ if(M){ const got = C.repair(M, me.repair.sec, C.SEC_MAX[me.repair.sec] * 0.35); R.hud.say("You", "Repaired " + L.SEC_NAME[me.repair.sec] + " +" + Math.round(got / C.SEC_MAX[me.repair.sec] * 100) + "%"); } else R.queue("repair", me.repair.sec); me.repair = null; R.snd.beep(); } }
       if(pr.interact && near) R.use(near, M, rem, I);
     }
+    R.deckTick(dt);
     if(me.req && rem){ const st = rem.S && rem.S.st[me.req]; if(st === myId()){ L.sit(W, me.req); me.req = null; R.snd.beep(); } else if(rem.reqT && R.t - rem.reqT > 3){ toast("That station is taken."); me.req = null; } }
+  };
+  /* ---------------------------------------------------------------- up51: the decks (colossus_int.js does the logic) */
+  R.deckCtx = () => {
+    const me = R.me, W = me.W, own = me.on === "own", M = own ? R.M : null, MP = R.mechPose();
+    const foes = []; try{ for(const f of R.W.foes()){ if(f && f.pos) foes.push({ x: f.pos.x, z: f.pos.z, boss: !!(api.game && api.game() && f === api.game().boss) }); } }catch(e){}
+    return { P: api.player, W, prof: prof(), I: R.interior(), foes, pose: MP ? { x: MP.x, z: MP.z, yaw: MP.yaw } : null, site: [SITE.x, SITE.z],
+      atHangar: !!(R.M && Math.hypot(R.M.x - SITE.x, R.M.z - SITE.z) < 70), crewNear: M && W ? M.crew.filter(c => c.W && c.W.room === W.room).length : 0,
+      crew: M ? M.crew.map(c => c.name + " " + (c.station ? L.STATION[c.station].short : "on rounds")) : [], allies: R.remotes ? R.remotes.size : 0 };
+  };
+  R.gearText = () => {
+    const p = prof() || {}, eq = p.equipment || {}, inv = p.inventory || {}, nm = v => v ? String(v).replace(/^g\d_/, "").replace(/_/g, " ") : "none";
+    const P = api.player || {}, items = Object.keys(inv).filter(k => inv[k] > 0).slice(0, 8).map(k => nm(k) + " ×" + inv[k]).join(", ");
+    return "Weapon " + nm(eq.weapon) + " · armor " + nm(eq.armor) + " · head " + nm(eq.head) + " · feet " + nm(eq.feet) + (Number.isFinite(P.maxHp) ? " · HP " + Math.round(P.hp) + "/" + Math.round(P.maxHp) : "") + (items ? " · pack: " + items : "");
+  };
+  R.deckResult = (r, p) => {
+    const me = R.me, M = me.on === "own" ? R.M : null;
+    if(r.act === "map"){ R.toggleMap(true); }
+    else if(r.act === "paint"){ R.panel(true); }
+    else if(r.act === "leave"){ R.leave("Escape pod launched · you land beside the Colossus."); return; }
+    else if(r.act === "gear"){ R.hud && R.hud.say("Armory", R.gearText()); }
+    else if(r.act === "record"){ const st = M ? M.stats : null; R.hud && R.hud.say("Lounge", st ? "Service record · " + st.kills + " defeated · " + Math.round(st.dmgDealt) + " damage dealt · " + Math.round(st.dmgTaken) + " taken" : "Service record unavailable"); }
+    else if(r.act === "diag"){ R.hud && R.hud.say("Diagnostics", r.text); }
+    toast(r.text); if(r.ok){ R.snd.beep(); if(p.kind === "boiler" || p.kind === "coolant") R.snd.steam(); if(p.kind === "transform" || p.kind === "engine") R.snd.hydraulic(); } else R.snd.tone && R.snd.tone("square", 220, 180, 0.12, 0.03);
+  };
+  R.deckTick = (dt) => {
+    const me = R.me, W = me.W; if(!W || me.where !== "in") return;
+    const own = me.on === "own", M = own ? R.M : null, I = R.interior(); if(!I) return;
+    const S = R.sys; X.step(S, M, dt, { P: api.player, W, I, aboard: true, room: W.room, crewNear: M ? M.crew.filter(c => c.W && c.W.room === W.room).length : 0 });
+    while(S.say.length){ const m = S.say.shift(); R.hud && R.hud.say(m.who, m.text); if(/LOCKDOWN|DESTROYED|critical/.test(m.text)){ R.snd.siren(); me.shake = Math.max(me.shake, 0.6); } else R.snd.announce(); }
+    // footsteps on the deck plates
+    if(W.mode === "walk"){ const lf = me.lastFoot || W.p; R.footD = (R.footD || 0) + Math.hypot(W.p[0] - lf[0], W.p[2] - lf[2]); me.lastFoot = [...W.p]; if(R.footD > 0.75){ R.footD = 0; R.snd.foot(W.room.startsWith("dk_") ? 1 : 1.3); } }
+    if(S.lock && X.deckOf(W.room) === S.lock.deck) R.snd.siren();
+    if(S.music && W.room === "dk_lounge" && (R.musT = (R.musT || 0) - dt) <= 0){ R.musT = 0.55; R.musN = (R.musN || 0) + 1; R.snd.note([0, 2, 4, 3, 1, 5, 4, 2][R.musN % 8]); }
+    if(S.drill && W.room === "dk_train" && S.drill.score !== R.drillShown){ R.drillShown = S.drill.score; if(S.drill.score) R.snd.chime(); }
+    if(R.map && R.map.on && (R.mapT = (R.mapT || 0) - dt) <= 0){ R.mapT = 0.5; R.mapRender(); }
+  };
+  R.toggleMap = (on) => { if(!R.map || R.domGated) return; R.map.show(on == null ? !R.map.on : !!on); if(R.map.on) R.mapRender(); R.snd.beep(); };
+  R.mapRender = (info) => {
+    const me = R.me, W = me.W, I = R.interior(); if(!R.map || !W || !I) return;
+    const own = me.on === "own", h = own && R.M ? C.ratios(R.M) : ((R.remotes.get(me.on) || {}).S || {}).h || null;
+    let txt = info; if(txt == null && R.map.goal){ const g = R.map.goal, inf = X.infoOf(g) || {}, st = X.directions(W.room, g); txt = (L.ROOM[g] ? L.ROOM[g].name : g) + (inf.func ? " · " + inf.func : "") + (st.length ? " · Route: " + st.join(" → ") : g === W.room ? " · you are here" : ""); }
+    R.map.render({ decks: X.mapData(R.sys, I, h, W), info: txt || "" });
+  };
+  R.mapPick = (id) => { R.mapRender(); };
+  R.deckMini = (W) => {
+    const S = R.sys, out = [], MP = R.mechPose();
+    if(W){ const dk = X.deckOf(W.room); if(dk && W.mode !== "seat") out.push("Deck: " + (dk === "limbs" ? "Arms & Legs" : ({ cmd: "Command", ops: "Operations", eng: "Engineering", crew: "Crew", lower: "Lower" }[dk] || dk))); }
+    if(S.lock) out.push(`<span class="lk">LOCKDOWN · ${X.LOCK.max - Math.floor(S.lock.t)} s · override at a sealed door</span>`);
+    if(S.job) out.push(`${S.job.name}<div class="jb"><i style="width:${Math.min(100, S.job.t / S.job.len * 100).toFixed(0)}%"></i></div>`);
+    if(S.wp && MP) out.push("Waypoint: " + S.wp.name + " · " + Math.round(Math.hypot(S.wp.x - MP.x, S.wp.z - MP.z)) + " m " + X.bearing(MP, S.wp.x, S.wp.z));
+    if(S.scan) out.push("Scan: " + S.scan.foes.length + " contacts" + (S.scan.foes[0] ? " · nearest " + S.scan.foes[0].d + " m " + S.scan.foes[0].dir : ""));
+    if(S.drill) out.push("Drill: " + S.drill.score + " pads · " + Math.ceil(S.drill.t) + " s");
+    if(S.med > 0) out.push("Medbay: healing"); if(S.fed > 0) out.push("Fed: healing");
+    if(S.parts || S.kits || S.rations) out.push("Parts " + S.parts + " · kits " + S.kits + " · rations " + S.rations);
+    if(S.stance !== "balanced") out.push("Frame mode: " + X.STANCES[S.stance].name);
+    return out.length ? `<div class="czMini">${out.map(l => `<div>${l}</div>`).join("")}</div>` : "";
+  };
+  R.deckRender = (I, t, h, on, heat) => {
+    const me = R.me, W = me.W, IN = R.IN; if(!IN || !W) return;
+    const vis = X.visibleRooms(W); DG.cull(IN, vis); R.visRooms = vis;
+    const S = R.sys, su = S.startup;
+    DG.animate(IN, t, 1 / 60, { on, heat, h, aux: S.aux, drill: S.drill, padVisible: vis.has("dk_train"), boot: su ? Math.min(1, su.t / 5) : null });
+    // lockdown: the sealed deck strobes red; the start-up sequence lights the decks one after another, bottom to top
+    if(S.lock){ const lv = X.deckRooms(S.lock.deck); for(const id of lv){ const m = IN.roomMats[id]; if(m && vis.has(id)) m.color.setRGB(0.75 + 0.25 * Math.sin(t * 9), 0.18, 0.15); } }
+    if(su){ const order = ["lower", "crew", "eng", "ops", "cmd"]; for(const id of vis){ const dk = X.deckOf(id), i = order.indexOf(dk), m = IN.roomMats[id]; if(!m) continue; const k = Math.max(0.12, Math.min(1, (su.t - (i < 0 ? 0 : i * 0.8)) / 0.6)); m.color.multiplyScalar(k); }
+      if(su.t < 4 && W.mode === "seat") me.shake = Math.max(me.shake, 0.15); }
+    // steam when the frame runs hot
+    if(R.fx && on && heat > 60 && IN.dk && Math.random() < 0.08 * (heat / 100)){ const e = IN.dk.steam[Math.floor(Math.random() * IN.dk.steam.length)]; if(vis.has(e.room)){ const w = IN.body.localToWorld(new T.Vector3(e.p[0], e.p[1], e.p[2])); R.fx.smoke(w.x, w.y, w.z, 1); if(Math.random() < 0.3) R.snd.steam(); } }
+    // deck displays, twice a second, only when one is in sight
+    if((R._dispT = (R._dispT || 0) - 1 / 60) <= 0 && DG.displaysInView(IN)){ R._dispT = 0.5; DG.drawDisplays(IN, R.dispData(h, on, heat, t)); }
+  };
+  R.dispData = (h, on, heat, t) => {
+    const M = R.M, MP = R.mechPose(), S = R.sys, k = 110 / 240, V = { t, on, heat: (heat || 0) / 100, h, stance: X.STANCES[S.stance] ? X.STANCES[S.stance].name : "", foes: [], allies: [] };
+    const toUV = (x, z) => { const dx = x - MP.x, dz = z - MP.z, cs = Math.cos(-MP.yaw), sn = Math.sin(-MP.yaw), u = dx * cs + dz * sn, v = -dx * sn + dz * cs; return Math.hypot(u, v) < 240 ? { u: -u * k, v: -v * k } : null; };
+    if(MP){ try{ for(const f of R.W.foes()){ const p = toUV(f.pos.x, f.pos.z); if(p) V.foes.push({ ...p, boss: !!(api.game && api.game() && f === api.game().boss) }); } }catch(e){}
+      for(const [, r] of R.remotes) if(r.P){ const p = toUV(r.P.x, r.P.z); if(p) V.allies.push(p); }
+      if(S.wp){ const p = toUV(S.wp.x, S.wp.z); if(p) V.wp = p; V.wpText = S.wp.name + " · " + Math.round(Math.hypot(S.wp.x - MP.x, S.wp.z - MP.z)) + " m " + X.bearing(MP, S.wp.x, S.wp.z); }
+      V.yaw = MP.yaw; }
+    if(M){ V.armor = C.integrity(M); V.energy = M.energy / C.SPEC.eMax; V.power = M.power; V.auto = !!M.auto; V.weapons = Object.values(M.cd).some(v => v > 0) ? "cycling" : "ready"; }
+    else { V.armor = h ? C.SEC.reduce((a, s) => a + (h[s] || 0), 0) / C.SEC.length : 1; V.energy = 1; }
+    V.secs = C.SEC.map(s => [L.SEC_NAME[s].split(" ·")[0], h && h[s] != null ? h[s] : 1]);
+    const bad = V.secs.filter(x => x[1] < 0.5).length; V.systems = bad ? bad + " sections damaged" : "nominal"; V.lock = S.lock ? S.lock.deck.toUpperCase() : ""; V.scan = S.scan ? S.scan.foes.length + " contacts" : "";
+    return V;
   };
   R.callLift = (id, stop) => { const own = R.me.on === "own"; if(own) L.callElev(R.M.I, id, stop); else { R.me.call = [id, stop, ++R.me.callSeq]; } R.snd.beep(); };
   R.queue = (cmd, arg) => { R.me.q.push([++R.me.cmdSeq, cmd, arg || ""]); if(R.me.q.length > 4) R.me.q.shift(); };
   R.use = (near, M, rem, I) => {
     const W = R.me.W, me = R.me;
     if(near.kind === "station"){
-      if(M){ const r = C.takeStation(M, near.id, { k: "me", id: myId(), name: myName() }); if(r.ok){ L.sit(W, near.id); R.snd.beep(); me.focus = near.id; if(near.id === "pilot" && M.state === "dormant"){ C.startBoot(M); R.snd.startup(); } } else toast("Station " + L.STATION[near.id].short + ": " + r.why); }
+      if(M){ const r = C.takeStation(M, near.id, { k: "me", id: myId(), name: myName() }); if(r.ok){ me.seatAnim = { t: 0, from: [W.p[0], W.p[1] + L.BODY.eye, W.p[2]] }; L.sit(W, near.id); R.snd.beep(); me.focus = near.id; if(near.id === "pilot" && M.state === "dormant"){ C.startBoot(M); R.snd.startup(); R.sys.startup = { t: 0 }; } } else toast("Station " + L.STATION[near.id].short + ": " + r.why); }
       else if(rem){ me.req = near.id; rem.reqT = R.t; toast("Requesting " + L.STATION[near.id].name + "…", 1500); }
     } else if(near.kind === "plat"){ const r = L.boardPlat(W, I, near.id); if(r === "ride"){ R.snd.hydraulic(); } else if(r === "called"){ R.snd.beep(); toast("Service lift called · " + L.PLAT[near.id].name, 1400); } }
     else if(near.kind === "hatch"){ R.leave(); }
     else if(near.kind === "call"){ R.callLift(near.id, near.stop); }
     else if(near.kind === "car"){ const s = I.elevs[near.id], e = L.ELEV[near.id]; R.callLift(near.id, (s.at + 1) % e.stops.length); toast("Lift → " + e.stops[(s.at + 1) % e.stops.length].name, 1200); }
+    else if(near.kind === "door" && I.doors[near.id].lock === "LOCKDOWN"){ const why = X.startJob(R.sys, "lockdown", "Lockdown override", W); toast(why || "Overriding the lockdown… (" + X.LOCK.override + " s)", 2000); if(!why) R.snd.hydraulic(); }
     else if(near.kind === "door"){ const ds = I.doors[near.id]; if(ds.lock) toast("Locked: " + ds.lock); else if(ds.jam){ if(M){ ds.forced = 1; toast("You force the jammed door open."); R.snd.door(); } else R.queue("force", near.id); } }
     else if(near.kind === "panel"){
       const p = L.PANEL[near.id];
+      const dr = X.use(R.sys, M, p, R.deckCtx());   // up51: the deck terminals
+      if(dr){ R.deckResult(dr, p); return; }
       if(!M){ toast("Only the owner's crew can use this panel from your side right now."); return; }
       if(p.kind === "repair"){ if(C.ratio(M, p.sec) >= 1) toast(L.SEC_NAME[p.sec] + " is at full strength."); else { me.repair = { t: 3, sec: p.sec }; toast("Repairing " + L.SEC_NAME[p.sec] + "… (3 s)", 2500); R.snd.hydraulic(); } }
       else if(p.kind === "power"){ const modes = Object.keys(C.POWER_MODES), nx = modes[(modes.indexOf(M.power) + 1) % modes.length]; C.setPower(M, nx); M._powerLock = true; toast("Power distribution: " + nx.toUpperCase()); }
@@ -621,6 +719,7 @@ export function create(api, env = {}){
           if(docked){ if(g.parent !== R.IN.body){ R.IN.body.add(g); g.position.set(0, 0, 0); } }
           else if(g.parent !== rigs[s].inner){ rigs[s].inner.add(g); const pv = C.SHOULDER[s]; g.position.set(-pv[0], -pv[1], -pv[2]); } }
         R.animInterior(I, t, me.on === "own" ? C.ratios(M) : R.remotes.get(me.on).S.h, me.on === "own" ? M.reactorOn : R.remotes.get(me.on).S.on, me.on === "own" ? M.heat : R.remotes.get(me.on).S.heat);
+        R.deckRender(I, t, me.on === "own" ? C.ratios(M) : R.remotes.get(me.on).S.h, me.on === "own" ? M.reactorOn : R.remotes.get(me.on).S.on, me.on === "own" ? M.heat : R.remotes.get(me.on).S.heat);
         R.renderCrew(t);
         R.camera(cam, MP, t);
       }
@@ -718,7 +817,8 @@ export function create(api, env = {}){
     }
     R.showInside(true);
     let eye, dirYaw, pitch = me.pitch;
-    if(st){ const s = L.STATION[st]; eye = [s.seat[0], s.seat[1] + 1.25, s.seat[2] + 0.1]; dirYaw = s.yaw + me.yaw; }
+    if(st){ const s = L.STATION[st]; eye = [s.seat[0], s.seat[1] + 1.25, s.seat[2] + 0.1]; dirYaw = s.yaw + me.yaw;
+      const A = me.seatAnim; if(A){ A.t += 1 / 60; const k = Math.min(1, A.t / 0.6), e2 = k * k * (3 - 2 * k); eye = eye.map((v, i) => A.from[i] + (v - A.from[i]) * e2); if(k >= 1) me.seatAnim = null; } }
     else { eye = [W.p[0], W.p[1] + L.BODY.eye, W.p[2]]; dirYaw = me.yaw; }
     const e = g.localToWorld(new V(eye[0] + jx, eye[1] + jy, eye[2]));
     const f = [Math.sin(dirYaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(dirYaw) * Math.cos(pitch)];
@@ -734,7 +834,7 @@ export function create(api, env = {}){
   R.fogFor = (d) => { const f = api.scene && api.scene.fog; if(!f || !Number.isFinite(f.far)) return; const need = d + 320; if(f.far < need){ if(R._fog == null) R._fog = [f.near, f.far]; f.far = need; f.near = Math.min(f.near, need * 0.5); } };
   R.restoreFog = () => { const f = api.scene && api.scene.fog; if(f && R._fog){ f.near = R._fog[0]; f.far = R._fog[1]; } R._fog = null; };
   R.renderHud = () => {
-    const me = R.me, W = me.W, hud = R.hud; if(!hud || !W) return;
+    const me = R.me, W = me.W, hud = R.hud; if(!hud || !W || R.domGated) return;
     const own = me.on === "own", M = own ? R.M : null, rem = own ? null : R.remotes.get(me.on), S = own ? null : rem && rem.S;
     const I = R.interior(), room = L.ROOM[W.room], st = W.mode === "seat" ? W.seat : null;
     let prompt = "";
@@ -742,14 +842,16 @@ export function create(api, env = {}){
       prompt = n.kind === "station" ? "E · Take the " + L.STATION[n.id].name + " station" + (M ? " (" + C.stationStatus(M, n.id) + ")" : "")
         : n.kind === "plat" ? (n.here ? "E · Ride the " + L.PLAT[n.id].name + (n.end ? " down" : " up") : "E · Call the " + L.PLAT[n.id].name) : n.kind === "hatch" ? "E · Leave through the hatch" : n.kind === "call" ? "E · Call the " + L.ELEV[n.id].name + " to " + L.ELEV[n.id].stops[n.stop].name
         : n.kind === "car" ? "E · Next floor · " + L.ELEV[n.id].stops.map((s, i) => (i + 1) + " " + s.name).join(" · ")
-        : n.kind === "door" ? (I.doors[n.id].lock ? "Locked · " + I.doors[n.id].lock : "E · Force the jammed door") : n.kind === "panel" ? "E · " + L.PANEL[n.id].name : ""; }
+        : n.kind === "door" ? (I.doors[n.id].lock === "LOCKDOWN" ? "E · Override the lockdown (" + X.LOCK.override + " s)" : I.doors[n.id].lock ? "Locked · " + I.doors[n.id].lock : "E · Force the jammed door") : n.kind === "panel" ? "E · " + L.PANEL[n.id].name : ""; }
     if(me.repair) prompt = "Repairing… " + me.repair.t.toFixed(1) + " s";
+    if(R.sys.job) prompt = R.sys.job.name + "… " + Math.max(0, R.sys.job.len - R.sys.job.t).toFixed(1) + " s";
     if(me.req) prompt = "Requesting station…";
     const sec = room ? room.sec : "head", hv = M ? C.ratio(M, sec) : S ? S.h[sec] : 1;
     const V = { ck: M ? C.chakraState(M) : null, mode: st ? "seat" : W.mode, station: st, focus: me.focus, M, S, roomName: room ? room.name : "", sign: signFor(W.room), prompt, view: me.view,
       boot: M ? C.bootLines(M) : null, red: hv < 0.25 || (M && M.alerts.some(a => a.lvl >= 3)), static: M && C.ratio(M, "head") < 0.3 && st ? (0.3 - C.ratio(M, "head")) * 2.5 : 0,
       solo: M ? L.ST_IDS.filter(id => M.st[id].who && M.st[id].who.k !== "ai").length === 1 : false,
       target: M && M._tpos ? "locked · " + Math.round(Math.hypot(M._tpos[0] - M.x, M._tpos[2] - M.z)) + " m" : "",
+      mini: R.deckMini(W),
       can: id => M ? C.mayRun(M, myId(), C.abilityStation(id, "R")) || C.mayRun(M, myId(), C.abilityStation(id, "L")) : false, names: {} };
     if(!M && S){ V.S = { ...S, arms: S.arms }; }
     hud.render(V);
@@ -814,6 +916,7 @@ export function create(api, env = {}){
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
     const dt = Math.min(0.05, Math.max(0, (now - (R.lastT || now)) / 1000)); R.lastT = now;
     if(md !== R.lastMode){ const was = R.lastMode; R.lastMode = md; R.modeChange(was, md); }
+    R.gateDom(md);
     api.state.active = md === "on" || md === "menu";
     if(md === "off" || md === "away" || md === "exam"){ R.hide(true); return md; }
     if(!R.save) R.load();
@@ -821,6 +924,33 @@ export function create(api, env = {}){
     if(md !== "on") return md;               // menu / cinematic / building / realm: the world is paused, so is the Colossus
     try{ R.update(dt, P); }catch(e){ R.err || (R.err = 1, console.warn("colossus", e)); }
     return md;
+  };
+  /* up51: every piece of Colossus DOM (HUD, roster, hints, command bar, deck map, prompts, touch buttons) shows only while you
+     are actually playing in the Shinobi world: the main menu, the game menu, a cinematic, loading, Soul Society or the gate
+     being off hide it, and it comes back as it was once you are playing again (still aboard). The input wrapper only runs
+     while playing, so the render wrapper and a small timer check this too. */
+  R.domGated = false;
+  R.gateDom = (md) => {
+    const show = md === "on";
+    if(!show){
+      if(!R.domGated){ R.domGated = true; try{ U.help(false); }catch(e){} }
+      R.domHide();
+    } else if(R.domGated){
+      R.domGated = false;
+      if(R.me.where === "in" && !R.hidden){ R.hud && R.hud.show(true); R.touchShow(); R.aboard(true); }
+    }
+    return show;
+  };
+  R.domHide = () => {
+    try{ R.hud && R.hud.on !== false && R.hud.show(false); }catch(e){}
+    try{ R.touch && R.touch.show(false); }catch(e){}
+    try{ if(R.cmd) R.cmd.show(false); }catch(e){}
+    try{ R.map && R.map.hide(); }catch(e){}
+    try{ const m = typeof document !== "undefined" && document.getElementById("czMsg"); if(m) m.style.opacity = "0"; }catch(e){}
+    try{ ST.aboard(false, env.doc || null); }catch(e){}
+  };
+  R.watch = () => {
+    try{ const SL = env.SL ? env.SL() : (typeof window !== "undefined" ? window.SL : null); R.gateDom(enabled() ? mode(SL) : "off"); }catch(e){}
   };
   R.modeChange = (was, md) => {
     if(md === "on" || md === "menu") return;
@@ -840,6 +970,7 @@ export function create(api, env = {}){
     else { R.fx && R.fx.show && R.fx.show(true); if(R.me && R.me.where === "in"){ R.aboard(true); R.hud && R.hud.show(true); } }
   };
   R.late = () => {
+    R.watch();
     if(!enabled() || R.hidden || !R.built) return;
     R.hookCombat();
     try{ R.render(); }catch(e){ R.err2 || (R.err2 = 1, console.warn("colossus render", e)); }
@@ -872,7 +1003,7 @@ export function create(api, env = {}){
     rm(R.H && R.H.root); for(const s of R.seals) rm(s.m); if(R.X){ rm(R.X.root); for(const k of ["L", "R"]) rm(R.X.rigs[k].rig); } rm(R.anchor);
     for(const [, o] of R.remotes) if(o.X){ rm(o.X.root); for(const k of ["L", "R"]) rm(o.X.rigs[k].rig); }
     try{ R.fx && R.fx.dispose(); }catch(e){} try{ R.hud && R.hud.root && R.hud.root.remove(); R.touch && R.touch.remove(); U.help(false); }catch(e){} R.snd.stopHum();
-    try{ ST.aboard(false, env.doc || null); R.cmd && R.cmd.remove(); R.cmd = null; if(R.onKey && typeof window !== "undefined"){ window.removeEventListener("keydown", R.onKey, true); window.removeEventListener("keyup", R.onKey, true); } }catch(e){}
+    try{ ST.aboard(false, env.doc || null); R.cmd && R.cmd.remove(); R.cmd = null; R.map && R.map.remove(); R.map = null; if(typeof window !== "undefined" && window.__czWatch){ window.clearInterval && window.clearInterval(window.__czWatch); window.__czWatch = null; } if(R.onKey && typeof window !== "undefined"){ window.removeEventListener("keydown", R.onKey, true); window.removeEventListener("keyup", R.onKey, true); } }catch(e){}
     try{ ST.removeFloors(R.TER, R.F); }catch(e){} R.restoreFog();
   };
   return R;
@@ -897,6 +1028,7 @@ export function install(SL, ctx, envX = {}){
   if(!g.render.__cz){ const orr = g.render;
     const nr = function(){ try{ RT && RT.late(); }catch(e){ nr.err || (nr.err = 1, console.warn("colossus late", e)); } return orr.apply(this, arguments); };
     nr.__cz = 1; g.render = nr; }
+  if(!W.__czWatch && !W.__slColossusNoBoot && typeof W.setInterval === "function"){ W.__czWatch = W.setInterval(() => { try{ RT && RT.watch(); }catch(e){} }, 250); if(W.__czWatch && W.__czWatch.unref) W.__czWatch.unref(); }   // up51: the main menu draws no game frame
   return RT;
 }
 export function boot(){

@@ -6,7 +6,8 @@
    - the hangar (blast doors, lift platform, terminal) and the four seal stones
    - a small effects pool: shockwave rings, sparks, smoke, the energy beam, arm thruster trails
    T is the game's THREE subset (hr().T3, plus BufferGeometry / BufferAttribute taken from it by colossus.js three()). */
-import * as L from "./colossus_lay.js?v=up50";
+import * as L from "./colossus_lay.js?v=up51";
+import * as DG from "./colossus_deckgfx.js?v=up51";
 
 const COL = { iron: 0x2b2f37, plate: 0x3d424c, dark: 0x1a1c21, gold: 0xc9a24a, glow: 0x2ee8c8, red: 0xd2323c, white: 0xd8dde4, floor: 0x40454e, wall: 0x2e333b, trim: 0x59606b, panel: 0x232830 };
 export { COL };
@@ -237,13 +238,20 @@ function roomHoles(r){
     if(c[2] < b[5] && c[5] > b[5]) holes.pz.push([c[0], c[3], c[1], c[4]]);
   }
   for(const w of r.win){ const f = (w.axis === "x" ? (Math.abs(w.at - b[3]) < 0.01 ? "px" : "nx") : (Math.abs(w.at - b[5]) < 0.01 ? "pz" : "nz")); holes[f].push([w.u0, w.u1, w.v0, w.v1]); }
+  // up51: lift shafts that run through this room's floor or ceiling cut a hole in it
+  for(const e of L.ELEVS){
+    const lo = e.stops[0].y - 0.4, hi = e.stops[e.stops.length - 1].y + 2.95, ex0 = e.x - e.w / 2, ex1 = e.x + e.w / 2, ez0 = e.z - e.d / 2, ez1 = e.z + e.d / 2;
+    if(ex1 <= b[0] || ex0 >= b[3] || ez1 <= b[2] || ez0 >= b[5]) continue;
+    if(lo < b[1] - 0.01 && hi > b[1] + 0.01) holes.ny.push([ex0, ex1, ez0, ez1]);
+    if(lo < b[4] - 0.01 && hi > b[4] + 0.01) holes.py.push([ex0, ex1, ez0, ez1]);
+  }
   return holes;
 }
 function shell(g, r, col){
   const [x0, y0, z0, x1, y1, z1] = r.box, H = roomHoles(r), wc = mul(col, 1), fc = COL.floor, cc = mul(col, 0.7);
   g.wall("x", x1, z0, z1, y0, y1, H.px, wc, true); g.wall("x", x0, z0, z1, y0, y1, H.nx, mul(wc, 0.92), false);
   g.wall("z", z1, x0, x1, y0, y1, H.pz, mul(wc, 0.96), true); g.wall("z", z0, x0, x1, y0, y1, H.nz, mul(wc, 0.9), false);
-  g.wall("y", y0, x0, x1, z0, z1, [], fc, false); g.wall("y", y1, x0, x1, z0, z1, [], cc, true);
+  g.wall("y", y0, x0, x1, z0, z1, H.ny, fc, false); g.wall("y", y1, x0, x1, z0, z1, H.py, cc, true);
   // trim lines at floor level + light strips at the ceiling
   g.box([x0 + 0.02, y0, z0 + 0.02, x1 - 0.02, y0 + 0.12, z0 + 0.08], COL.trim, { skip: { nz: true } });
 }
@@ -263,11 +271,11 @@ export function buildInterior(T, opts = {}){
     roomMats[r.id] = mat; const m = g.mesh(T, mat); roomMesh[r.id] = m;
     const arm = L.armOfRoom(r.id); (arm ? arms[arm] : body).add(m);
   }
-  roomMats.chestUp = roomMats.chestLo;
+  roomMats.chestUp = roomMats.chestLo; let catwalk = null;
   // catwalks of the upper reactor deck
   { const g = new Geo(), r = L.ROOM.chestUp; for(const s of r.slabs){ g.box([s[0], s[4] - 0.3, s[1], s[2], s[4], s[3]], 0x4a4f58); }
     railing(g, -6.6, -3.2, 6.6, -3.1, 54); railing(g, -6.7, -3.2, -6.6, 4.8, 54); railing(g, 6.6, -3.2, 6.7, 4.8, 54); railing(g, -6.6, 4.8, 6.6, 4.9, 54);
-    const m = g.mesh(T, roomMats.chestLo); body.add(m); }
+    const m = g.mesh(T, roomMats.chestLo); body.add(m); catwalk = m; }
   // lift shafts (outer pillar with door openings, inner walls), cars and doors
   const lifts = {};
   for(const e of L.ELEVS){
@@ -297,12 +305,12 @@ export function buildInterior(T, opts = {}){
   // sliding doors (every door, lift doors included): two panels each
   const doors = {};
   for(const d of L.DOORS){
-    const b = d.box, along = (b[3] - b[0]) > (b[5] - b[2]) ? "x" : "z", thin = d.kind === "elev" ? 0.08 : 0.25;
+    const b = d.box, along = d.wall === "z" ? "x" : d.wall === "x" ? "z" : (b[3] - b[0]) > (b[5] - b[2]) ? "x" : "z", thin = d.kind === "elev" ? 0.08 : 0.25;
     let cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2;
     const h = Math.min(2.5, b[4] - b[1]), w = d.kind === "elev" ? 2.0 : (along === "x" ? b[3] - b[0] : b[5] - b[2]);
     if(d.kind === "elev"){ const e = L.ELEV[d.elev]; if(e.face === "+x") cx = e.x + e.w / 2 + 0.06; else if(e.face === "-x") cx = e.x - e.w / 2 - 0.06; else if(e.face === "+z") cz = e.z + e.d / 2 + 0.06; else cz = e.z - e.d / 2 - 0.06; }
     else if(d.kind === "hatch"){ cz = b[2] + 1.55; }
-    const ax = d.kind === "elev" ? (L.ELEV[d.elev].face.endsWith("x") ? "z" : "x") : (d.kind === "hatch" ? "x" : (along === "x" ? "z" : "z"));
+    const ax = d.kind === "elev" ? (L.ELEV[d.elev].face.endsWith("x") ? "z" : "x") : (d.kind === "hatch" ? "x" : (d.wall === "z" ? "x" : "z"));
     const mk = (sgn) => { const g = new Geo(), col = d.kind === "blast" ? 0x5a4a2a : d.kind === "hatch" ? 0x4a3f2a : 0x6b737d;
       const hw = w / 4; if(ax === "x") g.box([-hw, 0, -thin / 2, hw, h, thin / 2], col); else g.box([-thin / 2, 0, -hw, thin / 2, h, hw], col);
       if(ax === "x") g.box([-hw + 0.1, h * 0.55, thin / 2, hw - 0.1, h * 0.6, thin / 2 + 0.02], COL.gold, { flat: true }); else g.box([thin / 2, h * 0.55, -hw + 0.1, thin / 2 + 0.02, h * 0.6, hw - 0.1], COL.gold, { flat: true });
@@ -358,7 +366,7 @@ export function buildInterior(T, opts = {}){
   core.position.set(0, 50.8, 1.6); body.add(core);
   const cage = new Geo(); for(let i = 0; i < 6; i++){ const a = i / 6 * Math.PI * 2, x = Math.cos(a) * 2.6, z = 1.6 + Math.sin(a) * 2.6; cage.box([x - 0.15, 42, z - 0.15, x + 0.15, 59.5, z + 0.15], 0x5a6270); }
   for(const y of [42, 46.5, 51, 55.5, 59.3]) cage.box([-3.1, y, -1.2, 3.1, y + 0.2, 4.4], 0x4a515c);
-  body.add(cage.mesh(T, roomMats.chestLo));
+  const cageM = cage.mesh(T, roomMats.chestLo); body.add(cageM);
   // screens in the command center: one canvas texture shared by three panels
   let screen = null;
   if(typeof document !== "undefined"){
@@ -369,7 +377,9 @@ export function buildInterior(T, opts = {}){
     mk(1.6, 0.8, -6.38 + 0, 44.2, 6.55, Math.PI);     // reactor station screen
     screen = { cv, tex, ctx: cv.getContext("2d") };
   }
-  return { body, arms, roomMats, roomMesh, lifts, plats, doors, seats, core, screen };
+  const IN = { body, arms, roomMats, roomMesh, lifts, plats, doors, seats, core, screen, cage: cageM, catwalk };
+  if(opts.decks !== false){ try{ DG.build(T, IN, Geo, { lite }); }catch(e){ IN.dkErr = String(e && e.message || e); } }   // up51: machinery, hologram, displays, signs
+  return IN;
 }
 function face2(e, y){
   const f = e.face, r = f === "+x" || f === "-x" ? [e.z - 1, e.z + 1, y, y + 2.5] : [e.x - 1, e.x + 1, y, y + 2.5];
@@ -385,6 +395,7 @@ function furnish(g, r, lite){
   g.box([b[3] - 0.06, y0 + 1.25, b[2] + 0.03, b[3] - 0.03, y0 + 1.35, b[5] - 0.03], sc, { flat: true });
   for(const s of r.solids){ g.box(s, 0x3a3f48); g.box([s[0], s[4] - 0.08, s[2], s[3], s[4], s[5]], 0x555d68); }
   for(const s of r.slabs) g.box([s[0], s[4] - 0.2, s[1], s[2], s[4], s[3]], 0x4a4f58);
+  DG.furnish(g, r, lite);   // up51: deck furniture per room kind
   if(lite) return;
   // machinery: pipes along the walls, hydraulic pistons in legs, coils in arms
   const n = Math.max(2, Math.floor((b[3] - b[0]) / 3));

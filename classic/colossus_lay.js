@@ -1,9 +1,11 @@
-/* colossus_lay.js (up41, up49: service platform lifts replace the ladders): the TETSUGAMI Colossus interior, as data + a walker. Pure logic, no THREE, no DOM.
+/* colossus_lay.js (up41, up49: service platform lifts replace the ladders; up51: the five decks of colossus_decks.js merged in): the TETSUGAMI Colossus interior, as data + a walker. Pure logic, no THREE, no DOM.
    Coordinates are the mech's rest pose, root-local, in metres: y up from the soles, +z forward. The model faces +z, so
    its LEFT side is +x and its right side is -x (seen from behind, as the chase camera sees it, left is on the left).
    Every room belongs to one body part ("part"), so the renderer parents it to that part and it moves with the limb.
    Rooms are boxes you can stand in. Doors are passage boxes that join two rooms (blocked while closed).
    Elevators and service platform lifts join rooms vertically (up49: no ladders left). Nothing is decorative: every room is reachable (see graph()). */
+
+import * as D from "./colossus_decks.js?v=up51";
 
 export const PARTS = {
   // pivot = the part's joint in the rest pose (root-local); parent = the part it hangs from
@@ -21,7 +23,7 @@ export const ARMSEG = { upper: 14, fore: 16 };                  // shoulder (57)
 
 /* sections = damage zones; every room sits in one */
 export const SEC = ["head", "chest", "reactor", "rarm", "larm", "rleg", "lleg"];
-export const SEC_NAME = { head: "Head · Command Center", chest: "Chest · Central Systems", reactor: "Reactor Core", rarm: "Right Arm", larm: "Left Arm", rleg: "Right Leg", lleg: "Left Leg" };
+export const SEC_NAME = { head: "Head · Command Deck", chest: "Chest · Central Systems", reactor: "Reactor Core", rarm: "Right Arm", larm: "Left Arm", rleg: "Right Leg", lleg: "Left Leg" };
 
 const R = (id, sec, part, box, o = {}) => ({ id, sec, part, box, noFloor: !!o.noFloor, name: o.name || id, slabs: o.slabs || [], solids: o.solids || [], spawn: o.spawn || [(box[0] + box[3]) / 2, box[1], (box[2] + box[5]) / 2], win: o.win || [], sign: o.sign || "" });
 
@@ -38,11 +40,11 @@ ROOMS.push(R("hip", "chest", "pelvis", [-10.4, 35, -5.2, 10.4, 40.2, 5.2],
   { name: "Hip Deck · Mobility Systems", spawn: [0, 35, 4.3], sign: "MOBILITY",
     solids: [[-3.2, 35, 1.6, 3.2, 36.2, 3.2]] }));               // gyro stabilizer housing
 ROOMS.push(R("chestLo", "reactor", "torso", [-11, 42, -6.6, 11, 59.5, 6.6],
-  { name: "Reactor Hall · Lower Deck", spawn: [-5, 42, -4.5], sign: "REACTOR",
+  { name: "Main Reactor Chamber", spawn: [-5, 42, -4.5], sign: "REACTOR", win: [{ axis: "z", at: -6.6, u0: -3, u1: 3, v0: 49.2, v1: 51.6 }],
     solids: [[-3.1, 42, -1.2, 3.1, 59.5, 4.4]] }));             // the reactor column itself
 // upper deck catwalks of the reactor hall (same air volume, floor 54): back, both sides, front
 ROOMS.push(R("chestUp", "chest", "torso", [-11, 54, -6.6, 11, 59.5, 6.6],
-  { name: "Reactor Hall · Upper Deck", spawn: [-5, 54, -5], sign: "CENTRAL SYSTEMS", noFloor: true,
+  { name: "Reactor Catwalks", spawn: [-5, 54, -5], sign: "CENTRAL SYSTEMS", noFloor: true,
     slabs: [[-11, -6.6, 11, -3.2, 54], [-11, -6.6, -6.6, 6.6, 54], [6.6, -6.6, 11, 6.6, 54], [-11, 4.8, 11, 6.6, 54], [1.2, -3.2, 4.4, -1.4, 54]],
     solids: [[-3.1, 54, -1.2, 3.1, 59.5, 4.4]] }));
 for(const s of [-1, 1]){
@@ -55,16 +57,17 @@ for(const s of [-1, 1]){
       win: [{ axis: "z", at: 2.9, u0: X - 1.4, u1: X + 1.4, v0: 34.8, v1: 37.4 }] }));
 }
 ROOMS.push(R("head", "head", "head", [-5.8, 62, -5.3, 5.8, 69.6, 6.3],
-  { name: "Command Center", spawn: [-3, 62, -3.6], sign: "COMMAND",
+  { name: "Main Cockpit", spawn: [-3, 62, -3.6], sign: "COMMAND",
     slabs: [[-2.2, -0.9, 2.2, 2.4, 62.8], [-2.2, 2.4, 2.2, 2.9, 62.4]],
     solids: [[-1.2, 62, 4.9, 1.2, 63.0, 5.9]],                 // pilot console
-    win: [{ axis: "z", at: 6.3, u0: -5.0, u1: 5.0, v0: 62.7, v1: 68.4 }, { axis: "x", at: -5.8, u0: 1.5, u1: 5.5, v0: 64.6, v1: 67.0 }, { axis: "x", at: 5.8, u0: 1.5, u1: 5.5, v0: 64.6, v1: 67.0 }] }));
+    win: [{ axis: "z", at: 6.3, u0: -5.0, u1: 5.0, v0: 62.7, v1: 68.4 }, { axis: "x", at: -5.8, u0: -3.5, u1: 5.5, v0: 64.0, v1: 68.4 }, { axis: "x", at: 5.8, u0: -3.5, u1: 5.5, v0: 64.0, v1: 68.4 }] }));
+ROOMS.push(...D.XROOMS);   // up51: the deck rooms
 export const ROOM = Object.fromEntries(ROOMS.map(r => [r.id, r]));
 
 /* ------------------------------------------------------------------ elevators: shaft box, car size, stops (room + floor y) */
 export const ELEVS = [
   { id: "spine", name: "Spine Lift", sec: "chest", part: "torso", x: 0, z: -3.0, w: 3.2, d: 3.0, face: "+x", speed: 6,
-    stops: [{ room: "hip", y: 35, name: "Hip Deck" }, { room: "chestLo", y: 42, name: "Reactor Hall" }, { room: "chestUp", y: 54, name: "Upper Deck" }, { room: "head", y: 62, name: "Command Center" }] },
+    home: 1, stops: [{ room: "dk_cargo", y: 29, name: "Cargo Bay" }, { room: "hip", y: 35, name: "Hip Deck" }, { room: "chestLo", y: 42, name: "Reactor Hall" }, { room: "chestUp", y: 54, name: "Upper Deck" }, { room: "head", y: 62, name: "Main Cockpit" }] },
   { id: "rleg", name: "Right Leg Lift", sec: "rleg", part: "rthigh", x: -7, z: 0.4, w: 2.8, d: 2.8, face: "+z", speed: 7,
     stops: [{ room: "rfoot", y: 0.6, name: "Right Foot" }, { room: "rknee", y: 16, name: "Right Knee" }, { room: "hip", y: 35, name: "Hip Deck" }] },
   { id: "lleg", name: "Left Leg Lift", sec: "lleg", part: "lthigh", x: 7, z: 0.4, w: 2.8, d: 2.8, face: "+z", speed: 7,
@@ -73,6 +76,7 @@ export const ELEVS = [
     stops: [{ room: "rfore", y: 33, name: "Right Forearm" }, { room: "rshoulder", y: 54, name: "Right Shoulder" }] },
   { id: "larm", name: "Left Arm Lift", sec: "larm", part: "lsh", x: 15, z: -1.4, w: 2.4, d: 2.4, face: "+z", speed: 5,
     stops: [{ room: "lfore", y: 33, name: "Left Forearm" }, { room: "lshoulder", y: 54, name: "Left Shoulder" }] }
+  , ...D.XELEVS
 ];
 export const ELEV = Object.fromEntries(ELEVS.map(e => [e.id, e]));
 /* the elevator door at a stop: a passage box on the car's open face, between car and the stop's room */
@@ -103,7 +107,8 @@ export const PLATS = [
 ];
 const PLAT_NAME = { spineLo: "Hip service lift", spineMid: "Reactor west service lift", spineMidR: "Reactor east service lift", spineHi: "Command service lift",
   rshin: "Right shin service lift", rthigh: "Right thigh service lift", lshin: "Left shin service lift", lthigh: "Left thigh service lift", rarm: "Right arm service lift", larm: "Left arm service lift" };
-for(const P of PLATS){ P.hs = 0.75; P.speed = 4.2; P.slowSpeed = 1.2; P.name = PLAT_NAME[P.id] || "Service lift"; }
+PLATS.push(...D.XPLATS);
+for(const P of PLATS){ P.hs = 0.75; P.speed = 4.2; P.slowSpeed = 1.2; P.name = PLAT_NAME[P.id] || P.name || "Service lift"; }
 export const PLAT = Object.fromEntries(PLATS.map(l => [l.id, l]));
 export const PLAT_ACC = 3.5;
 
@@ -113,6 +118,7 @@ export const DOORS = [
   { id: "lhatch", kind: "hatch", sec: "lleg", part: "lfoot", a: "OUT", b: "lfoot", box: [5.8, 0.6, -6.1, 8.2, 3.0, -4.2], name: "Left Heel Hatch" },
   { id: "rblast", kind: "blast", sec: "rarm", part: "torso", a: "chestUp", b: "rshoulder", box: [-12.4, 54, -1.1, -10.2, 57, 1.1], name: "Right Shoulder Blast Door" },
   { id: "lblast", kind: "blast", sec: "larm", part: "torso", a: "chestUp", b: "lshoulder", box: [10.2, 54, -1.1, 12.4, 57, 1.1], name: "Left Shoulder Blast Door" }
+  , ...D.XDOORS
 ];
 // one sliding door per elevator stop
 for(const e of ELEVS) for(const st of e.stops){
@@ -153,6 +159,7 @@ export const PANELS = [
   { id: "mt_larm", kind: "repair", sec: "larm", room: "lshoulder", at: [17.6, 54, 2.6], name: "Left shoulder joint maintenance" },
   { id: "ej_rarm", kind: "eject", sec: "rarm", room: "rfore", at: [-17.3, 33, 1.0], name: "Right arm emergency hatch" },
   { id: "ej_larm", kind: "eject", sec: "larm", room: "lfore", at: [17.3, 33, 1.0], name: "Left arm emergency hatch" }
+  , ...D.XPANELS
 ];
 export const PANEL = Object.fromEntries(PANELS.map(p => [p.id, p]));
 
@@ -183,7 +190,7 @@ export function route(from, to, opts = {}){
 /* ------------------------------------------------------------------ interior runtime state (doors, lifts) */
 export function makeInterior(){
   const doors = {}; for(const d of DOORS) doors[d.id] = { open: 0, want: 0, lock: "", jam: 0, forced: 0 };
-  const elevs = {}; for(const e of ELEVS) elevs[e.id] = { y: e.stops[0].y, to: 0, at: 0, moving: false, off: false, wait: 0 };
+  const elevs = {}; for(const e of ELEVS) elevs[e.id] = { y: e.stops[e.home || 0].y, to: e.home || 0, at: e.home || 0, moving: false, off: false, wait: 0 };
   const plats = {}; for(const P of PLATS) plats[P.id] = { y: P.y0, to: 0, v: 0, moving: false, slow: 0, wait: 0, lock: 0 };
   return { doors, elevs, plats, t: 0 };
 }
@@ -194,7 +201,7 @@ export function applyDamage(I, h, armsDocked){
     s.jam = !s.forced && r <= 0.0001 && d.kind !== "hatch" ? 1 : 0;
     if(d.kind === "blast"){ const side = d.id[0] === "l" ? "L" : "R"; s.lock = armsDocked && armsDocked[side] === false ? "ARM DETACHED" : ""; }
   }
-  for(const e of ELEVS){ const r = h[e.sec] == null ? 1 : h[e.sec], rc = h.reactor == null ? 1 : h.reactor; I.elevs[e.id].off = r < 0.3 || rc <= 0.0001 ? 1 : 0; }
+  for(const e of ELEVS){ const r = h[e.sec] == null ? 1 : h[e.sec], rc = h.reactor == null ? 1 : h.reactor; I.elevs[e.id].off = r < 0.3 || (rc <= 0.0001 && !I.aux) ? 1 : 0; }   // up51: the auxiliary generator keeps lifts up
   // service platforms never go offline: on their own hydraulics they only slow down
   if(I.plats) for(const P of PLATS){ const r = h[P.sec] == null ? 1 : h[P.sec], rc = h.reactor == null ? 1 : h.reactor; I.plats[P.id].slow = r < 0.3 || rc <= 0.0001 ? 1 : 0; }
 }

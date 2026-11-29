@@ -1,7 +1,7 @@
 /* colossus_nav.js (up41, up49: service platforms instead of ladders): how a crew member walks through the Colossus on their own (AI crew, tests, "auto-walk").
    Pure logic on top of colossus_lay.js: a room-to-room route (doors, service platforms, lifts), then a small grid search
    inside each room so the walker goes round the reactor column, lift shafts and consoles. No THREE, no DOM. */
-import * as L from "./colossus_lay.js?v=up50";
+import * as L from "./colossus_lay.js?v=up51";
 
 const CELL = 0.35;
 
@@ -19,7 +19,7 @@ function doorSidePoint(d, room){
   const b = d.box, r = L.ROOM[room].box, cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2;
   const rx = (r[0] + r[3]) / 2, rz = (r[2] + r[5]) / 2;
   // step 1 m from the door centre toward the room it opens into
-  const wide = (b[3] - b[0]) < (b[5] - b[2]);   // the passage runs along x when it is narrow in x
+  const wide = d.wall === "z" ? false : d.wall === "x" ? true : (b[3] - b[0]) < (b[5] - b[2]);   // up51: deck doors say which wall they sit in   // the passage runs along x when it is narrow in x
   if(wide) return [cx + Math.sign(rx - cx) * ((b[3] - b[0]) / 2 + 0.8), b[1], cz];
   return [cx, b[1], cz + Math.sign(rz - cz) * ((b[5] - b[2]) / 2 + 0.8)];
 }
@@ -76,7 +76,7 @@ function gridPath(I, W, target){
     const c = q.shift(), i = Math.floor(c / nz), k = c % nz, cy = fy[c];
     const dd = Math.hypot(cx(i) - target[0], cz(k) - target[2]) + Math.abs(cy - target[1]) * 2;
     if(dd < bd){ bd = dd; best = c; }
-    if(i === ti && k === tk && Math.abs(cy - target[1]) < 0.7){ found = c; break; }
+    if(((i === ti && k === tk) || (Math.hypot(cx(i) - target[0], cz(k) - target[2]) < CELL * 1.05 && L.probe(I, V, cy, target[0], target[2]))) && Math.abs(cy - target[1]) < 0.7){ found = c; break; }   // up51: a target whose own cell centre is off the floor still counts
     for(const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]){
       const a = i + di, b = k + dk; if(a < 0 || b < 0 || a >= nx || b >= nz) continue;
       const n = key(a, b); if(prev[n] !== -2) continue;

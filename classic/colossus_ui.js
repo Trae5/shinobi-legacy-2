@@ -1,7 +1,7 @@
 /* colossus_ui.js (up41, up49: chakra power gauge, command bar, paint picker, service platform prompts): the Colossus HUD (one per station), the touch buttons, and the synthesized sound.
    DOM only (no THREE). Class names start with "cz". */
-import * as L from "./colossus_lay.js?v=up50";
-import * as C from "./colossus_core.js?v=up50";
+import * as L from "./colossus_lay.js?v=up51";
+import * as C from "./colossus_core.js?v=up51";
 
 const CSS = `
 .czHud{position:fixed;inset:0;pointer-events:none;z-index:40;font-family:system-ui,sans-serif;color:#d9fbf4;text-shadow:0 1px 2px #000;user-select:none}
@@ -42,6 +42,15 @@ const CSS = `
 .czCmd button{height:36px;min-width:52px;border-radius:10px;border:1px solid rgba(46,232,200,.6);background:rgba(46,232,200,.22);color:#d9fbf4;font:700 12px system-ui,sans-serif}
 @media (orientation:portrait){.czCmd{bottom:calc(196px + var(--safe-b,0px))}}
 .czHelp .czPaint{display:flex;gap:6px;flex-wrap:wrap}.czHelp .czPaint button.on{outline:2px solid #ffd36a}
+.czMap{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;width:min(94vw,640px);max-height:86vh;overflow:auto;background:rgba(6,14,18,.95);border:1px solid #2ee8c8;border-radius:12px;padding:10px 12px;color:#d9fbf4;font:12px/1.35 system-ui,sans-serif;pointer-events:auto}
+.czMap h3{margin:0 0 6px;color:#2ee8c8;font-size:14px;display:flex;justify-content:space-between;align-items:center}.czMap h3 button{height:28px;border-radius:8px;border:1px solid #2ee8c8;background:rgba(46,232,200,.2);color:#d9fbf4;font-weight:700}
+.czMap .dk{border:1px solid rgba(46,232,200,.25);border-radius:8px;padding:4px 6px;margin:4px 0}.czMap .dk.here{border-color:#ffd36a;background:rgba(255,211,106,.07)}.czMap .dk.lock{border-color:#ff4a4a;background:rgba(120,0,0,.25)}
+.czMap .dk b{display:block;font-size:12px;margin-bottom:3px}.czMap .rm{display:inline-block;margin:2px;padding:3px 6px;border-radius:6px;background:rgba(46,232,200,.14);cursor:pointer;font-size:11px}
+.czMap .rm.here{background:#ffd36a;color:#111;font-weight:700}.czMap .rm.d1{background:rgba(255,211,106,.3)}.czMap .rm.d2{background:rgba(255,106,58,.45)}.czMap .rm.d3{background:rgba(120,0,0,.7)}.czMap .rm.sealed{outline:1px solid #ff4a4a}
+.czMap .rm.goal{outline:2px solid #2ee8c8}.czMap .info{margin-top:6px;padding:6px;border-radius:8px;background:rgba(46,232,200,.08);min-height:2.6em}
+.czMapBtn{position:fixed;left:calc(10px + var(--safe-l,0px));top:calc(132px + var(--safe-t,0px));z-index:41;height:34px;min-width:58px;border-radius:10px;border:1px solid rgba(46,232,200,.6);background:rgba(6,16,20,.75);color:#d9fbf4;font:700 12px system-ui,sans-serif;pointer-events:auto}
+@media (orientation:portrait){.czMapBtn{top:auto;bottom:calc(150px + var(--safe-b,0px))}}
+.czHud .czMini{margin-top:4px;font-size:11px}.czHud .czMini .lk{color:#ff6a5a;font-weight:700}.czHud .czMini .jb{height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:2px}.czHud .czMini .jb i{display:block;height:100%;background:#ffd36a}
 .czHelp h3{margin:.2em 0;color:#2ee8c8}.czHelp .czActs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.czHelp kbd{background:#1c2a30;border-radius:4px;padding:0 5px;color:#ffd36a}.czHelp button{margin-top:10px}
 `;
 const h = (tag, a = {}, ...kids) => { const e = document.createElement(tag); for(const k in a){ if(k === "class") e.className = a[k]; else if(k.startsWith("on")) e.addEventListener(k.slice(2), a[k]); else e.setAttribute(k, a[k]); } for(const c of kids) e.append(c); return e; };
@@ -89,7 +98,7 @@ export class HUD {
     const ck = V.ck && V.ck.on ? `<div style="font-size:11px">Chakra power ${Math.round(V.ck.frac * 100)}% · x${V.ck.mul.toFixed(2)}${V.ck.zero ? " · <b style='color:#ff8a6a'>LOW POWER</b>" : V.ck.low ? " · weak" : ""}</div><div class="czBar c${V.ck.low ? " low" : ""}"><i style="width:${(V.ck.frac * 100).toFixed(0)}%"></i></div>` : "";
     if(V.mode === "walk" || V.mode === "ride"){
       this.set("tl", `<b>${esc(V.roomName || "")}</b><br><span style="opacity:.8">${esc(V.sign || "")}</span>${bar(integ * 100)}<div style="font-size:11px">Integrity ${Math.round(integ * 100)}% · Energy ${Math.round(energy)} · ${S.on || (M && M.reactorOn) ? "Reactor online" : "Reactor offline"}</div>${ck}${V.mini || ""}`);
-      this.set("tr", crewHtml(V)); this.set("bc", `<span style="opacity:.85">${V.mode === "ride" ? "Riding the service lift…" : "WASD walk · Shift run · E use · hold E exit · Enter talk · H help"}</span>`); this.set("tc", "");
+      this.set("tr", crewHtml(V)); this.set("bc", `<span style="opacity:.85">${V.mode === "ride" ? "Riding the service lift…" : "WASD walk · Shift run · E use · hold E exit · M deck map · Enter talk · H help"}</span>`); this.set("tc", "");
       this.cross.style.display = "";
     } else if(V.mode === "seat"){
       const st = L.STATION[V.station], focus = V.focus || V.station;
@@ -151,6 +160,30 @@ export function help(on, acts, paint){
   el.append(h("button", { class: "btn", onclick: () => help(false) }, "Close (H)")); document.body.append(el); return true;
 }
 
+/* ------------------------------------------------------------------ the deck map (up51): M or the MAP button while aboard */
+export class DeckMap {
+  constructor(onPick){
+    this.onPick = onPick; this.on = false; this.goal = null; this.data = null;
+    this.el = h("div", { class: "czMap", id: "czMap" }); this.el.style.display = "none"; document.body.append(this.el);
+    this.btn = h("button", { class: "czMapBtn", id: "czMapBtn", onclick: e => { e.preventDefault(); e.stopPropagation(); this.toggle(); } }, "🗺 MAP"); this.btn.style.display = "none"; document.body.append(this.btn);
+    this.el.addEventListener("pointerdown", e => e.stopPropagation());
+  }
+  showBtn(on){ this.btn.style.display = on ? "" : "none"; if(!on) this.show(false); }
+  toggle(){ this.show(!this.on); }
+  show(on){ this.on = !!on; this.el.style.display = on ? "" : "none"; if(on && this.data) this.render(this.data); }
+  /* data: { decks: mapData(), info: text, title } */
+  render(data){
+    this.data = data; if(!this.on) return;
+    const esc2 = esc, rows = data.decks.map(d => `<div class="dk${d.here ? " here" : ""}${d.lock ? " lock" : ""}"><b style="color:${d.col}">${esc2(d.name)}${d.lock ? " · LOCKDOWN" : ""}${d.here ? " · you are here" : ""}</b>` +
+      d.rooms.map(r => { const dd = r.hp <= 0 ? 3 : r.hp < 0.25 ? 2 : r.hp < 0.5 ? 1 : 0; return `<span class="rm d${dd}${r.here ? " here" : ""}${r.sealed ? " sealed" : ""}${this.goal === r.id ? " goal" : ""}" data-id="${esc2(r.id)}" title="${esc2(r.func)}">${esc2(r.icon)} ${esc2(r.name)}</span>`; }).join("") + `</div>`).join("");
+    this.el.innerHTML = `<h3><span>TETSUGAMI · DECK MAP</span><button data-x="1">Close (M)</button></h3>${rows}<div class="info">${esc2(data.info || "Tap a room: what it does and how to get there.")}</div>`;
+    for(const b of this.el.querySelectorAll(".rm")) b.addEventListener("click", e => { e.stopPropagation(); this.goal = b.getAttribute("data-id"); try{ this.onPick && this.onPick(this.goal); }catch(err){} });
+    const x = this.el.querySelector("[data-x]"); if(x) x.addEventListener("click", e => { e.stopPropagation(); this.show(false); });
+  }
+  hide(){ this.show(false); this.btn.style.display = "none"; }
+  remove(){ this.el.remove(); this.btn.remove(); }
+}
+
 /* ------------------------------------------------------------------ touch buttons (mobile) */
 export class Touch {
   constructor(){ this.el = h("div", { class: "czTouch", id: "czTouch" }); document.body.append(this.el); this.pressed = {}; this.held = {}; this.key = ""; this.show(false); }
@@ -161,7 +194,7 @@ export class Touch {
       const dn = e => { e.preventDefault(); e.stopPropagation(); this.pressed[act] = true; if(hold){ this.held[act] = true; b.classList.add("on"); } };
       const up = e => { e.preventDefault(); this.held[act] = false; b.classList.remove("on"); };
       b.addEventListener("pointerdown", dn); b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("pointerleave", up); this.el.append(b); };
-    if(kind === "walk"){ B("USE", "interact"); B("RUN", "dodge", true); B("HELP", "pill"); B("EXIT", "exit"); }
+    if(kind === "walk"){ B("USE", "interact"); B("RUN", "dodge", true); B("MAP", "czmap"); B("HELP", "pill"); B("EXIT", "exit"); }
     else if(kind === "arm"){ B("PUNCH", "light"); B("GRAB", "heavy"); B("UP", "jump", true); B("DOWN", "dodge", true); B("RECALL", "jutsu10"); B("ROCKET", "jutsu1"); B("DROP", "formSkill"); B("SYS", "realm"); B("STAND", "interact"); }
     else if(kind === "pilot"){
       B("PUNCH", "light"); B("HEAVY", "heavy"); B("KICK", "throw"); B("GUARD", "block", true);
@@ -194,6 +227,12 @@ export class Sound {
   announce(){ this.tone("sine", 660, 660, 0.12, 0.07); this.tone("sine", 990, 990, 0.18, 0.07, 0.14); }
   startup(){ for(let i = 0; i < 5; i++) this.tone("sine", 60 + i * 40, 120 + i * 80, 1.4, 0.06, i * 0.9); this.noise(2.5, 0.1, 400, 0.5); }
   shutdown(){ this.tone("sawtooth", 300, 30, 2.5, 0.08); this.noise(2, 0.08, 300); }
+  /* up51: inside the decks */
+  foot(metal = 1){ this.noise(0.07, 0.035 * metal, 2400); this.tone("triangle", 180 + Math.random() * 40, 90, 0.06, 0.015 * metal); }
+  siren(){ const now = performance.now(); if(now - (this.sirenT || 0) < 2200) return; this.sirenT = now; this.tone("sawtooth", 520, 900, 0.9, 0.05); this.tone("sawtooth", 900, 520, 0.9, 0.05, 1.0); }
+  steam(){ this.noise(0.9, 0.06, 3200); }
+  chime(){ this.tone("sine", 880, 880, 0.12, 0.05); this.tone("sine", 1175, 1175, 0.16, 0.05, 0.12); this.tone("sine", 1568, 1568, 0.22, 0.04, 0.26); }
+  note(i){ const sc = [262, 294, 330, 392, 440, 523]; this.tone("sine", sc[i % sc.length], sc[i % sc.length], 0.5, 0.025); }
   humOn(level){ if(!this.ok) return; const c = this.ctx;
     if(!this.hum){ const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(); o.type = "sawtooth"; o2.type = "sine"; o.frequency.value = 48; o2.frequency.value = 96; g.gain.value = 0; const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 260; o.connect(f); o2.connect(f); f.connect(g); g.connect(this.out); o.start(); o2.start(); this.hum = { o, o2, g, f }; }
     this.hum.g.gain.setTargetAtTime(Math.max(0, level) * 0.05, c.currentTime, 0.3); }
