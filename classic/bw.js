@@ -1732,7 +1732,7 @@ function se(t,n){
         h||s()
       }catch(v){
         console.warn("bleach world",v),t.input.enabled=!0,b("⚔️ The Bleach world could not start on this device","warn");return
-      }l();let d=To(t.profile);o.pos||(o.pos=new at.Vector3),o.lock=!1,o.vy=0,x.camOv=null;let sp=Qs(d.x,d.z);gt(sp[0],sp[1],d.yaw),a.pitch=.28,a.dist=7,x.zone="",x.t=0,x.active=!0,n.WORLD&&(n.WORLD.id="bleach"),document.body.classList.add("bwOn"),t.hud&&t.hud.show(!1),t.touchUi&&t.touchUi.show(!!t.isTouch),t.input.enabled=!0;let m=document.getElementById("bwHint");m.style.opacity=.95,setTimeout(()=>{
+      }l();let d=To(t.profile);o.pos||(o.pos=new at.Vector3),o.lock=!1,o.vy=0,x.camOv=null;let sp=Qs(d.x,d.z);gt(sp[0],sp[1],d.yaw),a.pitch=.28,a.dist=7,x.zone="",x.t=0,x.active=!0,SLbwGuard(t),n.WORLD&&(n.WORLD.id="bleach"),document.body.classList.add("bwOn"),t.hud&&t.hud.show(!1),t.touchUi&&t.touchUi.show(!!t.isTouch),t.input.enabled=!0;let m=document.getElementById("bwHint");m.style.opacity=.95,setTimeout(()=>{
         m.style.opacity=0
       },9e3),y(!0);for(let v of x.plugins)v.onEnter&&Et(()=>v.onEnter());x.tried["bw_sr3.js"]||Vt("bw_sr3.js"),x.tried["bwhud3.js"]||Vt("bwhud3.js"),x.tried["bwmenu.js"]||Vt("bwmenu.js"),x.tried["bwcrowd.js"]||Vt("bwcrowd.js")
     }))
@@ -1743,7 +1743,7 @@ function se(t,n){
     for(let v of x.plugins)v.onExit&&Et(()=>v.onExit());
     x.camOv=null,o.lock=!1,o.vy=0;
     let m=()=>{
-      x.active=!1,n.WORLD&&(n.WORLD.id="naruto"),document.body.classList.remove("bwOn"),t.playing&&(t.hud&&t.hud.show(!0),t.touchUi&&t.touchUi.show(!!t.isTouch)),t.input.enabled=!0,t.saveNow&&t.saveNow(!1)
+      x.active=!1,n.WORLD&&(n.WORLD.id="naruto"),document.body.classList.remove("bwOn"),SLbwClean(t),t.playing&&(t.hud&&t.hud.show(!0),t.touchUi&&t.touchUi.show(!!t.isTouch)),t.input.enabled=!0,t.saveNow&&t.saveNow(!1)
     };
     if(d){
       m();
@@ -1885,7 +1885,7 @@ function se(t,n){
       c&&c.id==="bwMapP"?w():W();
       return
     }
-    (d==="escape"||d==="menu"||d==="inventory"||d==="stats")&&(c?w():wt())
+    (d==="escape"||d==="menu"||d==="inventory"||d==="stats")&&(c?w():SLbwRoute(t,d,null)||wt())
   }
   let Lo={
     get world(){
@@ -1900,7 +1900,9 @@ function se(t,n){
       return p
     },get renderer(){
       return t.renderer
-    },app:t,player:o,ground:(d,m)=>u(d,m),terrain:M,collide:r,toast:b,save:()=>t.saveNow&&t.saveNow(!1),teleport:gt,get hud(){
+    },app:t,player:o,get rig(){
+      return a
+    },ground:(d,m)=>u(d,m),terrain:M,collide:r,toast:b,save:()=>t.saveNow&&t.saveNow(!1),teleport:gt,get hud(){
       return V
     },get kit(){
       return B
@@ -1925,6 +1927,148 @@ function se(t,n){
   }
   
 }
+// ===== up10: keep the Shinobi menus out of the Bleach world =====
+// Every Shinobi menu route (Esc, the menu wheel, Tab, the mobile menu button, interact panels) calls
+// app.openMenu. While the Bleach world is active that call is routed to the Soul Society pause menu
+// or the matching Bleach panel instead, and quitting to the title always leaves the Bleach world first.
+function SLbwAct(t){
+  return!!(t&&t.bw&&t.bw.active)
+}
+function SLbwBusy(){
+  try{
+    let h=globalThis.__sr,s=h&&h.sr;
+    return!!(s&&(s.inRealm||s.cine||s.raceOpen))||!!document.querySelector("#srCine.on,#bwFade.on,#srRace")
+  }catch(e){
+    return!1
+  }
+}
+function SLbwTrim(){
+  try{
+    let g=document.getElementById("gameMenu");
+    if(!g)return;
+    g.classList.add("bwGM");
+    for(let b of g.querySelectorAll("header button"))b.classList.contains("x")||b.remove();
+    for(let b of g.querySelectorAll(".gmBack"))b.remove()
+  }catch(e){
+    
+  }
+}
+function SLbwRoute(t,tab,opt){
+  try{
+    if(!SLbwAct(t))return!1;
+    let B=t.bw,k=String(tab||"menu").toLowerCase(),H=globalThis.__bwhud&&globalThis.__bwhud.on&&globalThis.__bwhud.panel?globalThis.__bwhud:null,M=globalThis.__bwMenu;
+    if(SLbwBusy())return!0;
+    if(k==="map"||k==="worldmap")return B.openMap&&B.openMap(),!0;
+    if(k==="settings"||k==="options"||k==="controls"){
+      if(t.__slOM){
+        t.__slOM.call(t,"settings",Object.assign({},opt||{},{solo:!0})),SLbwTrim();return!0
+      }
+    }
+    if(H&&/^(stats|profile|character|me|player)$/.test(k))return H.panel("stats"),!0;
+    if(H&&/^(quests?|missions?|journal)$/.test(k))return H.panel("quests"),!0;
+    if(H&&/^(ranks?)$/.test(k))return H.panel("ranks"),!0;
+    if(H&&/^(trials?)$/.test(k))return H.panel("trials"),!0;
+    if(H&&/^(zp|zanpakuto|sword|jutsu)$/.test(k))return H.panel("zp"),!0;
+    if(/^(clans?|bloodline|clan_spin|spin)$/.test(k)){
+      let c=globalThis.__bwClans;if(c&&c.open)return c.open(),!0
+    }
+    if(M&&M.open){
+      if(M.isOpen&&M.isOpen()){
+        (k==="menu"||k==="escape"||k==="inventory")&&M.close();return!0
+      }
+      return M.open(),!0
+    }
+    return B.openMenu?(B.openMenu(),!0):!1
+  }catch(e){
+    console.warn("bleach menu route",e);return!1
+  }
+}
+function SLbwWrap(t){
+  let om=t.openMenu;
+  if(typeof om=="function"&&!om.__slw){
+    t.__slOM=om;
+    let f=function(tab,opt){
+      try{
+        if(SLbwAct(t)&&SLbwRoute(t,tab,opt))return
+      }catch(e){
+        console.warn("bleach menu guard",e)
+      }
+      return om.apply(this,arguments)
+    };
+    f.__slw=1,t.openMenu=f
+  }
+  let qm=t.quitToMenu;
+  if(typeof qm=="function"&&!qm.__slw){
+    let f=function(){
+      try{
+        SLbwAct(t)&&t.bw.exit(!0)
+      }catch(e){
+        console.warn("bleach quit",e)
+      }
+      return qm.apply(this,arguments)
+    };
+    f.__slw=1,t.quitToMenu=f
+  }
+}
+function SLbwGuard(t){
+  try{
+    if(!t)return;
+    SLbwWrap(t);
+    if(!document.getElementById("bwGuardCss")){
+      let s=document.createElement("style");
+      s.id="bwGuardCss",s.textContent="body.bwOn.bwModal #bwhRoot,body.bwOn.bwModal #srHud,body.bwOn.bwModal #srHint{visibility:hidden}body.bwOn #wheel{display:none!important}",document.head.append(s)
+    }
+    try{
+      let g=document.getElementById("gameMenu");g&&(t.closeMenu?t.closeMenu():g.remove())
+    }catch(e){
+      
+    }
+    try{
+      t.hud&&t.hud.dialogOpen&&t.hud.closeDialog&&t.hud.closeDialog()
+    }catch(e){
+      
+    }
+    t.__slNP=0,t.__slWd||(t.__slWd=setInterval(()=>SLbwWatch(t),300))
+  }catch(e){
+    console.warn("bleach guard",e)
+  }
+}
+function SLbwWatch(t){
+  try{
+    if(!SLbwAct(t)){
+      document.body.classList.remove("bwModal");return
+    }
+    SLbwWrap(t);
+    if(document.getElementById("mainMenu")||t.playing===!1&&++t.__slNP>3){
+      t.__slNP=0,t.bw.exit(!0);return
+    }
+    t.playing!==!1&&(t.__slNP=0);
+    let g=document.getElementById("gameMenu");
+    g&&!g.classList.contains("bwGM")&&(t.closeMenu?t.closeMenu():g.remove(),setTimeout(()=>SLbwRoute(t,"menu"),0));
+    document.body.classList.toggle("bwModal",!!document.querySelector("#gameMenu,#shopModal,#slotModal,.modal.show"))
+  }catch(e){
+    
+  }
+}
+function SLbwClean(t){
+  try{
+    let M=globalThis.__bwMenu;M&&M.close&&M.close()
+  }catch(e){
+    
+  }
+  try{
+    for(let s of["#bwm.pause","#bwmFull",".bwPanel","#bwhPanel","#srTalk"])for(let e of document.querySelectorAll(s))e.remove();
+    for(let s of["#srHint","#srFlash"]){
+      let e=document.querySelector(s);e&&(e.style.opacity=0,s==="#srHint"&&(e.style.display="none"))
+    }
+    document.body.classList.remove("bwModal","bwhQuiet","bwhBoss","cineOn");
+    let c=document.getElementById("srCine");c&&c.classList.remove("on");
+    t&&(t.menuOpen=!1)
+  }catch(e){
+    console.warn("bleach clean",e)
+  }
+}
+
 export{
   se as create,ae as picker
 };
