@@ -1,0 +1,1228 @@
+{
+ "version": "lore2-1 (base m22, build 1165)",
+ "gear": {
+  "g3_scale": {
+   "name": "Crimson Scale Cuirass",
+   "flavor": "Every scale is lacquered red so a wound never shows on it. Front-line squads call that a kindness to the people standing behind you."
+  },
+  "g3_pauld": {
+   "name": "Crimson Pauldrons",
+   "flavor": "The gold trim is chipped exactly where a falling blade lands. Veterans can read a whole war in the dents of an old pair."
+  },
+  "g3_brace": {
+   "name": "Steelwrap Bracers",
+   "flavor": "Raise them and the steel rings. Taijutsu instructors say a good block should sound like a temple bell, not a slammed door."
+  },
+  "g3_greave": {
+   "name": "Ironstep Greaves",
+   "flavor": "Made for shinobi who refuse to give ground. The dents from low kicks are a badge; the scuffed heels are a confession."
+  },
+  "g3_sovhat": {
+   "name": "Sovereign Hat",
+   "flavor": "A kage's hat is a promise worn where the whole village can see it. They say the jade finial grows heavier on the days the promise is hardest to keep."
+  },
+  "g3_brim": {
+   "name": "Wanderer’s Widebrim",
+   "flavor": "Bounty hunters favour it: under that brim nobody can tell which way you are looking, only that you already saw them."
+  },
+  "g3_cowl": {
+   "name": "Shadow Cowl",
+   "flavor": "Dyed in soot and river clay until it holds no colour at all. In the dark it is not hiding you. It is simply forgetting you are there."
+  },
+  "g3_jade": {
+   "name": "Jade Knot Headband",
+   "flavor": "The steel plate turns a blade and the jade knot is for luck. Genin swear by one, and jonin quietly never stop wearing it."
+  },
+  "g3_fox": {
+   "name": "Ember Fox Mask",
+   "flavor": "Fox masks were first worn by festival dancers who chased spirits out of the harvest. This one chases something else, and its gold eyes never blink."
+  },
+  "g3_sent": {
+   "name": "Sentinel Half-Mask",
+   "flavor": "Gate sentries wore these through sandstorms and smoke. Only the eyes show, and the eyes are always on the road."
+  },
+  "g3_dune": {
+   "name": "Dune Wrap",
+   "flavor": "Folded the caravan way: one turn for the wind, one for the sun, and one to pull over your mouth before you lie to a bandit."
+  },
+  "g3_katana": {
+   "name": "Dusk Katana",
+   "flavor": "Forged in the hour when light and dark trade places. Its owners swear it is quickest at dusk, and tend to schedule their duels accordingly."
+  },
+  "g3_short": {
+   "name": "Crimson Shortblade",
+   "flavor": "Short enough for a crowded alley and quick enough for a crowded fight. The red pommel lets you find it by touch in the dark."
+  },
+  "g3_fkunai": {
+   "name": "Field Kunai",
+   "flavor": "Digging tool, climbing spike, tent peg, and the last thing a careless rogue sees. Every shinobi has broken one; nobody has ever worn one out."
+  },
+  "g3_dkunai": {
+   "name": "Twin-Edge Kunai",
+   "flavor": "Jade-green steel ground on both faces, so there is no wrong way to hold it and no safe way to grab it."
+  },
+  "g3_staff": {
+   "name": "Wayfarer Staff",
+   "flavor": "Pilgrims carried staves like this from shrine to shrine and taught them to remember chakra the way a path remembers footsteps. Strike with it and the road strikes with you."
+  },
+  "g3_sgcloak": {
+   "name": "Crimson Travel Cloak",
+   "flavor": "A road cloak dyed the colour of a warning. Merchants who meet it on a lonely road relax; bandits who meet it tend not to."
+  },
+  "g3_sglong": {
+   "name": "Shadowguard Long Cloak",
+   "flavor": "Midnight cloth that brushes the ankles. Shadowguard veterans wear it long because they no longer run from anything."
+  },
+  "g3_sgshort": {
+   "name": "Shadowguard Short Cloak",
+   "flavor": "Cut short for scouts and messengers: nothing to snag, nothing to grab, nothing left behind but the wind it made."
+  },
+  "g3_sghood": {
+   "name": "Shadowguard Hooded Cloak",
+   "flavor": "The deep hood is regulation. A Shadowguard's face is not meant to be remembered, only their work."
+  },
+  "g3_sgmantle": {
+   "name": "Shadowguard Mantle",
+   "flavor": "Lacquered over one shoulder only, so the sword arm stays free. A Shadowguard captain's first lesson: armour should never argue with your blade."
+  },
+  "g3_sgplate": {
+   "name": "Shadowguard Chestplate",
+   "flavor": "Black lacquer over hardened plate, trimmed in crimson so comrades can find each other in a night raid."
+  },
+  "g3_sgplate2": {
+   "name": "Reinforced Shadowguard Plate",
+   "flavor": "When the black plate was not enough, the smiths bolted brushed steel over it and stopped pretending it was made for stealth. This is what a Shadowguard wears to hold a door."
+  },
+  "g3_sgfox": {
+   "name": "Shadowguard Fox Mask",
+   "flavor": "Pale ceramic painted with a fox's patient smile. The ones who wear it are sent to watch, to wait, and to strike once."
+  },
+  "g3_sgraven": {
+   "name": "Shadowguard Raven Mask",
+   "flavor": "Folded seal paper hides behind the beak to filter the air. Raven-masked Shadowguard go where the air itself is the weapon."
+  },
+  "g3_sgwolf": {
+   "name": "Shadowguard Wolf Mask",
+   "flavor": "Wolves hunt in packs, and so do the Shadowguard who wear this. If you see one wolf mask, the rest of the pack has already seen you."
+  },
+  "toadcloak": {
+   "name": "Toad Sage Cloak",
+   "flavor": "A red-orange sage haori with black flames climbing the hem. Sages say each flame marks a time its wearer stood still long enough to hear nature answer."
+  },
+  "heavenspear": {
+   "name": "Inverted Spear of Heaven",
+   "flavor": "A short crimson-black spear whose edge was turned against technique itself. In hands that hold no chakra at all, it is the most honest weapon in the five nations."
+  },
+  "venuzdor": {
+   "name": "Venuzdor, the Reason-Breaker",
+   "flavor": "It does not cut flesh so much as cut the rule that flesh should survive. The old tales say only a king who found the law of the world inconvenient ever drew it."
+  }
+ },
+ "forge": {
+  "kunai": {
+   "name": "Steel Kunai",
+   "flavor": "Every apprentice's first blade and every veteran's spare. Its balance is plain, honest and forgiving of shaking hands."
+  },
+  "edge": {
+   "name": "Chakra Edge",
+   "flavor": "Steel folded around a thread of chakra ore, so it hums when you mould chakra. Old hands learn to hear a feint coming in the pitch of their own blade."
+  },
+  "cleaver": {
+   "name": "Beast-Fang Cleaver",
+   "flavor": "Built around a contract beast's shed fang. Beast tamers say the fang still remembers the hunt and leans toward anything that runs."
+  },
+  "sigil": {
+   "name": "Sage Sigil Blade",
+   "flavor": "Sage script runs the length of the fuller. It stays dull in angry hands and keen in calm ones, which is the only lesson the script was ever meant to teach."
+  },
+  "relic": {
+   "name": "Dragonforged Relic",
+   "flavor": "Quenched in dragonfire, the old kings' answer to war. Each owner scratched a name on the tang; none of the names can be read any more."
+  }
+ },
+ "items": {
+  "healpill": {
+   "name": "Healing Pill",
+   "flavor": "Rolled by hospital medics from bitter roots and honey. Field squads count these before they count their kunai."
+  },
+  "chakrapill": {
+   "name": "Chakra Pill",
+   "flavor": "Pressed blue powder that tastes the way a lightning storm smells. It takes the edge off chakra exhaustion and sharpens everything else."
+  },
+  "shuriken": {
+   "name": "Shuriken",
+   "flavor": "Four points, no handle, no second chances. Academy students throw ten thousand before anyone lets them throw one at a person."
+  },
+  "herb": {
+   "name": "Moonleaf Herb",
+   "flavor": "Its veins glow faintly green after dark. Medics pay for every leaf, and anyone who has bled in the forest knows why."
+  },
+  "chakraore": {
+   "name": "Chakra Ore",
+   "flavor": "A crystal that drinks chakra the way dry sand drinks water. Smiths fold it into steel so the steel can drink too."
+  },
+  "scrap": {
+   "name": "Rogue Steel Scrap",
+   "flavor": "Snapped blades and bent kunai taken off rogue ninja. Smiths call rogue steel cheap steel, but there is always more of it."
+  },
+  "beastfang": {
+   "name": "Boss Fang",
+   "flavor": "Pulled from something that did not want to give it up. Forges treat a fang like this as a debt, paid back in good work."
+  },
+  "scrollxp": {
+   "name": "Scroll of Wisdom",
+   "flavor": "The margins are crowded with notes in a dozen different hands. Reading it feels like being argued with by every teacher you ever had."
+  },
+  "scrollpts": {
+   "name": "Scroll of Mastery",
+   "flavor": "Drills, stances and breathing counts inked in a strict, tiny hand. Whoever wrote it never wasted a stroke."
+  },
+  "forbidden": {
+   "name": "Forbidden Scroll",
+   "flavor": "The cord seal has been broken and retied more than once. Nobody who opened it will say what they learned first."
+  },
+  "clanspin": {
+   "name": "Clan Spin Scroll",
+   "flavor": "A strip of old bloodline registry, blank where the name should be. The archivists say blood is fate; the scroll politely disagrees."
+  },
+  "elementspin": {
+   "name": "Element Spin Scroll",
+   "flavor": "Chakra paper folded into a tight knot. Unfold it and, for a heartbeat, the paper decides what kind of storm you are."
+  },
+  "heavenscroll": {
+   "name": "Scroll of the Heavenly Weapon",
+   "flavor": "A weapon-maker's record with the weapon's name scratched out. What is left describes a spear by everything it refuses to be."
+  },
+  "v_ramen": {
+   "name": "Leaf Ramen",
+   "flavor": "Haruka Ramen's house bowl. Leaf jonin argue about almost everything, but never about where to eat after a mission."
+  },
+  "v_ramen2": {
+   "name": "Deluxe Ramen Bowl",
+   "flavor": "Everything Haruka Ramen has, in a bowl that needs both hands. Mostly ordered by people who just survived something."
+  },
+  "v_tag": {
+   "name": "Explosive Tag",
+   "flavor": "Seal paper with a temper. Slap it down, walk away, and do not turn around to admire your work."
+  },
+  "v_flask": {
+   "name": "Desert Water Flask",
+   "flavor": "Filled at the cistern under the water-keeper's eye. In the Sand, sharing your flask is a stronger oath than any signature."
+  },
+  "v_smoke": {
+   "name": "Sand Smoke Bomb",
+   "flavor": "Packed with fine dune sand and chalk. Puppeteers use it to hide their strings; everyone else uses it to hide their exit."
+  },
+  "v_fish": {
+   "name": "Grilled Lake Fish",
+   "flavor": "Salted on the docks, smoked over driftwood, eaten with the fingers. Mist fishers say it tastes better if someone tried to steal it."
+  },
+  "v_mistpill": {
+   "name": "Mist Pill",
+   "flavor": "It melts into a cold fog on the tongue, then all around you. The Mist's oldest trick, sold by the dose."
+  },
+  "v_bun": {
+   "name": "Cloud Bun",
+   "flavor": "Steamed on the high terraces, where the air is thin and the dough rises fast. Couriers eat them at a run."
+  },
+  "v_tonic": {
+   "name": "Spark Tonic",
+   "flavor": "Fizzing, bitter and faintly blue. Cloud couriers swear by it; Cloud medics swear at it."
+  },
+  "v_thunder": {
+   "name": "Thunder Tag",
+   "flavor": "Seal paper charged up on the cliffs during a storm. It does not explode so much as remind everyone nearby that they have nerves."
+  },
+  "v_tea": {
+   "name": "Mountain Tea",
+   "flavor": "Steeped from herbs that only grow above the quarry line. Masons drink a cup before a long climb and another at the top."
+  },
+  "v_stonepill": {
+   "name": "Stone Skin Pill",
+   "flavor": "It tastes of grit and iron. For a few breaths your skin remembers the mountain it came from."
+  },
+  "v_ironore": {
+   "name": "Iron Ore",
+   "flavor": "Raw and rust-red, straight out of the Iron Quarry. Every Stone blade begins as a lump like this and a stubborn smith."
+  },
+  "v_kit": {
+   "name": "Puppet Repair Kit",
+   "flavor": "Springs, wire and lacquer bundled in Jin's workshop. A puppeteer without one is one fight away from becoming a carpenter."
+  },
+  "v_pickaxe": {
+   "name": "Iron Pickaxe",
+   "flavor": "Quarry issue, its handle worn smooth by the hands before yours. The Stone hands these out the way other villages hand out kunai."
+  },
+  "v_root": {
+   "name": "Earthroot",
+   "flavor": "A knotted mountain root that refuses to rot. Herbalists grind it, crafters bind with it, and goats avoid it."
+  },
+  "v_stormore": {
+   "name": "Storm-Charged Ore",
+   "flavor": "Ore that keeps humming long after the lightning has gone. Hold it long enough and your hair stands up in agreement."
+  },
+  "v_whet": {
+   "name": "Kenji's Whetstone",
+   "flavor": "A lake-stone hone from the Mist forges. Kenji likes to say a blade is only as honest as the stone that finished it."
+  }
+ },
+ "clans": {
+  "kaze": {
+   "name": "Kaze",
+   "lore": "Wind-walkers of the high passes who move like a breeze and strike like a gust. Kaze children learn to run before they learn to walk, and their elders say a Kaze is never caught, only occasionally waited for."
+  },
+  "mori": {
+   "name": "Mori",
+   "lore": "Forest keepers whose chakra makes roots and vines answer their call. A rival who loses to a Mori in the woods has usually lost to patience, and the vines remember who started it."
+  },
+  "tetsu": {
+   "name": "Tetsu",
+   "lore": "A stubborn mountain clan that wraps itself in living stone. Tetsu are taught one rule before any other: you do not have to win if you simply refuse to fall."
+  },
+  "hoshino": {
+   "name": "Hoshino",
+   "lore": "Star-watchers who feel chakra the way others feel the wind. Hoshino scouts have warned their villages of ambushes three valleys away, and been ignored at least as often."
+  },
+  "akimichi": {
+   "name": "Akimichi",
+   "lore": "A big-hearted clan that turns chakra into raw size and strength. They eat like a festival and fight like a landslide, and will tell you those are the same discipline."
+  },
+  "inuzuka": {
+   "name": "Inuzuka",
+   "lore": "Wild fighters who hunt side by side with their ninja hounds. An Inuzuka never fights alone, and anyone who thinks they have cornered one has only met half the pack."
+  },
+  "aburame": {
+   "name": "Aburame",
+   "lore": "A quiet clan whose bodies host chakra-eating insects. Their hives drink an enemy's strength one sip at a time, and an Aburame can wait far longer than whoever they are draining."
+  },
+  "uzumaki": {
+   "name": "Uzumaki",
+   "lore": "Sealing experts with life force so deep their chakra seems bottomless. Their chains and barriers once held things the other clans would rather forget, and the Uzumaki never let go."
+  },
+  "nara": {
+   "name": "Nara",
+   "lore": "Strategists who fight with shadows and patience, ending battles before they begin. A Nara who looks bored is usually three moves into a fight you have not noticed yet."
+  },
+  "kaguya": {
+   "name": "Kaguya",
+   "lore": "A fierce warrior clan that shapes its own bones into armour and blades. The Kaguya do not draw weapons, they grow them, and a fight with one ends when the Kaguya decides it does."
+  },
+  "uchiha": {
+   "name": "Uchiha",
+   "lore": "A proud clan of fire users whose eyes read an opponent's movement a heartbeat before it happens. Their flames are famous, but rivals learned to fear the stare that comes first."
+  },
+  "hyuga": {
+   "name": "Hyuga",
+   "lore": "Masters of close combat who strike the flow of chakra itself instead of the body. A Hyuga never needs to break your arm: one palm to the right point and your jutsu simply stops."
+  },
+  "senju": {
+   "name": "Senju",
+   "lore": "An ancient, versatile clan whose vitality lets them heal wounds that would stop anyone else. Old forests grow faster where Senju have fought, as if the land wanted them back on their feet."
+  },
+  "raiko": {
+   "name": "Raiko",
+   "lore": "Thunder-born fighters who close any distance in a crackling flash. By the time you hear a Raiko coming, the strike has already landed and the sound is only catching up."
+  },
+  "kuro": {
+   "name": "Kuro",
+   "lore": "A secretive clan that hides in shadows and fights with doubles of itself. Ask a Kuro how many of them came to the fight and the honest answer is always one more than you counted."
+  },
+  "shirogane": {
+   "name": "Shirogane",
+   "lore": "Silver-haired ice users from the frozen north, calm as still water. Their mirrors of ice show an enemy every angle of their own defeat before it arrives."
+  },
+  "arashi": {
+   "name": "Arashi",
+   "lore": "Storm-callers who fight with wind and lightning at once. Where an Arashi trains the sky stays grey for days, and the farmers below have learned to plant around them."
+  },
+  "sarutobi": {
+   "name": "Sarutobi",
+   "lore": "A proud line of fire users who have led their village through every war. Ash and flame are their weapons, but their real strength is that they never stop showing up."
+  },
+  "hozuki": {
+   "name": "Hozuki",
+   "lore": "Mist-born fighters who can turn their bodies into water. Cut a Hozuki and the blade passes through a splash; try to drown one and you have only made them stronger."
+  },
+  "yuki": {
+   "name": "Yuki",
+   "lore": "A rare clan born with ice in their chakra, feared and hunted for it. The few Yuki left learned to hide the gift, and to make anyone who hunts them regret the cold."
+  },
+  "gojo": {
+   "name": "Gojo",
+   "lore": "Gojo children are taught to stand still in a storm of kunai and let the air do the refusing. It looks like arrogance to outsiders. To a Gojo it is simply the first lesson, and the last one most of them ever need."
+  },
+  "tsukino": {
+   "name": "Tsukino",
+   "lore": "Moon-blessed illusionists whose chakra rises and falls with the night. Under a full moon a Tsukino's genjutsu is said to be indistinguishable from waking; under a new moon they are careful."
+  },
+  "ryujin": {
+   "name": "Ryujin",
+   "lore": "Descendants of a dragon pact, with strength no normal body should hold. The pact asked for loyalty, not obedience, and the Ryujin have argued about the difference for generations."
+  },
+  "amateru": {
+   "name": "Amateru",
+   "lore": "Sun priests whose flames burn enemies and mend allies. An Amateru's fire knows friend from foe; the hard part, their teachers say, is making sure you do too."
+  },
+  "ketsuryu": {
+   "name": "Ketsuryu",
+   "lore": "A feared bloodline that bends its own blood into weapons and heals almost anything. Wars have turned on a single Ketsuryu who simply would not stay down."
+  },
+  "fuma": {
+   "name": "Fuma",
+   "lore": "A shadowy clan of weapon masters and trap makers. A Fuma does not walk into a fight; they let the fight walk into everything they set up the night before."
+  },
+  "toji": {
+   "name": "Toji",
+   "lore": "The restriction is rarely a blessing to the child who carries it. They grow up beside clan siblings moulding their first jutsu, and learn instead to count breaths, read shoulders and hit first. The grown ones walk through sealing barriers as if they were curtains."
+  },
+  "jinwoo": {
+   "name": "Jin-Woo",
+   "lore": "A bloodline that commands what it defeats. Fallen enemies do not stay fallen around a Jin-Woo: they rise as shadows and stand at the back of the one who beat them."
+  },
+  "petal": {
+   "name": "Patel",
+   "lore": "A mythical clan of blossom and nature, masters of healing, battlefield control and storms of petals. They are said to be almost the equal of the Rin, and the Patel find the word almost very rude."
+  },
+  "venture": {
+   "name": "Ventura",
+   "lore": "A mythical clan that walks between dimensions, masters of mobility and space-time. A Ventura is said to be almost the equal of the Rin, and is always slightly to the left of where you aimed."
+  },
+  "otsutsuki": {
+   "name": "Otsutsuki",
+   "lore": "Celestial beings from beyond the stars, the source of chakra itself. Every technique in the five nations is, in the end, a borrowed piece of what the Otsutsuki brought down."
+  },
+  "karma": {
+   "name": "Karma Bloodline",
+   "lore": "Carriers of a strange mark that slowly rewrites the body with divine power. Those who bear it say the mark does not feel like a gift. It feels like being measured."
+  },
+  "anos": {
+   "name": "Anos",
+   "lore": "A bloodline of destruction that bends law itself. Where an Anos stands, the rules of the world are only a suggestion, and the suggestion is usually withdrawn."
+  },
+  "rimuru": {
+   "name": "Rimuru",
+   "lore": "A bloodline that becomes what it consumes. Every fight leaves a Rimuru a little more than they were, and a little harder to explain."
+  },
+  "rin": {
+   "name": "Rin",
+   "lore": "An ancient bloodline older than the five great nations. Their ring-marked eyes saw the flow of chakra itself, and every other clan feared what they could become, so they were hunted almost to nothing. A few survivors still carry the blood without knowing it."
+  },
+  "vex": {
+   "name": "Vex",
+   "lore": "A bloodline that answers to a scar in the sky that should not exist. The Vex speak of the void the way other clans speak of their ancestors: with respect, and from a careful distance."
+  },
+  "celestial": {
+   "name": "Ryukami",
+   "lore": "Before the five nations, before the first chakra was ever moulded, the Ryukami bloodline walked between the heavens and the earth. Their white and gold eyes saw creation itself. They vanished from history, and only one shinobi in ten thousand is born carrying their light."
+  }
+ },
+ "marks": {
+  "crimson": {
+   "name": "Crimson Mark",
+   "lore": "A red sign that settles along the arm like a line drawn beneath the skin. Its bearers speak of a stillness so complete that chakra stops rushing and starts to pool, and of how few people ever sit still long enough to earn it.",
+   "lore_owned": "It came to you at a still pond at dusk, once you were quiet enough that your chakra finally stopped running. When it wakes, that pooled reserve floods back, and the afterglow is the price of drinking from the same well twice."
+  },
+  "void": {
+   "name": "Void Mark",
+   "lore": "Dark light gathering at the chest, like a hole in the shape of a person. Those who carry it say it was not given to them: they took it from somewhere that was never meant to open.",
+   "lore_owned": "You held on while a tear in the night sky pulled at your chakra and your life, and you came away with a piece of the dark inside you. It hits harder than anything you own, and it is always hungry."
+  },
+  "verdant": {
+   "name": "Verdant Mark",
+   "lore": "Green traces branching across the back like new growth between old stones. Wounded travellers tell of a gentle presence that asks only one thing of them: stop fighting long enough to heal.",
+   "lore_owned": "You waited, badly hurt, for the one who tends the wounded at first light, and let yourself be mended instead of running. The mark keeps that lesson: endure first, the fight can wait."
+  },
+  "binding": {
+   "name": "Binding Mark",
+   "lore": "Gold script written on the arm in short, deliberate strokes. It is called binding because it keeps its bearer's chakra from scattering, and only the proven are said to be allowed to try for it.",
+   "lore_owned": "You proved yourself, then held your chakra perfectly steady inside a ring of old standing stones while the ring tried to pull it apart. The script on your arm is that ring, carried with you."
+  }
+ },
+ "eyes": {
+  "byakugan": {
+   "name": "Byakugan",
+   "lore": "The white eye of the Hyuga, its veins standing out at the temple when it opens. It sees through walls, skin and lies alike, and the Hyuga teach their children that seeing everything is not the same as understanding it."
+  },
+  "tenseigan": {
+   "name": "Tenseigan",
+   "lore": "A pale eye that has drunk in a blue-white light, like moonlight caught in ice. The old tales call it what the white eye becomes when it remembers where it came from."
+  },
+  "sixeyes": {
+   "name": "Six Eyes",
+   "lore": "An eye that sees chakra down to its finest threads, born once in a generation at most. Its bearer never wastes a drop, and never looks at anyone quite the way other people do."
+  },
+  "ketsuryugan": {
+   "name": "Ketsuryugan",
+   "lore": "The blood-red eye of the Ketsuryu, dark as a garnet. Its glare is said to make an enemy's own blood hesitate."
+  },
+  "sharingan": {
+   "name": "Sharingan",
+   "lore": "The red eye of the Uchiha, its tomoe turning as it reads a fight. It copies what it sees and sees what you are about to do, and the clan's rivals learned to fight it without meeting its gaze."
+  },
+  "mangekyo": {
+   "name": "Mangekyo Sharingan",
+   "lore": "A Sharingan reshaped by grief into a pattern no two bearers share. It grants terrible techniques, and every use dims its light a little more."
+  },
+  "eternal": {
+   "name": "Eternal Mangekyo",
+   "lore": "A Mangekyo that will never dim, steadied by an inheritance its bearer would rather not talk about. Its pattern carries two stories braided into one."
+  },
+  "rinnegan": {
+   "name": "Rinnegan",
+   "lore": "Grey-violet rings rippling across the whole eye. Legends call it the eye of the one who first taught the world chakra, and say it sees every path a technique can take."
+  },
+  "rinnesharingan": {
+   "name": "Rinne Sharingan",
+   "lore": "Rings and tomoe in a single crimson eye, worn like a second sun. It is an eye from before the clans, and it belongs to none of them."
+  },
+  "jougan": {
+   "name": "Jougan",
+   "lore": "A pale eye with a quiet blue-white star at its centre. It sees the places where worlds touch, and it notices when something comes through."
+  },
+  "rinshogan": {
+   "name": "Rinshōgan",
+   "lore": "The ring-marked eye of the Rin, older than the five nations. Its bearers saw the flow of chakra itself, which is exactly why every other clan once hunted them."
+  },
+  "creation": {
+   "name": "Eyes of Creation",
+   "lore": "White and gold, burning softly like dawn on snow. The Ryukami who carried it are said to have looked upon creation itself, and to have looked away first, out of respect."
+  },
+  "customeye": {
+   "name": "Custom dojutsu",
+   "lore": "An eye of its owner's own design. Its story is still being written."
+  }
+ },
+ "villages": {
+  "leaf": {
+   "name": "Hidden Leaf",
+   "lore": "A forest village of warm wood, red roofs and very old trees, watched over from the cliff where its kage keep their office. The Leaf believes a village is its people, and has spent most of its history proving it the hard way."
+  },
+  "sand": {
+   "name": "Hidden Sand",
+   "lore": "A desert fortress cut into a canyon, all sandstone domes and turquoise cloth. Water is law in the Sand, the Kazekage is the weather, and every caravan that makes it home is spoken of like a hero."
+  },
+  "mist": {
+   "name": "Hidden Mist",
+   "lore": "A lake village of cold blue-grey stone, red pagodas and lanterns burning in the fog. The Mist is quiet, polite and remarkably good at being somewhere else when you go looking for it."
+  },
+  "cloud": {
+   "name": "Hidden Cloud",
+   "lore": "A mountain village climbing the cliffs on lifts and terraces, where storms are simply working conditions. Cloud shinobi are fast because the stairs are long and the couriers are proud."
+  },
+  "stone": {
+   "name": "Hidden Stone",
+   "lore": "A fortress of quarried rock and bridges thrown over deep cuts in the mountain. The Stone trusts what it can carry and what will not move, and its shinobi fight the same way."
+  }
+ },
+ "lost_villages": {
+  "yoru": {
+   "name": "Yoru Village",
+   "lore": "A village that moved underground when the roads stopped being safe. Its people learned to trade in the dark, to put a price on everything, and to forget faces on request.",
+   "where": "The Whispering Caves"
+  },
+  "kori": {
+   "name": "Kōri Village",
+   "lore": "A village of the frost reaches that chose silence over war, and then winter over everything. Its survivors still train in the cold, because the cold is the one teacher that never lies.",
+   "where": "The Frost Reaches"
+  },
+  "nuibari": {
+   "name": "Sunken Village",
+   "lore": "Once a harbour of needle-prowed boats and shrine bells, now mostly under the water. Its salvagers swim down among the old roofs and bring back things nobody remembers losing.",
+   "where": "The Drowned Shrine"
+  },
+  "ashen": {
+   "name": "Ashen Village",
+   "lore": "A village that burned in a war everyone else agreed to forget. The ash never fully settled, and neither did the people who stayed.",
+   "where": "The Scorched Pass"
+  },
+  "flame": {
+   "name": "Village of the First Flame",
+   "lore": "The oldest of the erased villages, said to be where fire was first lit with chakra. Its ruins lie beyond the wall, and the stories about it are older than the wall.",
+   "where": "Ruins beyond the wall"
+  }
+ },
+ "regions": {
+  "Whispering Forest": {
+   "name": "Whispering Forest",
+   "lore": "The forest north of the Leaf, where rogue camps come and go like weather. The wind in its canopy sounds like voices; the dangerous part is that sometimes it is."
+  },
+  "Mist Lake": {
+   "name": "Mist Lake",
+   "lore": "A cold, wide lake wrapped in fog most mornings. Fishers read the mist like a map, and pirates read the fishers."
+  },
+  "Eastern Sea": {
+   "name": "Eastern Sea",
+   "lore": "Open water past the coast, grey and endless. Sailors call the edge of the map the only honest place in the world, because it promises nothing."
+  },
+  "Saltwind Coast": {
+   "name": "Saltwind Coast",
+   "lore": "Cliffs and shingle beaches battered by a wind that tastes of salt and iron. Lighthouse keepers and smugglers share the same tide tables and very different opinions."
+  },
+  "Duskpine Forest": {
+   "name": "Duskpine Forest",
+   "lore": "A deep, dark pine forest in the far north-east, where daylight arrives late and leaves early. Travellers fall quiet under its branches without quite knowing why."
+  },
+  "Frostcrown Range": {
+   "name": "Frostcrown Range",
+   "lore": "Peaks crowned with ice the whole year round. The air is thin, the paths are thinner, and anything that lives up there is either stubborn or hungry."
+  },
+  "Amberfield Plains": {
+   "name": "Amberfield Plains",
+   "lore": "Rolling golden farmland under an enormous sky. It looks peaceful, which is exactly why bandits like it."
+  },
+  "Reedmarsh Delta": {
+   "name": "Reedmarsh Delta",
+   "lore": "A maze of channels and reed beds where the rivers meet the sea. Missing-nin hide here because the reeds close behind every boat."
+  },
+  "Glass Dunes": {
+   "name": "Glass Dunes",
+   "lore": "Dunes fused into glass by some ancient fire, sharp-edged and blinding at noon. Caravans cross at night, and never in a straight line."
+  },
+  "Rustspire Canyons": {
+   "name": "Rustspire Canyons",
+   "lore": "Red-iron spires and narrow canyons where an echo carries for miles. Whoever holds the high ground here owns the conversation."
+  },
+  "Cedarfall Highlands": {
+   "name": "Cedarfall Highlands",
+   "lore": "Windswept uplands of old cedars and grey stone, where clan feuds outlived the clans that started them. The ground here keeps oaths better than people do."
+  },
+  "Sunscar Desert": {
+   "name": "Sunscar Desert",
+   "lore": "Open desert burned pale by a sun that never seems to set. The Sand's caravans know every well; everyone else learns the hard way."
+  },
+  "Red Mesa Badlands": {
+   "name": "Red Mesa Badlands",
+   "lore": "Flat-topped red mesas and dry gullies made for ambushes. Quarry carts and mercenaries both travel these roads, and only one of them is usually on schedule."
+  },
+  "Thunder Peaks": {
+   "name": "Thunder Peaks",
+   "lore": "Storm-scarred mountains where lightning strikes the same rock twice and a third time for emphasis. Cloud shinobi train here on purpose."
+  },
+  "Emberwood": {
+   "name": "Emberwood",
+   "lore": "A forest of red-leaved trees that looks permanently on fire in autumn. Rogue scouts like it because the colour hides blood."
+  },
+  "Wildlands": {
+   "name": "Wildlands",
+   "lore": "Untamed country between the borders, claimed by no kage. Hermits, outcasts and worse live out here, and every one of them prefers it that way."
+  }
+ },
+ "factions": {
+  "rogue_shinobi": {
+   "name": "Rogue Shinobi",
+   "enemy_kinds": [
+    "rogue"
+   ],
+   "wai": "rogue",
+   "lore": "Shinobi who cut through their own headbands and kept the skills. They hold camps west and east of the forest road; the Rogue Jonin Kurogane rules the Severed Shrine arena, and his old partner Yamigarasu, the Night Crow, still waits nearby. Between them work the named bounties: Hayato the Pickpocket, Mizuki of the Broken Blade, Goro Ironfist and Akane the Crimson Viper."
+  },
+  "sand_bandits": {
+   "name": "Sand Bandits",
+   "enemy_kinds": [
+    "v_bandit"
+   ],
+   "lore": "Raiders of the Dune Sea who wear the desert like a disguise. They live off lost caravans, and they make sure caravans get lost."
+  },
+  "the_scorpion": {
+   "name": "The Scorpion",
+   "enemy_kinds": [
+    "v_scorpion"
+   ],
+   "lore": "The Sand Bandits' champion, a red-eyed brute who walks the dunes alone because nobody else wants to be near him when he fights. The caravans pay him a toll; the brave ones pay it in steel."
+  },
+  "mist_pirates": {
+   "name": "Mist Pirates",
+   "enemy_kinds": [
+    "v_pirate"
+   ],
+   "lore": "Skiff crews who come out of the fog, take what floats, and vanish before the lanterns are lit. Every fisher on Mist Lake has a story about them, and most of the stories end with a lost net."
+  },
+  "fog_stalker": {
+   "name": "Fog Stalker",
+   "enemy_kinds": [
+    "v_stalker"
+   ],
+   "lore": "A pale-haired hunter of the Fog Marsh who makes no sound at all. The pirates call him an ally; the truth is he simply has not got round to them yet."
+  },
+  "cliff_raiders": {
+   "name": "Cliff Raiders",
+   "enemy_kinds": [
+    "v_raider"
+   ],
+   "lore": "Climbers and ambushers of the Storm Cliffs who prey on couriers between the lifts. They know every ledge the Cloud has forgotten about."
+  },
+  "storm_hound": {
+   "name": "The Storm Hound",
+   "enemy_kinds": [
+    "v_hound"
+   ],
+   "lore": "A lightning-haired berserker who runs the cliffs during storms, when everyone sensible is indoors. The raiders follow him because he is the only thing on the cliffs faster than the weather."
+  },
+  "quarry_bandits": {
+   "name": "Quarry Bandits",
+   "enemy_kinds": [
+    "v_qbandit"
+   ],
+   "lore": "Claim-jumpers who work the Iron Quarry's edges and take whatever the masons dig out. They swing pickaxes the way other bandits swing swords."
+  },
+  "stone_golem": {
+   "name": "Stone Golem",
+   "enemy_kinds": [
+    "v_golem"
+   ],
+   "lore": "A walking hill of quarried rock with an ember where its heart should be. The masons swear nobody built it, which is far more worrying than if somebody had."
+  },
+  "road_bandits": {
+   "name": "Road Bandits",
+   "enemy_kinds": [
+    "rogue"
+   ],
+   "proposed": true,
+   "wai": "bandit",
+   "note": "Spawned by the pending open-world AI (up27 wai.js, faction bandit) as rogue-kind enemies.",
+   "lore": "Thugs, raiders and warlords who haunt the roads between the villages. They are brave in numbers and quick to scatter once the one shouting orders goes down."
+  },
+  "missing_shinobi": {
+   "name": "Missing Shinobi",
+   "enemy_kinds": [
+    "rogue"
+   ],
+   "proposed": true,
+   "wai": "missing",
+   "note": "wai.js faction missing.",
+   "lore": "Shinobi whose names are crossed out in their own village's books. They travel alone or in twos, they never surrender, and every one of them has a price on their head."
+  },
+  "mercenaries": {
+   "name": "Mercenaries",
+   "enemy_kinds": [
+    "rogue"
+   ],
+   "proposed": true,
+   "wai": "merc",
+   "note": "wai.js faction merc.",
+   "lore": "Hired blades who work for whichever lord or merchant paid last. They fight in disciplined warbands, keep careful accounts, and retreat the moment the job stops paying."
+  },
+  "hunter_squads": {
+   "name": "Hunter Squads",
+   "enemy_kinds": [
+    "rogue"
+   ],
+   "proposed": true,
+   "wai": "hunter",
+   "note": "wai.js faction hunter.",
+   "lore": "Masked trackers who hunt missing-nin across every border. They do not tire, they do not bargain, and they do not always check whether their target is the right one."
+  },
+  "clan_hostiles": {
+   "name": "Clan Hostiles",
+   "enemy_kinds": [
+    "rogue"
+   ],
+   "proposed": true,
+   "wai": "clan",
+   "note": "wai.js faction clan.",
+   "lore": "Remnants of old clans who never accepted the five nations. They guard their highlands and peaks with ancestral techniques and grudges older than any living kage."
+  },
+  "unlit_choir": {
+   "name": "The Unlit Choir",
+   "enemy_kinds": [
+    "rogue"
+   ],
+   "proposed": true,
+   "wai": "cult",
+   "note": "wai.js faction cult (shown in game as Forbidden Cult); The Unlit Choir is its lore name.",
+   "lore": "A cult that sings in the dark and puts out every lamp it passes. Its acolytes believe chakra was stolen from the night and mean to give it back, starting with yours."
+  }
+ },
+ "missions": {
+  "cm_bounty": {
+   "name": "Ash-Hand's Bounty",
+   "type": "Bounty",
+   "village": "leaf",
+   "rank": "C",
+   "minLevel": 4,
+   "giver": "v_sota",
+   "desc": "A rogue chunin called Daigo Ash-Hand has been robbing couriers on the forest road and slipping back through the north gate in the crowds. Gatekeeper Sota wants him brought in, or at least brought down.",
+   "offer": [
+    "Every courier he robs walks past my gate first. That makes it my problem.",
+    "Daigo Ash-Hand. Burnt sleeve, quick knife. Interested?"
+   ],
+   "steps": [
+    {
+     "t": "talk",
+     "npc": "v_kaede",
+     "say": [
+      "Ash-Hand? He sat my exam once. Failed it, then set the scroll on fire.",
+      "He likes high ground. Check the lookout, then drive him onto the Training Fields."
+     ]
+    },
+    {
+     "t": "visit",
+     "at": "lookout",
+     "place": "the lookout, where Ash-Hand watches the gate road"
+    },
+    {
+     "t": "waves",
+     "at": "fields",
+     "place": "the Training Fields",
+     "waves": [
+      3
+     ],
+     "lv": [
+      4
+     ],
+     "foe": {
+      "name": "Ash-Hand Lookout",
+      "kind": "rogue",
+      "color": "#c8b0a0",
+      "hp": 0.9
+     }
+    },
+    {
+     "t": "waves",
+     "at": "fields",
+     "place": "the Training Fields",
+     "waves": [
+      1
+     ],
+     "lv": [
+      6
+     ],
+     "foe": {
+      "name": "Daigo Ash-Hand",
+      "kind": "rogue",
+      "color": "#ff9a6a",
+      "hp": 2.4,
+      "dmg": 1.15
+     }
+    },
+    {
+     "t": "talk",
+     "npc": "v_sota",
+     "say": [
+      "Ash-Hand, down and done. The couriers will sleep tonight.",
+      "Bounty's yours. Do not spend it all on ramen. Spend most of it."
+     ]
+    }
+   ],
+   "reward": {
+    "xp": 280,
+    "ryo": 260,
+    "items": {
+     "shuriken": 10
+    }
+   }
+  },
+  "cm_rescue": {
+   "name": "The Water-Runner",
+   "type": "Rescue",
+   "village": "sand",
+   "rank": "C",
+   "minLevel": 5,
+   "giver": "v_saba",
+   "desc": "One of Saba's water-runners, Nadira, never came back from the Dune Sea. Sand Bandits are holding her at the half-buried ruin and want the cistern ledger as ransom. Saba would rather send you.",
+   "offer": [
+    "Nadira carries water to the outposts. The bandits took her and want my ledger.",
+    "They get neither. Bring her home."
+   ],
+   "steps": [
+    {
+     "t": "talk",
+     "npc": "v_rashid",
+     "say": [
+      "Nadira? I taught her the west pass myself.",
+      "They will keep her at the ruin. Go fast, and keep the sun on your left."
+     ]
+    },
+    {
+     "t": "visit",
+     "at": "ruin",
+     "place": "the half-buried ruin in the Dune Sea, where Nadira is held"
+    },
+    {
+     "t": "waves",
+     "at": "arena",
+     "place": "the Dune Sea",
+     "waves": [
+      3,
+      4
+     ],
+     "lv": [
+      4,
+      6
+     ],
+     "foe": {
+      "name": "Sand Bandit Captor",
+      "kind": "v_bandit",
+      "color": "#ffd08a",
+      "hp": 0.95
+     }
+    },
+    {
+     "t": "talk",
+     "npc": "v_saba",
+     "say": [
+      "Nadira walked in on her own two feet and asked for water. That is a good sign.",
+      "Take these. Fill them here, and never waste a drop."
+     ]
+    }
+   ],
+   "reward": {
+    "xp": 300,
+    "ryo": 240,
+    "items": {
+     "v_flask": 3
+    }
+   }
+  },
+  "cm_sabotage": {
+   "name": "Scuttle the Black Skiffs",
+   "type": "Sabotage",
+   "village": "mist",
+   "rank": "B",
+   "minLevel": 6,
+   "giver": "v_isana",
+   "desc": "Mist Pirates have moored a raiding fleet in the reeds by the marsh shrine. Dockmaster Isana wants the skiffs holed below the waterline before they sail, and Kenji can forge the spikes to do it.",
+   "offer": [
+    "Black skiffs in the shrine reeds. Twelve of them, maybe more.",
+    "I do not need them sunk. I need them leaking. Talk to Kenji."
+   ],
+   "steps": [
+    {
+     "t": "collect",
+     "npc": "v_kenji",
+     "item": "scrap",
+     "n": 4,
+     "ask": "Hull spikes need rogue steel. Bring me 4 Rogue Steel Scrap.",
+     "say": [
+      "Ugly steel makes beautiful holes. Here, hull spikes. Drive them in low."
+     ]
+    },
+    {
+     "t": "visit",
+     "at": "shrine",
+     "place": "the pirates' mooring by the marsh shrine"
+    },
+    {
+     "t": "waves",
+     "at": "arena",
+     "place": "the Fog Marsh",
+     "waves": [
+      3,
+      4
+     ],
+     "lv": [
+      6,
+      8
+     ],
+     "foe": {
+      "name": "Mist Pirate Deckhand",
+      "kind": "v_pirate",
+      "color": "#9ad0ff",
+      "hp": 1.0
+     }
+    },
+    {
+     "t": "talk",
+     "npc": "v_isana",
+     "say": [
+      "Half the fleet is on the bottom and the rest is bailing. Lovely.",
+      "Mist Pills, from my own stall. You earned the good ones."
+     ]
+    }
+   ],
+   "reward": {
+    "xp": 480,
+    "ryo": 420,
+    "items": {
+     "v_mistpill": 2
+    }
+   }
+  },
+  "cm_survival": {
+   "name": "Hold the Pit",
+   "type": "Survival",
+   "village": "stone",
+   "rank": "B",
+   "minLevel": 7,
+   "giver": "v_gonta",
+   "desc": "Quarry Bandits want the Iron Quarry's new seam. Gonta's crew is pinned down at the pit while Mason Ishiko sets the seal-stone over the tunnel. Hold the line until the stone sets.",
+   "offer": [
+    "My crew is stuck in the pit and the bandits smell iron.",
+    "Ishiko needs time. You are the time."
+   ],
+   "steps": [
+    {
+     "t": "talk",
+     "npc": "v_ishiko",
+     "say": [
+      "The seal-stone needs three good breaths of quiet to set. They will not give us quiet.",
+      "Stand at the pit. Whatever comes over the edge, it does not reach the tunnel."
+     ]
+    },
+    {
+     "t": "waves",
+     "at": "pit",
+     "place": "the quarry pit",
+     "waves": [
+      4,
+      5,
+      6
+     ],
+     "lv": [
+      6,
+      7,
+      9
+     ],
+     "foe": {
+      "name": "Quarry Bandit Claim-Jumper",
+      "kind": "v_qbandit",
+      "color": "#ffb070",
+      "hp": 1.0
+     }
+    },
+    {
+     "t": "talk",
+     "npc": "v_gonta",
+     "say": [
+      "Seam is sealed, crew is out, and the bandits are counting teeth.",
+      "Stone Skin Pills. The crew chipped in. Literally."
+     ]
+    }
+   ],
+   "reward": {
+    "xp": 560,
+    "ryo": 500,
+    "items": {
+     "v_stonepill": 2
+    }
+   }
+  },
+  "cm_raid": {
+   "name": "Raid on the Raiders' Ledge",
+   "type": "Hideout raid",
+   "village": "cloud",
+   "rank": "B",
+   "minLevel": 8,
+   "giver": "v_hayate",
+   "desc": "Cliff Raiders have been ambushing couriers between the lifts and stashing the mail bags in a hideout on the Storm Cliffs. Courier Hayate wants the hideout cleared and its chief, Oroshi, taken down.",
+   "offer": [
+    "Three couriers jumped this week. Three! On my route!",
+    "They hole up on a ledge on the Storm Cliffs. Clear it out."
+   ],
+   "steps": [
+    {
+     "t": "talk",
+     "npc": "v_kumo",
+     "say": [
+      "The raiders' ledge? I can see it from the lift when the clouds part.",
+      "I will stop the lift halfway down. Jump left, not right."
+     ]
+    },
+    {
+     "t": "visit",
+     "at": "cliffs",
+     "place": "the Storm Cliffs, below the raiders' ledge"
+    },
+    {
+     "t": "waves",
+     "at": "arena",
+     "place": "the raiders' hideout on the Storm Cliffs",
+     "waves": [
+      4,
+      4
+     ],
+     "lv": [
+      8,
+      9
+     ],
+     "foe": {
+      "name": "Cliff Raider Lookout",
+      "kind": "v_raider",
+      "color": "#ffe08a",
+      "hp": 1.0
+     }
+    },
+    {
+     "t": "waves",
+     "at": "arena",
+     "place": "the raiders' hideout on the Storm Cliffs",
+     "waves": [
+      1
+     ],
+     "lv": [
+      11
+     ],
+     "foe": {
+      "name": "Raider Chief Oroshi",
+      "kind": "v_raider",
+      "color": "#ffb84a",
+      "hp": 2.6,
+      "dmg": 1.25
+     }
+    },
+    {
+     "t": "talk",
+     "npc": "v_hayate",
+     "say": [
+      "Every bag recovered and Oroshi flat on his back. Fastest delivery I ever saw.",
+      "Thunder Tags. Use them on the next fool who robs a courier."
+     ]
+    }
+   ],
+   "reward": {
+    "xp": 600,
+    "ryo": 560,
+    "items": {
+     "v_thunder": 2
+    }
+   }
+  },
+  "cm_bosshunt": {
+   "name": "The Thing in the Fog",
+   "type": "Boss Hunt",
+   "village": "mist",
+   "rank": "A",
+   "minLevel": 10,
+   "giver": "v_hotaru",
+   "desc": "Lanterns along the Fog Marsh keep going out, and the people who go to relight them keep going missing. Lantern-keeper Hotaru wants the Fog Stalker hunted down before the festival.",
+   "offer": [
+    "Every lantern on the marsh is out, and two of my keepers with them.",
+    "Something is hunting out there. Hunt it back."
+   ],
+   "steps": [
+    {
+     "t": "talk",
+     "npc": "v_toma",
+     "say": [
+      "I saw it from the pier. Pale hair, no sound, moving against the fog.",
+      "Wait for it at the marsh. It always comes to the one who is waiting."
+     ]
+    },
+    {
+     "t": "visit",
+     "at": "marsh",
+     "place": "the Fog Marsh, where the lanterns went out"
+    },
+    {
+     "t": "waves",
+     "at": "arena",
+     "place": "the Fog Marsh",
+     "waves": [
+      1
+     ],
+     "lv": [
+      14
+     ],
+     "foe": {
+      "name": "Fog Stalker",
+      "kind": "v_stalker",
+      "color": "#9ad0ff",
+      "hp": 3.5,
+      "dmg": 1.3,
+      "scale": 1.15,
+      "ap": {
+       "body": "male",
+       "hairstyle": "spiky",
+       "hair": "#e9e9f0",
+       "eyes": "#9ad0ff",
+       "outfit": "#2a3440",
+       "armor": "flak",
+       "headband": "bandana",
+       "village": "mist"
+      }
+     }
+    },
+    {
+     "t": "talk",
+     "npc": "v_hotaru",
+     "say": [
+      "The marsh is lit again. From the docks it looks like the whole lake is breathing.",
+      "Take this fang, and come back for the festival. Someone should light the first lantern."
+     ]
+    }
+   ],
+   "reward": {
+    "xp": 1200,
+    "ryo": 1100,
+    "items": {
+     "beastfang": 1,
+     "v_mistpill": 2
+    }
+   }
+  }
+ },
+ "bleach": {
+  "clans": {
+   "shiba": {
+    "name": "Shiba",
+    "lore": "A once-noble house known for explosive spiritual power and even bigger personalities. The Shiba lost their seat at court and kept their fireworks, and most of their neighbours call that a fair trade."
+   },
+   "kuchiki": {
+    "name": "Kuchiki",
+    "lore": "A proud noble house whose swords scatter like a thousand petals. A Kuchiki never raises their voice; their blade does it for them, very politely, from every direction at once."
+   },
+   "shihoin": {
+    "name": "Shihōin",
+    "lore": "A noble house of flash-step masters and hand-to-hand legends. Shihōin training starts with running and never really stops, and their sparring halls have no walls left to speak of."
+   },
+   "shihoinroyal": {
+    "name": "Shihōin Royal Bloodline",
+    "lore": "The royal line of the Shihōin, wrapped in lightning and pride. Where the house is fast, the royal line is lightning in a body, and they rarely let anyone forget it."
+   },
+   "kurosaki": {
+    "name": "Kurosaki Bloodline",
+    "lore": "A bloodline that mixes every kind of spiritual power at once: Soul Reaper, Hollow and Quincy blood running in the same veins. It should not hold together. It holds together out of sheer stubbornness."
+   },
+   "ishida": {
+    "name": "Ishida Bloodline",
+    "lore": "Quincy archers who gather spirit particles into weapons of light. The Ishida keep their traditions precise and their bowstrings tight, and they never miss twice."
+   },
+   "royalsoul": {
+    "name": "Royal Soul Bloodline",
+    "lore": "An ancient royal bloodline whose spiritual pressure alone makes others kneel. They seldom draw a blade, because they seldom need to."
+   }
+  },
+  "zanpakuto": {
+   "fire": {
+    "label": "Fire",
+    "lore": "Fire-type spirits wake angry and impatient. They respect a wielder who never steps back from the flame, and they burn everyone else."
+   },
+   "water": {
+    "label": "Water",
+    "lore": "Water-type spirits are patient and hard to read. They test whether you can bend without breaking, and they drown those who cannot."
+   },
+   "lightning": {
+    "label": "Lightning",
+    "lore": "Lightning-type spirits answer first and ask questions never. They love speed, decisive strikes and a little showing off."
+   },
+   "ice": {
+    "label": "Ice",
+    "lore": "Ice-type spirits are quiet, exact and unforgiving of waste. A frozen blade's release is the stillest thing on any battlefield."
+   },
+   "speed": {
+    "label": "Speed",
+    "lore": "Speed-type spirits hate waiting. Bond with one and you will finish sentences, fights and arguments before anyone else has started."
+   },
+   "gravity": {
+    "label": "Gravity",
+    "lore": "Gravity-type spirits are heavy in every sense. They ask what you are willing to carry, and then they make you carry it."
+   },
+   "shadow": {
+    "label": "Shadow",
+    "lore": "Shadow-type spirits live in the space just behind you. They teach that the strike nobody sees coming is the only one that matters."
+   },
+   "blood": {
+    "label": "Blood",
+    "lore": "Blood-type spirits are hungry and loyal in equal measure. They remember every drop you gave them, and every drop you still owe."
+   },
+   "illusion": {
+    "label": "Illusion",
+    "lore": "Illusion-type spirits never show the same face twice. Their wielders learn to trust the blade over their own eyes, which is harder than it sounds."
+   },
+   "spatial": {
+    "label": "Spatial",
+    "lore": "Spatial-type spirits cut the distance between things. They are calm, strange and very hard to argue with, because they are rarely where you left them."
+   }
+  }
+ }
+}
