@@ -1,7 +1,7 @@
 /* colossus_ui.js (up41, up49: chakra power gauge, command bar, paint picker, service platform prompts): the Colossus HUD (one per station), the touch buttons, and the synthesized sound.
    DOM only (no THREE). Class names start with "cz". */
-import * as L from "./colossus_lay.js?v=up49";
-import * as C from "./colossus_core.js?v=up49";
+import * as L from "./colossus_lay.js?v=up50";
+import * as C from "./colossus_core.js?v=up50";
 
 const CSS = `
 .czHud{position:fixed;inset:0;pointer-events:none;z-index:40;font-family:system-ui,sans-serif;color:#d9fbf4;text-shadow:0 1px 2px #000;user-select:none}

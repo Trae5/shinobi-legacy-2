@@ -15,15 +15,15 @@
             colossus_site.js the hangar in the world (tree clearing, floors, aboard HUD)   colossus_cmd.js  command bar parser
    Off switch: window.__slColossus = false, or localStorage slColossus = "0".
    Saves only under profile.colossus (and a localStorage mirror "slColossus_v1"); never touches anything else. */
-import * as L from "./colossus_lay.js?v=up49";
-import * as C from "./colossus_core.js?v=up49";
-import * as N from "./colossus_nav.js?v=up49";
-import * as G from "./colossus_gfx.js?v=up49";
-import * as U from "./colossus_ui.js?v=up49";
-import * as ST from "./colossus_site.js?v=up49";
-import * as K from "./colossus_cmd.js?v=up49";
+import * as L from "./colossus_lay.js?v=up50";
+import * as C from "./colossus_core.js?v=up50";
+import * as N from "./colossus_nav.js?v=up50";
+import * as G from "./colossus_gfx.js?v=up50";
+import * as U from "./colossus_ui.js?v=up50";
+import * as ST from "./colossus_site.js?v=up50";
+import * as K from "./colossus_cmd.js?v=up50";
 
-export const BUILD = "up49";
+export const BUILD = "up50";
 /* the hidden hangar, on real Shinobi terrain, checked by up41/test/site_check.mjs (villages, Leaf wall, exam arenas, map spots,
    camps, summon quiet zones, Eye Lineage sites, sage pond, wai sites, lore mission spots, flat dry apron, road access) */
 export const SITE = { x: 2850, z: -2450, yaw: 0, world: "shinobi", r: 140, region: "Duskpine Forest" };

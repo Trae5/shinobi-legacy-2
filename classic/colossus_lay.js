@@ -330,8 +330,9 @@ export function walk(W, I, dt, inp){
   const sp = BODY.speed * (inp.run ? 1.45 : 1), yaw = inp.yaw == null ? W.yaw : inp.yaw;
   const mx = inp.mx || 0, my = inp.my || 0, n = Math.min(1, Math.hypot(mx, my));
   if(n > 0.05){
-    // +z forward at yaw 0; yaw turns toward +x
-    const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    // +z forward at yaw 0; yaw turns toward +x. Right (D / stick right, mx > 0) is forward x up = (-cos, +sin):
+    // at yaw 0 that is -x, which is screen-right for a camera looking down +z (up50: was +x, so strafing was mirrored)
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw);
     let dx = (fx * my + rx * mx) / Math.max(1, Math.hypot(mx, my)) * sp * dt, dz = (fz * my + rz * mx) / Math.max(1, Math.hypot(mx, my)) * sp * dt;
     const try1 = (x, z) => {
       const fl = probe(I, V, W.p[1], x, z); if(!fl) return false;
