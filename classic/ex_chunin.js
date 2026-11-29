@@ -114,8 +114,8 @@ const LOOK = {
   kage: { body: "male", hairstyle: "swept", hair: "#e9e9f0", eyes: "#2b2b33", outfit: "#e9e4d8", headband: "forehead" }
 };
 const EXAMINEE = [["male", "spiky", "#1c1c24", "#2e3a55"], ["female", "bun", "#5a3a26", "#553a2e"], ["male", "short", "#3a2a1c", "#2e5540"], ["female", "ponytail", "#7a1e2a", "#4a2e55"], ["male", "swept", "#e9d7a0", "#6a5a2a"], ["female", "long", "#2a3f6a", "#2e4f55"]];
-function inputOff(){ const s = SLg(); if(s && s.input){ if(ctx.inputPrev === undefined) ctx.inputPrev = s.input.enabled; s.input.enabled = false; try{ s.input.releaseLock && s.input.releaseLock(); }catch(e){} } }
-function inputOn(){ const s = SLg(); if(s && s.input && ctx.inputPrev !== undefined){ s.input.enabled = ctx.inputPrev !== false; ctx.inputPrev = undefined; } }
+function inputOff(){ api.lockInput ? api.lockInput(ctx) : null; }
+function inputOn(){ api.unlockInput ? api.unlockInput(ctx) : null; }
 const player = () => { const s = SLg(); return s && s.game && s.game.player; };
 const game = () => { const s = SLg(); return s && s.game; };
 const say = (who, text, kind) => api.toast((who ? who + ": " : "") + text, kind || "good");
@@ -452,7 +452,7 @@ function stForest(){
     const homes = [at(-1.15, Rr * .66), at(0, Rr * .72), at(1.15, Rr * .66)], beastHome = at(1.95, Rr * .5), ruins = at(-1.9, Rr * .62), mist = at(2.45, Rr * .7);
     // colliders (trees, ruins, tower) through the game's own circle grid when available
     const C = W.__SL2ex2c, cols = []; const col = (x, z, r) => { if(C && C.add){ try{ C.add(x, z, r); cols.push([x, z]); }catch(e){} } };
-    ctx.cleanups.push(() => { if(C && C.del && cols.length) try{ C.del((x, z) => cols.some(c => c[0] === x && c[1] === z)); }catch(e){} cols.length = 0; });
+    const uncol = () => { if(C && C.del && cols.length) try{ C.del((x, z) => cols.some(c => c[0] === x && c[1] === z)); }catch(e){} cols.length = 0; }; ctx.cleanups.push(uncol);   // up45: also removed when the forest stage ends (no invisible trees/tower in the later stages)
     // ---- build the forest
     const trunk = ar.mat(0x4a3220), leaf = ar.mat(0x2e5a2a), leaf2 = ar.mat(0x3e6a30), stone = ar.mat(0x7a7a72), dark = ar.mat(0x2a2a2a), water = ar.mat(0x3a7ac8, { basic: 1, transparent: true, opacity: .55 }), thorn = ar.mat(0x1e3a1e), mistM = ar.mat(0x7aff6a, { basic: 1, transparent: true, opacity: .2, depthWrite: false }), roof = ar.mat(0x6a2a1e);
     const grp = new T.Group();
@@ -566,7 +566,7 @@ function stForest(){
       const left = Math.max(0, LIMIT - t); hud.set("Thornwood · Day " + day, "⏱ " + Math.floor(left / 60) + ":" + String(Math.floor(left % 60)).padStart(2, "0") + " · ☀ " + (have.sun ? "✓" : "✗") + " · 🌙 " + (have.moon ? "✓" : "✗") + " · squads beaten " + beaten + "/3 · downs " + downs + "/3");
       if(t >= LIMIT){ api.toast("🔔 Time's up in Thornwood.", "warn"); finish(false, "time"); }
     });
-    let fd = false; const clean = () => { if(fd) return; fd = true; off(); hud.remove(); arena.lethalCb = null; if(!over) saveSub(); nightEl.remove(); };
+    let fd = false; const clean = () => { if(fd) return; fd = true; off(); hud.remove(); arena.lethalCb = null; if(!over) saveSub(); nightEl.remove(); uncol(); };
     ctx.cleanups.push(clean);
     function finish(ok, why){
       over = true; const left = Math.max(0, LIMIT - t);
@@ -823,7 +823,7 @@ function end(){
   try{ ctx.arena && ctx.arena.dispose(); }catch(e){}
   try{ document.querySelectorAll(".ex2Meter,.ex2Touch,.ex2Pick,#ex2Hud,#ex2cSheet,#ex2cVs,#ex2cNight").forEach(n => n.remove()); }catch(e){}
   try{ const g = game(); g && g.cam && (g.cam.first = true); }catch(e){}
-  api.ST.busy = false; api.save();
+  api.ST.busy = false; try{ api.afterExam && api.afterExam(ctx); }catch(e){} api.save();
 }
 function abort(why){
   if(ctx.ended) return;

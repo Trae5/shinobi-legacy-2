@@ -12,7 +12,7 @@ export const T = () => { const k = K(); return k && k.T || null; };
 
 /* ---------- ticker (one rAF loop for every exam piece) ---------- */
 const TICKS = new Set(); let raf = 0, last = 0;
-export function addTick(fn){ TICKS.add(fn); if(!raf){ last = performance.now(); raf = requestAnimationFrame(loop); } return () => TICKS.delete(fn); }
+export function addTick(fn, keep){ if(keep) fn.__keep = 1; TICKS.add(fn); if(!raf){ last = performance.now(); raf = requestAnimationFrame(loop); } return () => TICKS.delete(fn); }
 export function paused(){ try{ const s = SL(); return !!((s && s.menuOpen && !s.cineActive) || (typeof document !== "undefined" && document.hidden)); }catch(e){ return false; } }
 function loop(t){
   raf = 0; const dt0 = Math.min(.05, Math.max(0, ((t || performance.now()) - last) / 1000)); last = t || performance.now();
@@ -21,6 +21,7 @@ function loop(t){
   if(TICKS.size) raf = requestAnimationFrame(loop);
 }
 export const tickCount = () => TICKS.size;
+export function clearTicks(){ let n = 0; for(const f of [...TICKS]) if(!f.__keep){ TICKS.delete(f); n++; } return n; }
 
 /* ---------- keys (Space / Enter / digits / Escape) ---------- */
 export const KEYS = { down: new Set(), subs: new Set(), grab: 0, held: new Map() };
@@ -34,6 +35,7 @@ let keysOn = false;
 export function grabKeys(on, codes){ if(!keysOn && typeof W.addEventListener === "function"){ W.addEventListener("keydown", kd, true); W.addEventListener("keyup", ku, true); keysOn = true; }
   const list = codes || GRAB_ALL; for(const c of list) KEYS.held.set(c, Math.max(0, (KEYS.held.get(c) | 0) + (on ? 1 : -1)));
   KEYS.grab = Math.max(0, KEYS.grab + (on ? 1 : -1)); if(!KEYS.grab){ KEYS.down.clear(); KEYS.held.clear(); } }
+export function resetKeys(){ KEYS.grab = 0; KEYS.down.clear(); KEYS.held.clear(); }
 export const onKey = f => { KEYS.subs.add(f); return () => KEYS.subs.delete(f); };
 export const isDown = c => KEYS.down.has(c) || KEYS.down.has("touch:" + c);
 /* a big round touch / mouse button that acts like a held key */
@@ -81,15 +83,70 @@ export function findClear(cx, cz, ux, uz, r, d0, d1){
 /* ---------- cinematic camera + letterbox + name cards + lines ---------- */
 let CINE = null;
 export function cineActive(){ return !!CINE; }
-export function camTo(pos, look){ const g = G(); if(!g || !g.camera) return; g.camera.position.set(pos[0], pos[1], pos[2]); g.camera.lookAt(look[0], look[1], look[2]); }
-/* hold the camera on a function of time; returns stop() */
+/* ---------- camera safety (up45) ----------
+   Every scripted exam shot and the normal follow camera inside an exam arena go through safeCam(): the camera is
+   pulled in toward its target until it is clear of village buildings (the game's own push-out), exam props
+   (trees, walls, towers: arena solids + the game's circle colliders) and the ground, and never sits on its target. */
+const SOLIDS = new Set();             // { x, z, r, y0, y1 } registered by arenas
+export function addSolid(s){ if(s && isFinite(s.x) && isFinite(s.z)) SOLIDS.add(s); return () => SOLIDS.delete(s); }
+export const solidCount = () => SOLIDS.size;
+function inBuilding(x, y, z){ const k = K(); if(!k || !k.push) return false; try{ const p = v3(x, 0, z); k.push(p, .35); if(Math.hypot(p.x - x, p.z - z) > .03) return y < gy(x, z) + 7.5; }catch(e){} return false; }
+function inSolid(x, y, z, skip){ for(const s of SOLIDS){ if(skip && skip.has(s)) continue; if(Math.hypot(x - s.x, z - s.z) < s.r + .35 && y > (s.y0 === undefined ? -1e9 : s.y0 - .3) && y < (s.y1 === undefined ? 1e9 : s.y1 + .35)) return true; } return false; }
+export function blockedAt(x, y, z, skip){ return y < gy(x, z) + .35 || inSolid(x, y, z, skip) || inBuilding(x, y, z); }
+export function safeCam(pos, look, o){
+  o = o || {}; const minD = o.minD || 2.2;
+  let px = +pos[0], py = +pos[1], pz = +pos[2]; const lx = +look[0], ly = +look[1], lz = +look[2];
+  if(![px, py, pz, lx, ly, lz].every(isFinite)) return [lx || 0, (ly || 0) + 3, (lz || 0) + 4];
+  let dx = px - lx, dy = py - ly, dz = pz - lz, d = Math.hypot(dx, dy, dz);
+  if(d < minD){ if(d < 1e-3){ dx = 0; dy = .45; dz = 1; d = Math.hypot(dx, dy, dz); } const k = minD / d; dx *= k; dy *= k; dz *= k; d = minD; px = lx + dx; py = ly + dy; pz = lz + dz; }
+  // march from the target out to the camera; stop just before the first blocked sample
+  const skip = new Set(); for(const q of SOLIDS) if(Math.hypot(lx - q.x, lz - q.z) < q.r + .8) skip.add(q);   // a prop the shot looks at never blocks its own shot
+  const N = 18; let okK = 0, hit = false;
+  for(let i = 1; i <= N; i++){ const k = i / N; if(i * d / N > .5 && blockedAt(lx + dx * k, ly + dy * k, lz + dz * k, skip)){ hit = true; break; } okK = k; }
+  if(hit){ const k = Math.max(okK - .5 / N, Math.min(1, 1.6 / d)); px = lx + dx * k; py = ly + dy * k; pz = lz + dz * k;
+    if(blockedAt(px, py, pz, skip)){ const ux = dx / d, uz = dz / d;   // too tight behind: rise over the target instead (a target that is clear has clear sky above it)
+      for(const [hd, up] of [[1.6, 1.4], [.9, 2.2], [.35, 2.8], [.3, Math.max(2.8, gy(lx, lz) + 8 - ly)]]){ px = lx + ux * hd; pz = lz + uz * hd; py = Math.max(ly + up, gy(px, pz) + .9); if(!blockedAt(px, py, pz, skip)) break; } } }
+  const gmin = gy(px, pz) + .5; if(py < gmin) py = gmin;
+  return [px, py, pz];
+}
+/* is a world point inside the camera's view (rough frustum test with the camera's own fov / aspect) */
+export function inView(cam, pt){
+  if(!cam || !cam.position || !pt) return false; const f = cam._look;
+  const c = cam.position, fx = f ? f[0] - c.x : 0, fy = f ? f[1] - c.y : 0, fz = f ? f[2] - c.z : -1, fl = Math.hypot(fx, fy, fz) || 1;
+  const vx = pt.x - c.x, vy = pt.y - c.y, vz = pt.z - c.z, vl = Math.hypot(vx, vy, vz); if(vl < .3) return false;
+  const fov = (cam.fov || 60) * Math.PI / 180, asp = cam.aspect || 1, half = Math.atan(Math.tan(fov / 2) * Math.max(1, asp));
+  return Math.acos(Math.max(-1, Math.min(1, (fx * vx + fy * vy + fz * vz) / (fl * vl)))) < Math.min(half, fov / 2 * 1.6);
+}
+export function camTo(pos, look){ const g = G(); if(!g || !g.camera) return; const p = safeCam(pos, look); g.camera.position.set(p[0], p[1], p[2]); g.camera._look = [look[0], look[1], look[2]]; g.camera.lookAt(look[0], look[1], look[2]); }
+/* the normal follow camera, kept clear of exam props while an arena is up (wraps the cam instance, never game.js) */
+let FG = 0;
+export function guardFollow(on){
+  const g = G(), c = g && g.cam; if(!c || typeof c.update !== "function") return;
+  if(on){ FG++; if(c.update.__ex2) return; const orig = c.update;
+    const w = function(e, t){ const r = orig.apply(this, arguments); try{ const cam = this.camera, s = this.target; if(cam && s && cam.position){ const p = safeCam([cam.position.x, cam.position.y, cam.position.z], [s.x, s.y, s.z], { minD: 1.6 });
+      if(p[0] !== cam.position.x || p[1] !== cam.position.y || p[2] !== cam.position.z){ cam.position.set(p[0], p[1], p[2]); cam.lookAt(s); } cam._look = [s.x, s.y, s.z]; } }catch(x){} return r; };
+    w.__ex2 = 1; w.__orig = orig; c.update = w; }
+  else { FG = Math.max(0, FG - 1); if(!FG && c.update.__ex2) c.update = c.update.__orig; }
+}
+export function unguardAll(){ FG = 0; const g = G(), c = g && g.cam; if(c && c.update && c.update.__ex2) c.update = c.update.__orig; }
+export const followGuarded = () => { const g = G(); return !!(g && g.cam && g.cam.update && g.cam.update.__ex2); };
+/* hold the camera on a function of time; returns stop(). A stack: stopping in any order hands the camera back to the
+   newest shot still running, and the last one out gives it back to the game (never resurrects a finished cine). */
+const HOLDS = [];
+export const holdCount = () => HOLDS.length;
 export function holdCam(fn){
   const s = SL(); if(!s) return () => {};
-  const prev = { act: s.cineActive, cine: s.cine }; let t = 0, done = false;
-  s.cineActive = true; s.cine = { update(dt){ t += dt; try{ const r = fn(t, dt); r && camTo(r[0], r[1]); }catch(e){} }, end(){ stop(); } };
-  const stop = () => { if(done) return; done = true; const s2 = SL(); if(s2){ s2.cineActive = !!(prev.act && prev.cine); s2.cine = prev.cine || null; } try{ const g = G(); g && g.cam && (g.cam.first = true); }catch(e){} };
+  const h = { t: 0, done: false };
+  const obj = { __ex2: 1, update(dt){ if(h.done) return; h.t += dt; try{ const r = fn(h.t, dt); r && camTo(r[0], r[1]); }catch(e){} }, end(){ stop(); } };
+  h.obj = obj; HOLDS.push(h); s.cineActive = true; s.cine = obj;
+  const stop = () => { if(h.done) return; h.done = true; const i = HOLDS.indexOf(h); if(i >= 0) HOLDS.splice(i, 1);
+    const s2 = SL(); if(s2 && (s2.cine === obj || (s2.cine && s2.cine.__ex2 && !HOLDS.some(x => x.obj === s2.cine)))){
+      const top = HOLDS[HOLDS.length - 1]; if(top){ s2.cine = top.obj; s2.cineActive = true; } else { s2.cineActive = false; s2.cine = null; } }
+    try{ const g = G(); g && g.cam && (g.cam.first = true); }catch(e){} };
   return stop;
 }
+/* drop every exam camera hold (safety net / exits) */
+export function releaseCams(){ for(const h of HOLDS.slice()) try{ h.obj.end(); }catch(e){} HOLDS.length = 0; const s = SL(); if(s && s.cine && s.cine.__ex2){ s.cineActive = false; s.cine = null; try{ const g = G(); g && g.cam && (g.cam.first = true); }catch(e){} } }
 /* shots: [{pos:[x,y,z], look:[x,y,z], to:[x,y,z]?, orbit:{c:[x,y,z], r, h, a0, a1}?}], lines: [{who, text, shot?, card?:{kick,name,sub}}] */
 export function cine(api, o){
   return new Promise(res => {
@@ -167,11 +224,16 @@ export class Arena {
     this.api = api; this.o = o; const g = G(); this.game = g; this.scene = g && g.scene; this.vid = g && g.villageId;
     this.cx = o.x; this.cz = o.z; this.r = o.r || 10; this.items = []; this.npcs = []; this.foes = []; this.crowds = []; this.models = []; this.ticks = [];
     this.wall = o.wall !== false; this.dead = false; this.lethalCb = null; this.abortCb = null;
-    api.ST.arena = this;
+    api.ST.arena = this; this.solids = []; this._sc = -1; guardFollow(true); this.guarded = true;
     if(o.ring !== false) this.buildRing();
     this.ticks.push(addTick(dt => this.tick(dt)));
   }
-  add(o){ if(o){ this.scene && this.scene.add(o); this.items.push(o); } return o; }
+  add(o){ if(o){ this.scene && this.scene.add(o); this.items.push(o); this.solidify(o); } return o; }
+  solid(x, z, r, y0, y1){ const s = { x, z, r, y0, y1 }; this.solids.push(addSolid(s)); return s; }
+  /* rough solids for the camera from a prop's real bounds (THREE Box3 when the game has it); skips floors, ropes, discs */
+  solidify(o){ try{ const t = T(); if(!t || !t.Box3 || !o) return; const b = new t.Box3().setFromObject(o); if(!b || !isFinite(b.min.x) || !isFinite(b.max.x)) return;
+    const w = b.max.x - b.min.x, d = b.max.z - b.min.z, h = b.max.y - b.min.y; if(h < .8 || Math.max(w, d) > 14 || Math.max(w, d) < .25) return;
+    this.solid((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, Math.min(w, d) / 2 + Math.abs(w - d) / 4, b.min.y, b.max.y); }catch(e){} }
   buildRing(){
     const t = T(); const grp = new t.Group(); const post = mat(0x5a3a1e), cap = mat(0xe9c06a), rope = mat(0xd9c9a0);
     const n = Math.max(8, Math.round(this.r * 1.2));
@@ -185,7 +247,7 @@ export class Arena {
   heal(){ const pl = this.game && this.game.player; if(!pl) return; pl.hp = pl.maxHp; if(pl.maxChakra) pl.chakra = pl.maxChakra; if(pl.maxStamina) pl.stamina = pl.maxStamina; }
   /* spectators / proctors (real game NPCs, so they look like everyone else) */
   npc(def){ try{ const k = K(), g = this.game; if(!k || !k.npc || !g) return null; const q = k.npc(g, def); g.npcs.push(q); this.npcs.push(q); return q; }catch(e){ console.warn("[exams2] npc", e); return null; } }
-  model(ap, x, z, yaw, opt){ const m = model(ap, opt); if(!m) return null; m.root.position.set(x, gy(x, z), z); m.root.rotation.y = yaw || 0; this.add(m.root); this.models.push(m); return m; }
+  model(ap, x, z, yaw, opt){ const m = model(ap, opt); if(!m) return null; m.root.position.set(x, gy(x, z), z); m.root.rotation.y = yaw || 0; this.scene && this.scene.add(m.root); this.items.push(m.root); this.models.push(m); return m; }
   crowd(r, n, face){ try{ const c = new Crowd(this.cx, this.cz, r, n, face); this.crowds.push(c); return c; }catch(e){ console.warn("[exams2] crowd", e); return null; } }
   cheer(s){ for(const c of this.crowds) c.cheer(s); } gasp(){ for(const c of this.crowds) c.gasp(); } wave(s){ for(const c of this.crowds) c.wave && c.wave(s); }
   /* the rival as a real 3D fighter in their own look */
@@ -219,6 +281,7 @@ export class Arena {
   abort(why){ if(this.dead) return; const cb = this.abortCb; this.dispose(); try{ cb && cb(why); }catch(e){} }
   dispose(){
     if(this.dead) return; this.dead = true; for(const f of this.ticks) f(); this.ticks = [];
+    for(const f of this.solids) try{ f(); }catch(e){} this.solids = []; if(this.guarded){ this.guarded = false; guardFollow(false); }
     for(const f of this.foes.slice()) this.dropFoe(f);
     const g = this.game; for(const q of this.npcs){ try{ q.remove(); }catch(e){} if(g){ const i = g.npcs.indexOf(q); if(i >= 0) g.npcs.splice(i, 1); } }
     for(const c of this.crowds) c.dispose();
@@ -244,14 +307,14 @@ export function summons(api, p, kind){
   const ch = kind === "chunin";
   const gx = !ch && kind !== "academy" && api.rankSummons ? api.rankSummons(kind) : null;
   api.sfx("quest"); if(gx) api.toast(gx.toast, "good"); else api.toast(ch ? "🔔 War drums from the stadium: the Chunin Selection is calling…" : "🔔 The academy bell rings across the village…", "good");
-  const off = addTick(dt => {
+  const off = addTick(function sumTick(dt){
     t += dt; const w = h.userData.wings; const fl = Math.sin(t * (phase ? 6 : 14)) * .7; w[0].rotation.z = fl; w[1].rotation.z = -fl;
     const tx = pl.pos.x + .5, ty = pl.pos.y + 2.4, tz = pl.pos.z + .2;
     if(phase === 0){ const k = Math.min(1, t / 3.2), e = 1 - Math.pow(1 - k, 3); h.position.set(sx + (tx - sx) * e, sy + (ty - sy) * e + Math.sin(k * Math.PI) * 3, sz + (tz - sz) * e); h.lookAt && h.lookAt(tx, ty, tz);
       if(k >= 1){ phase = 1; t = 0; letter(); } }
     else if(phase === 1){ h.position.set(tx, ty + Math.sin(t * 3) * .08, tz); }
     else { out += dt; h.position.y += dt * 9; h.position.x += dt * 12; if(out > 3){ off(); disposeTree(h); } }
-  });
+  }, true);
   function letter(){
     const S = W.SL; const name = (p && p.name) || "recruit";
     const go = () => { phase = 2; travel(api); api.startAcademy(null); };

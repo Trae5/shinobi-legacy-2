@@ -5,7 +5,7 @@
    (diplomacy rounds, then stop an assassin), the Founder's Shade (a five-phase boss), then the inauguration.
    Built on ex_kit.js. Lazy-loaded by exams2.js.
    ============================================================ */
-import * as K from "./ex_kit.js?v=k1";
+import * as K from "./ex_kit.js?v=k2";
 const { clamp, c100, shuffle, first, dist } = K;
 let api = null, ar = null;
 const C = () => K.ctx;

@@ -1285,7 +1285,7 @@ export function play(ctx, done){
   const mods = { anim: W.__slA2 || null, eqm: null, bx: null, sus2: null };
   const pG3 = Promise.resolve().then(() => ctx.loadG3 ? ctx.loadG3() : null).then(g => g && g.loadEqm ? g.loadEqm() : null).then(m => { mods.eqm = m; }).catch(e => console.warn("intro2 swords", e));
   const pBx = Promise.resolve().then(() => ctx.loadBx ? ctx.loadBx() : null).then(m => { mods.bx = m && m.buildBx ? m : null; }).catch(e => console.warn("intro2 fox", e));
-  const pSus = (ctx.loadSus2 ? Promise.resolve().then(() => ctx.loadSus2()) : import(new URL("susanoo2.js" + (() => { try{ return new URL(import.meta.url).search; }catch(e){ return ""; } })(), import.meta.url).href))
+  const pSus = (W.__slSusanoo2 === false ? Promise.resolve(null) : ctx.loadSus2 ? Promise.resolve().then(() => ctx.loadSus2()) : import(new URL("susanoo2.js" + (() => { try{ return new URL(import.meta.url).search; }catch(e){ return ""; } })(), import.meta.url).href))
     .then(m => { if(m && m.build){ m.setDeps && m.setDeps({ T3: T, softDot: ctx.softDot }); mods.sus2 = m; } }).catch(e => console.warn("intro2 susanoo2", e));
   const wait = s => new Promise(r => setTimeout(r, s * 1000));
   let dir = null, raf = 0, last = 0, ended = false, finished = false, slowFrames = 0, quality = 1;

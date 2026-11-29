@@ -24,8 +24,8 @@ export function quietFree(x, z, r, zones){ zones = zones || (Array.isArray(W.__S
 export let api = null, ar = null, ctx = null;
 export const K = {};          // exam modules register their stage probes through ctx.probe
 
-export function inputOff(){ const s = SLg(); if(s && s.input){ if(ctx.inputPrev === undefined) ctx.inputPrev = s.input.enabled; s.input.enabled = false; try{ s.input.releaseLock && s.input.releaseLock(); }catch(e){} } }
-export function inputOn(){ const s = SLg(); if(s && s.input && ctx && ctx.inputPrev !== undefined){ s.input.enabled = ctx.inputPrev !== false; ctx.inputPrev = undefined; } }
+export function inputOff(){ api.lockInput ? api.lockInput(ctx) : null; }
+export function inputOn(){ api.unlockInput ? api.unlockInput(ctx) : null; }
 export const player = () => { const s = SLg(); return s && s.game && s.game.player; };
 export const game = () => { const s = SLg(); return s && s.game; };
 export const say = (who, text, kind) => api.toast((who ? who + ": " : "") + text, kind || "good");
@@ -292,6 +292,7 @@ async function promote(){
   const keys = graded(def), overall = api.overall(cur.scores, keys), grade = api.gradeOf(overall), mult = api.MULT[grade] || 1;
   const stages = {}; for(const k of keys) stages[k] = { s: cur.scores[k] | 0, g: cur.grades[k] || api.gradeOf(cur.scores[k]) };
   const titles = (def.titles && def.titles(grade, ctx)) || [];
+  try{ def.preGrant && def.preGrant(ctx); }catch(e){ console.warn("[exams2] preGrant", e); }
   const r = api.grant(p, def.to, { mult, grade, src: replay ? "exam2:replay" : "exam2:" + def.id, cosmeticTitles: titles });
   const prev = v.rec[def.recKey || def.id];
   const rec = { grade, score: overall, stages, at: Date.now(), replay: replay ? 1 : 0 };
@@ -306,7 +307,7 @@ async function promote(){
     def.stages.filter(s => !s.optional).forEach(s => rows.append(api.el("div", {}, s.icon + " " + s.name + " · " + stages[s.key].s), api.el("b", {}, api.gradeChip(stages[s.key].g))));
     const rew = r.paid ? "💰 " + r.ryo + " ryo · ✨ " + r.xp + " XP" + (mult > 1 ? " (grade " + grade + " ×" + mult + ")" : "") : "Replay: rank and rewards stay as they were.";
     api.card(replay ? "Replay results" : "Results", def.name, [api.el("div", { style: { display: "flex", gap: "16px", alignItems: "center" } }, api.gradeChip(grade, true), api.el("div", {}, api.el("p", { class: "ex2P" }, "Overall " + overall + "/100"), api.el("p", { class: "ex2P" }, rew),
-      r.titles && r.titles.length ? api.el("p", { class: "ex2P" }, "🏷 New title: " + r.titles.join(", ")) : null, newCos.length ? api.el("p", { class: "ex2P" }, "🎖 " + newCos.map(c => (api.COS[c] && api.COS[c].name) || c).join(", ")) : null)), rows],
+      r.titles && r.titles.length ? api.el("p", { class: "ex2P" }, "🏷 New title: " + r.titles.join(", ")) : null, api.perkLine ? api.el("p", { class: "ex2P", "data-ex2-perkline": String(def.to) }, api.perkLine(def.to, p) + (r.paid ? "" : " (already yours)")) : null, newCos.length ? api.el("p", { class: "ex2P" }, "🎖 " + newCos.map(c => (api.COS[c] && api.COS[c].name) || c).join(", ")) : null)), rows],
       [{ label: "To the ceremony ▸", id: "toCeremony", fn: res }], "");
   });
   try{ await def.ceremony({ grade, overall, r, replay, newCos }); }catch(e){ console.warn("[exams2] ceremony", e); }
@@ -323,7 +324,7 @@ export function end(){
   try{ ctx.arena && ctx.arena.dispose(); }catch(e){}
   try{ document.querySelectorAll(".ex2Meter,.ex2Touch,.ex2Pick,#ex2Hud,#ex2kVs,#ex2kAlly,#ex2kMeter,#ex2kNight,.ex2kOrders").forEach(n => n.remove()); }catch(e){}
   try{ const g = game(); g && g.cam && (g.cam.first = true); }catch(e){}
-  api.ST.busy = false; api.save();
+  api.ST.busy = false; try{ api.afterExam && api.afterExam(ctx); }catch(e){} api.save();
 }
 export function abort(why){
   if(!ctx || ctx.ended) return;

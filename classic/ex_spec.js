@@ -9,7 +9,7 @@
    Intel:   catch the liar · break the cipher · the double agent
    Built on ex_kit.js. Lazy-loaded by exams2.js.
    ============================================================ */
-import * as K from "./ex_kit.js?v=k1";
+import * as K from "./ex_kit.js?v=k2";
 const { clamp, c100, shuffle, first, dist } = K;
 let api = null, ar = null;
 const C = () => K.ctx;
@@ -293,7 +293,8 @@ export const DEF = {
   stages: [st(0), st(1), st(2)],
   intro, ceremony,
   titles: (g, ctx) => { const T = api.SPEC_TRACKS[ctx.cur.data.track]; return T ? [T.title] : []; },
-  afterPromote: ctx => { const v = ctx.v, t = ctx.cur.data.track; v.creds = Array.isArray(v.creds) ? v.creds : []; if(t && !v.creds.includes(t)) v.creds.push(t); if(!v.spec) v.spec = t; },
+  preGrant: ctx => { const v = ctx.v, t = ctx.cur.data.track; v.creds = Array.isArray(v.creds) ? v.creds : []; if(t && !v.creds.includes(t)) v.creds.push(t); if(!v.spec) v.spec = t; },
+  afterPromote: ctx => { const v = ctx.v, t = ctx.cur.data.track; v.creds = Array.isArray(v.creds) ? v.creds : []; if(t && !v.creds.includes(t)) v.creds.push(t); if(!v.spec) v.spec = t; try{ api.refreshStats && api.refreshStats(); }catch(e){} },
   recExtra: (rec, prev, ctx) => { rec.track = ctx.cur.data.track; }
 };
 export const _test = K._test;

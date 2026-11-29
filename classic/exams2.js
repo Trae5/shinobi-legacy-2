@@ -110,6 +110,7 @@ export function grant(p, to, opt){
   if(!xpDone) p.xp = (+p.xp || 0) + xp;
   for(const t of [b.title, ...(opt.titles || []), ...(opt.cosmeticTitles || [])]) if(addTitle(p, t)) titles.push(t);
   emit("rankup", { rank: ranks()[to].name });
+  try{ if(on()){ refreshStats(); const pt = perkText(rankPerk(to, perkTrack(p))); setTimeout(() => toast("🎖 New rank perk (" + ranks()[to].name + "): " + pt, "good"), 2500); } }catch(e){}
   return { paid: true, ryo, xp, titles };
 }
 
@@ -265,7 +266,7 @@ export const NEXT_NAMES = { 2: "The Chunin Selection", 3: "The Field Evaluation"
 export const ST = { busy: false, mod: null, arena: null, booted: false, summonedAt: 0, laterUntil: 0, lastPlayer: null };
 const modUrl = n => { try{ return new URL(n + new URL(import.meta.url).search, import.meta.url).href; }catch(e){ return "./" + n; } };
 let _ac = null, _ar = null, _ch = null;
-export function loadArena(){ return _ar || (_ar = import(modUrl("exams2_arena.js")).catch(e => { _ar = null; throw e; })); }
+export function loadArena(){ return _ar || (_ar = import(modUrl("exams2_arena.js")).then(m => { ST.arMod = m; return m; }).catch(e => { _ar = null; throw e; })); }
 export function loadChunin(){ return _ch || (_ch = import(modUrl("ex_chunin.js")).catch(e => { _ch = null; throw e; })); }
 export function loadAcademy(){ return _ac || (_ac = import(modUrl("ex_academy.js")).catch(e => { _ac = null; throw e; })); }
 
@@ -520,6 +521,46 @@ export function rankSummons(kind){
   return { toast: s.toast, kick: s.kick, title: s.title, body: [el("p", { class: "ex2P" }, "\u201c" + s.text + "\u201d"), el("p", { class: "ex2P mut" }, "\u2014 " + s.by)], go: kind === "anbu" ? "Follow the mask" : "Answer the summons", start: () => startRank(to) };
 }
 
+/* ---------- rank perks (up45): small, permanent, cumulative up to the highest rank passed ---------- */
+export const PERKS = { 1: { hp: 2 }, 2: { chakra: 2, stamRegen: 3 }, 3: { dmg: 2 }, 4: null, 5: { dmg: 2, crit: 1 }, 6: { hp: 3, chakra: 3, regen: 5 } };
+export const TRACK_PERKS = { sealing: { chakra: 3, chakraRegen: 5 }, weapons: { melee: 3, crit: 1 }, sensor: { crit: 2, speed: 2 }, medical: { hp: 3, hpRegenFlat: .4 }, intel: { jutsu: 2, armor: 2 }, general: { hp: 1, chakra: 1, dmg: 1 } };
+export const PERK_LABEL = { hp: "max HP", chakra: "max chakra", dmg: "damage", melee: "melee damage", jutsu: "jutsu damage", crit: "crit chance", speed: "move speed", regen: "HP & chakra regen", chakraRegen: "chakra regen", stamRegen: "stamina regen", armor: "damage reduction", hpRegenFlat: "HP regen" };
+const perkV2 = p => (p && p.exams && p.exams.v2 && typeof p.exams.v2 === "object") ? p.exams.v2 : {};      // read-only: never creates save data while stats are computed
+export function perkTrack(p){ const v = perkV2(p), cr = Array.isArray(v.creds) ? v.creds : []; if(v.perkTrack && cr.includes(v.perkTrack) && TRACK_PERKS[v.perkTrack]) return v.perkTrack; if(v.spec && TRACK_PERKS[v.spec]) return v.spec; return cr.find(t => TRACK_PERKS[t]) || "general"; }
+export function rankPerk(to, track){ return to === 4 ? Object.assign({}, TRACK_PERKS[track] || TRACK_PERKS.general) : Object.assign({}, PERKS[to] || {}); }
+export function perkPassed(p){ const ex = p && p.exams; return Math.max(0, Math.min(6, (ex && ex.passed) | 0)); }
+export function perkTotals(p, upTo){ const n = upTo === undefined ? perkPassed(p) : upTo, tr = perkTrack(p), m = {}; for(let i = 1; i <= n; i++){ const r = rankPerk(i, tr); for(const k in r) m[k] = Math.round(((m[k] || 0) + r[k]) * 100) / 100; } return m; }
+export function perkText(m){ const out = []; for(const k of Object.keys(PERK_LABEL)) if(m && m[k]) out.push(k === "hpRegenFlat" ? "+" + m[k] + " " + PERK_LABEL[k] + "/s" : "+" + m[k] + "% " + PERK_LABEL[k]); return out.join(" · ") || "none"; }
+export function perkLine(to, p){ return "🎖 " + ranks()[to].name + " perk: " + perkText(rankPerk(to, perkTrack(p))); }
+export function applyPerks(r, prof){
+  if(!r || !prof || !on() || inBleach()) return r;
+  const n = perkPassed(prof); if(!n) return r;
+  const m = perkTotals(prof, n), over = prof.over || {};
+  const mul = (key, pct, round) => { if(!pct || over[key] != null || !isFinite(r[key])) return; const v = r[key] * (1 + pct / 100); r[key] = round ? Math.round(v) : v; };
+  mul("maxHp", m.hp, true); mul("maxChakra", m.chakra, true);
+  mul("meleeMul", (m.dmg || 0) + (m.melee || 0)); mul("jutsuMul", (m.dmg || 0) + (m.jutsu || 0));
+  mul("hpRegen", m.regen); mul("chakraRegen", (m.regen || 0) + (m.chakraRegen || 0)); mul("staminaRegen", m.stamRegen); mul("speed", m.speed);
+  if(m.hpRegenFlat && over.hpRegen == null && isFinite(r.hpRegen)) r.hpRegen += m.hpRegenFlat;
+  if(m.crit && isFinite(r.crit)) r.crit += m.crit / 100;
+  if(m.armor && isFinite(r.armor)) r.armor = Math.min(.9, r.armor + m.armor / 100);
+  return r;
+}
+/* chain onto window.__SL2statMod (game.js calls it from the stat builder; marks.js assigns it). An accessor keeps
+   whatever marks.js (or anyone) assigns and always runs the perks after it, whatever the load order. */
+export function installStatHook(){
+  try{
+    const d = Object.getOwnPropertyDescriptor(W, "__SL2statMod"); if(d && d.get && d.get.__ex2) return true;
+    if(d && d.configurable === false) return false;
+    let inner = d ? (d.get ? d.get.call(W) : d.value) : undefined;
+    const wrapped = function(r, n){ let out; try{ if(typeof inner === "function") out = inner.apply(this, arguments); }catch(e){} try{ applyPerks(r, n); }catch(e){} return out; };
+    const get = () => wrapped; get.__ex2 = 1;
+    Object.defineProperty(W, "__SL2statMod", { configurable: true, enumerable: true, get, set: v => { if(v !== wrapped) inner = v; } });
+    return true;
+  }catch(e){ return false; }
+}
+export function refreshStats(){ try{ const s = SL(), pl = s && s.game && s.game.player; pl && pl.refreshStats && pl.refreshStats(false); }catch(e){} }
+export function setPerkTrack(p, t){ const v = ensureV2(p); if(!v || !(Array.isArray(v.creds) && v.creds.includes(t))) return false; v.perkTrack = t; save(); refreshStats(); return true; }
+
 /* ---------- Exams menu tab ---------- */
 export function menu(n, e, rerender){
   if(!on()) return false;
@@ -587,6 +628,17 @@ export function menu(n, e, rerender){
         onclick: () => { try{ n.closeMenu ? n.closeMenu() : SL().closeMenu(); }catch(_){} setTimeout(() => startRank(to), 60); } }, c.passed ? "Record" : cc ? "Resume" : "Begin")));
   }
   e.append(lad);
+  // rank perks
+  { const pn = perkPassed(p), sec = el("div", { class: "achSec", "data-ex2-perks": String(pn) }, el("h3", {}, "🎖 Rank perks"));
+    sec.append(el("div", { class: "achRow bnRow" + (pn ? " done" : "") }, el("span", { class: "achIco" }, "💪"), el("div", { class: "achMid" }, el("b", {}, pn ? "Now (" + R[pn].name + "): " + perkText(perkTotals(p, pn)) : "No rank perks yet"),
+      el("div", { class: "d" }, inBleach() ? "Perks rest while you're in Soul Society." : "Permanent and always on in the shinobi world. Each rank adds its own small boost."))));
+    if(pn < 6){ const nx = pn + 1; sec.append(el("div", { class: "achRow bnRow", "data-ex2-perk-next": String(nx) }, el("span", { class: "achIco" }, "⬆"), el("div", { class: "achMid" }, el("b", {}, "Next (" + R[nx].name + "): " + (nx === 4 ? "depends on your track" : perkText(rankPerk(nx)))),
+      nx === 4 ? el("div", { class: "d" }, Object.keys(SPEC_TRACKS).map(t => SPEC_TRACKS[t].icon + " " + SPEC_TRACKS[t].name + ": " + perkText(TRACK_PERKS[t])).join(" · ")) : null))); }
+    const cr = Array.isArray(v.creds) ? v.creds.filter(t => TRACK_PERKS[t]) : [];
+    if(pn >= 4 && cr.length > 1){ const cur = perkTrack(p), row = el("div", { class: "ex2Row" });
+      for(const t of cr) row.append(el("button", { class: "btn small" + (t === cur ? " primary" : ""), "data-ex2-perk": t, onclick: () => { setPerkTrack(p, t); rerender && rerender(); } }, SPEC_TRACKS[t].icon + " " + SPEC_TRACKS[t].name));
+      sec.append(el("div", { class: "d" }, "Active specialty (sets your Special Jonin perk):"), row); }
+    e.append(sec); }
   // rivals
   const rs = el("div", { class: "achSec" }, el("h3", {}, "⚔ Your rivals"));
   for(const rv of v.rivals){ const st = STYLES[rv.style], pe = PERS[rv.pers];
@@ -681,6 +733,53 @@ function wrapLethal(){
   w.__ex2 = 1; W.__SL2lethal = w;
 }
 
+/* ---------- input locks + safety net (up45) ----------
+   Exams freeze the player only through lockInput/unlockInput (one owner per running exam). Unlocking gives control back
+   unless something else (menu, intro, a game cinematic, Vex speaking, a dialog) holds it: then that system's own exit
+   restores it, and the safety net below re-checks every 3 s. The net only touches what the exams themselves left
+   behind (exam camera holds, exam keys, exam ticks, exam overlays, a lock the exams made), and only when no exam runs. */
+export const LOCK = { owners: new Set(), mine: false, pending: 0, hid: false, heals: 0 };
+export function otherLock(){
+  const s = SL(); if(!s) return true;
+  if(!s.playing || s.menuOpen || s.introActive || s.vexSpeaking || s.wheelOpen || s.realmOpen || s.bdPanel) return true;
+  if(s.cineActive && s.cine && !s.cine.__ex2) return true;
+  if(s.hud && s.hud.dialogOpen) return true; if(s.inside && s.inside.active) return true;
+  try{ if(typeof document !== "undefined" && document.querySelector(".modal.show, #creator, #adminGate, #acadIntro, body.realmTalk, body.introOn")) return true; }catch(e){}
+  return false;
+}
+export function lockInput(owner){ const s = SL(); if(!s || !s.input) return; LOCK.owners.add(owner || "x"); s.input.enabled = false; LOCK.mine = true; try{ s.input.releaseLock && s.input.releaseLock(); }catch(e){} }
+export function unlockInput(owner){
+  LOCK.owners.delete(owner || "x"); if(LOCK.owners.size) return;
+  const s = SL(); if(!s || !s.input) return;
+  if(!LOCK.mine && !LOCK.pending) return;
+  if(otherLock()){ LOCK.pending = now(); return; }
+  s.input.enabled = true; LOCK.mine = false; LOCK.pending = 0;
+}
+/* called by every exam's end(): whatever happened during the exam, control must come back */
+export function afterExam(owner){
+  if(owner) LOCK.owners.delete(owner);
+  const s = SL(); if(s && s.input && s.input.enabled === false) LOCK.pending = LOCK.pending || now();
+  unlockInput("__end");
+  try{ setTimeout(healLocks, 600); }catch(e){}
+}
+const ORPHANS = ".ex2Meter,.ex2Touch,.ex2Pick,#ex2Hud,#ex2kVs,#ex2kAlly,#ex2kMeter,#ex2kNight,.ex2kOrders,.ex2cNight,.ex2Bars,#ex2Say,.ex2Name,.ex2Ov.hud";
+export function healLocks(){
+  const s = SL(); if(!s || ST.busy) return 0;
+  let n = 0; const A = ST.arMod;
+  try{ if(A){ if((A.holdCount && A.holdCount()) || (s.cine && s.cine.__ex2)){ A.releaseCams(); n++; }
+      if(A.KEYS && (A.KEYS.grab || A.KEYS.held.size)){ A.resetKeys(); n++; }
+      if(A.clearTicks) n += A.clearTicks();
+      if(A.followGuarded && A.followGuarded() && !(ST.arena && !ST.arena.dead)){ A.unguardAll(); n++; } }
+    else if(s.cine && s.cine.__ex2){ s.cineActive = false; s.cine = null; n++; } }catch(e){}
+  try{ if(ST.arena && !ST.arena.dead){ ST.arena.dispose(); n++; } }catch(e){}
+  if(LOCK.owners.size){ LOCK.owners.clear(); n++; }
+  if((LOCK.mine || LOCK.pending) && s.input){ if(!otherLock()){ if(s.input.enabled === false){ s.input.enabled = true; n++; } LOCK.mine = false; LOCK.pending = 0; } }
+  if(LOCK.hid){ try{ const pl = s.game && s.game.player; if(pl && pl.model && pl.model.root && pl.model.root.visible === false){ pl.model.root.visible = true; n++; } }catch(e){} LOCK.hid = false; }
+  try{ if(typeof document !== "undefined"){ const o = document.querySelectorAll(ORPHANS); o.forEach(x => x.remove()); n += o.length; } }catch(e){}
+  if(n) LOCK.heals++;
+  return n;
+}
+
 /* ---------- boot ---------- */
 export const api = {
   VERSION, on, rankName, rankIdx, gatedIdx, levelRank, ensureV2, ensureLegacy, migrate, grant, gradeOf, overall, passes, PASS, MULT, clamp100,
@@ -688,7 +787,9 @@ export const api = {
   inBleach, TRIALS, TRIAL_KEYS, ACAD_KEYS, startAcademy, showRecord, menu, hudLine, blockLegacyStart, squadChunin, setHeadband, respawnModel,
   rivalLine, rivalFirst, recordResult, STYLES, PERS, VILLAGE_NAME, ST, kit: K, summonsDue, wrapLethal,
   CHUNIN, CH_KEYS, startChunin, showChuninRecord, chuninState, chuninDue, readyText, setVest, baseReward, loadChunin,
-  RANK_EXAMS, SPEC_TRACKS, COS, setCos, isNight, councilVotes, rankState, startRank, showRankRecord, rankDue, rankSummons, loadRank, ranks
+  RANK_EXAMS, SPEC_TRACKS, COS, setCos, isNight, councilVotes, rankState, startRank, showRankRecord, rankDue, rankSummons, loadRank, ranks,
+  PERKS, TRACK_PERKS, perkTrack, rankPerk, perkTotals, perkText, perkLine, applyPerks, installStatHook, refreshStats, setPerkTrack,
+  LOCK, lockInput, unlockInput, afterExam, healLocks, otherLock
 };
 export function boot(){
   if(ST.booted || !on()) return api;
@@ -697,7 +798,9 @@ export function boot(){
     k.B.on("playerReady", () => { try{ const p = profile(); if(p){ migrate(p); save(); } }catch(e){} ST.summonedAt = 0; setTimeout(trySummons, 14000); });
     k.B.on("levelup", () => { try{ const p = profile(); if(p){ const r = migrate(p); if(r.length) save(); } }catch(e){} });
   } }catch(e){}
-  wrapLethal();
+  wrapLethal(); if(installStatHook()) refreshStats();
   setInterval(() => { try{ wrapLethal(); trySummons(); }catch(e){} }, 20000);
+  healLocks(); setInterval(() => { try{ healLocks(); }catch(e){} }, 3000);
+  loadArena().catch(() => {});
   return api;
 }

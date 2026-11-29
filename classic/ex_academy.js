@@ -112,12 +112,12 @@ const LOOK = {
   hayate: { body: "male", hairstyle: "short", hair: "#3a2a1c", eyes: "#2b2b33", outfit: "#2b3a55", headband: "forehead", vest: 1 },
   mirei: { body: "female", hairstyle: "ponytail", hair: "#7a1e2a", eyes: "#2b2b33", outfit: "#3a5544", headband: "forehead" }
 };
-function inputOff(){ const s = SLg(); if(s && s.input){ if(ctx.inputPrev === undefined) ctx.inputPrev = s.input.enabled; s.input.enabled = false; try{ s.input.releaseLock && s.input.releaseLock(); }catch(e){} } }
-function inputOn(){ const s = SLg(); if(s && s.input && ctx.inputPrev !== undefined){ s.input.enabled = ctx.inputPrev !== false; ctx.inputPrev = undefined; } }
+function inputOff(){ api.lockInput ? api.lockInput(ctx) : null; }
+function inputOn(){ api.unlockInput ? api.unlockInput(ctx) : null; }
 const player = () => { const s = SLg(); return s && s.game && s.game.player; };
 const wait = ms => new Promise(r => { const t0 = performance.now(); let acc = 0; const off = ar.addTick(dt => { acc += dt * 1000; if(acc >= ms || performance.now() - t0 > ms * 6){ off(); r(); } }); });
 const say = (who, text) => api.toast((who ? who + ": " : "") + text, "good");
-function hidePlayer(h){ const pl = player(); if(pl && pl.model && pl.model.root) pl.model.root.visible = !h; }
+function hidePlayer(h){ const pl = player(); if(pl && pl.model && pl.model.root) pl.model.root.visible = !h; if(api.LOCK) api.LOCK.hid = !!h; }
 function hold(pl){ if(!pl) return; pl.vel && pl.vel.set && pl.vel.set(0, 0, 0); pl.vy = 0; if(pl.knock && pl.knock.set) pl.knock.set(0, 0, 0); }
 
 export function run(apiIn, arIn, opts){
@@ -639,7 +639,7 @@ function end(){
   try{ ctx.arena && ctx.arena.dispose(); }catch(e){}
   try{ document.querySelectorAll(".ex2Meter,.ex2Touch,.ex2Pick,#ex2Hud").forEach(n => n.remove()); }catch(e){}
   try{ const g = SLg() && SLg().game; g && g.cam && (g.cam.first = true); }catch(e){}
-  api.ST.busy = false; api.save();
+  api.ST.busy = false; try{ api.afterExam && api.afterExam(ctx); }catch(e){} api.save();
 }
 function abort(why){
   if(ctx.ended) return;
