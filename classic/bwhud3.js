@@ -247,10 +247,7 @@ var L={
   },tq_shunpo:{
     name:"Training: Flash Step",steps:["Flash Step 12 times"],xp:70,need:12,stat:"flash"
   },tq_kido:{
-    name:"Training: Kido",steps:["Hit enemies with Kido 6 times"],xp:90,need:6,stat:"kido"
-  }
-  
-},xt=["sr_entrance","sr_first_hollow","sr_whisper","sr_meditate","sr_name","sr_challenge","sr_shikai"],mt=["tq_parry","tq_shunpo","tq_kido"],N={
+    name:"Training: Kido",steps:["Hit enemies with Kido 6 times"],xp:90,need:6,stat:"kido"},sr_cull:{     name:"Cull the Reach",main:8,steps:["Purify 12 Hollows anywhere in the Soul Society"],xp:220,need:12   },sr_kidocorp:{     name:"Kido Corps Recommendation",main:9,steps:["Land 15 Kido hits on Hollows"],xp:260,need:15   },sr_boss:{     name:"The Rift Scar Menos",main:10,steps:["Find the Rift Scar, far south past the fields","Defeat the Abyssal Menos"],xp:500   }},xt=["sr_entrance","sr_first_hollow","sr_whisper","sr_meditate","sr_name","sr_challenge","sr_shikai","sr_cull","sr_kidocorp","sr_boss"],mt=["tq_parry","tq_shunpo","tq_kido"],N={
   academy_exam:"Academy combat exam",tq_parry:"Perfect Guard",tq_shunpo:"Flash Step",tq_kido:"Kido"
 };
 function B(o){
@@ -394,7 +391,7 @@ function et(o){
 }
 function ot(o,t,a,e,r){
   if(!o)return null;
-  if(o.sr_entrance&&!o.sr_entrance.done)return t?{
+  if(o.sr_boss&&!o.sr_boss.done&&o.sr_boss.step===0){let n=1e9,i=null;for(let l of a||[]){if(!l.boss)continue;let d=Math.hypot(l.x-e,l.z-r);d<n&&(n=d,i=l)}return i?{x:i.x,z:i.z,name:"Rift Scar"}:null}if(o.sr_entrance&&!o.sr_entrance.done)return t?{
     x:t.x,z:t.z,name:"Academy"
   }
   :null;
