@@ -1,6 +1,18 @@
 {
-  "version": "v1.169.0",
+  "version": "v1.170.0",
   "entries": [
+    {
+      "v": "v1.170.0",
+      "date": "Nov 30, 2026",
+      "items": [
+        "New Weapon Spirits: 6 partners who fight beside you and can turn into your weapon.",
+        "Kaen (Hibari Edge katana), Gonta (Bulwark Cleaver greatsword), Toma (Tidecaller Pike spear), Yoru (Gloamwake scythe), Mio (Galewisp Pair twin blades), Hokuto (Vigil Lantern Staff).",
+        "Start with the mission \"The Blade That Spoke\" to get your first partner. Your first Pact is free, then use Pact Seals.",
+        "Weapon forms have their own glowing edges and auras, and two-handed weapons are held with both hands.",
+        "Partner controls: Shift+Z/X/C/V/B and [ for partner commands, Shift+Q/E/F/T/R and ] for weapon form.",
+        "Partners work in multiplayer: other players see your partner and weapon form."
+      ]
+    },
     {
       "v": "v1.169.0",
       "date": "Nov 30, 2026",
