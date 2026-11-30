@@ -1,6 +1,18 @@
 {
-  "version": "v1.161.0",
+  "version": "v1.161.1",
   "entries": [
+    {
+      "v": "v1.161.1",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Weapon Wheel: hold [ (or middle mouse) to open a radial wheel of the weapons you own, aim at one and release to equip. Esc or right-click cancels",
+        "Settings: brand-new settings menu with search, Favourites (star any setting to pin it), clear sections and automatic saving",
+        "Village life: villagers keep walking around when you're nearby instead of stopping to stare, and only stop when you talk to them",
+        "Village life: new Ember Anvil forge with a working blacksmith, and the Haruka Ramen stall where villagers sit down to eat",
+        "Village life: villagers chat in pairs, kids play tag, a porter carries crates, an old man sweeps and shinobi spar at the training ground",
+        "Fixed jutsu icons not showing on the first load (again, with a stronger fix)"
+      ]
+    },
     {
       "v": "v1.161.0",
       "date": "Nov 30, 2026",
