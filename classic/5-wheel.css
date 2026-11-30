@@ -1,0 +1,83 @@
+/* wheel.css (up91): radial weapon wheel. Colours match the up79 HUD (hud2.css --h2*) and the up85 / up65 main menu
+   (--m3*): dark navy glass panels, thin chakra-blue lines, metallic silver-blue rims, the chosen section glowing in the
+   HUD's chakra blue. UI only; scoped to #ww91. Hidden (display:none) whenever the wheel is closed. */
+#ww91{--wwC:#5fd8ff;--wwLine:rgba(110,205,255,.6);--wwDim:rgba(110,205,255,.28);--wwBg:rgba(6,13,30,.8);--wwBg2:rgba(13,28,58,.9);
+  --wwBlue:#3b82ff;--wwHi:#a8d4ff;--wwGlow:rgba(59,130,255,.45);--wwTxt:#f2f6ff;--wwGold:#f1c75b;
+  --ws:min(92vw,92vh,720px);--wsd:min(92vw,92dvh,720px);
+  position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;flex-direction:column;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--wwTxt)}
+#ww91.show{display:flex}
+#ww91:not(.sticky):not(.touch){cursor:none}
+#ww91 .wwVeil{position:absolute;inset:0;background:radial-gradient(circle at center,rgba(6,13,30,.18),rgba(3,7,18,.62));
+  -webkit-backdrop-filter:blur(3px) saturate(.9);backdrop-filter:blur(3px) saturate(.9);opacity:0;transition:opacity .14s ease-out}
+#ww91.wwLo .wwVeil{-webkit-backdrop-filter:none;backdrop-filter:none;background:radial-gradient(circle at center,rgba(6,13,30,.28),rgba(3,7,18,.7))}
+#ww91.show .wwVeil{opacity:1}
+#ww91 .wwWrap{position:relative;flex:none;width:var(--ws);height:var(--ws);width:var(--wsd);height:var(--wsd);
+  transform:scale(.86);opacity:0;transition:transform .14s cubic-bezier(.2,.8,.2,1),opacity .14s ease-out}
+#ww91.show .wwWrap{transform:scale(1);opacity:1}
+#ww91.show.out .wwWrap{transform:scale(.9);opacity:0;transition-duration:.12s}
+#ww91.show.out .wwVeil{opacity:0;transition-duration:.12s}
+@media (prefers-reduced-motion:reduce){#ww91 .wwWrap,#ww91 .wwVeil{transition:none}#ww91 .wwWrap{transform:none}}
+#ww91 .wwSvg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#ww91 .wwBack{fill:rgba(3,8,20,.35)}
+#ww91 .wwRimO{fill:none;stroke:url(#wwMetal);stroke-width:7;filter:drop-shadow(0 0 6px rgba(40,170,255,.35))}
+#ww91 .wwRimT{fill:none;stroke:var(--wwDim);stroke-width:2;stroke-dasharray:2 11}
+#ww91 .wwSeg{fill:url(#wwSegG);stroke:var(--wwLine);stroke-width:2;transition:stroke .12s,opacity .12s}
+#ww91 .wwSeg.empty{opacity:.42;stroke:var(--wwDim);stroke-dasharray:6 6}
+#ww91 .wwSeg.on{stroke:var(--wwC)}
+#ww91 .wwTexL{pointer-events:none}
+#ww91 .wwTip{fill:url(#wwMetal);stroke:rgba(0,0,0,.5);stroke-width:1}
+#ww91 .wwHot{pointer-events:none;transition:opacity .1s}
+#ww91 .wwHot.off{opacity:0}
+#ww91 .wwHotGlow{fill:rgba(40,170,255,.55)}
+#ww91.wwLo .wwHotGlow{display:none}
+#ww91 .wwHotFill{fill:url(#wwHotG);stroke:var(--wwC);stroke-width:3}
+#ww91 .wwHotEdge{fill:var(--wwC);opacity:.95}
+#ww91 .wwHubRing{fill:none;stroke:url(#wwMetal);stroke-width:8}
+#ww91 .wwHub{fill:rgba(6,13,30,.92);stroke:var(--wwLine);stroke-width:2}
+#ww91 .wwHubIn{fill:none;stroke:var(--wwDim);stroke-width:1.5;stroke-dasharray:3 7}
+#ww91 .wwKnobC{fill:var(--wwC);stroke:#fff;stroke-width:2;opacity:.9;filter:drop-shadow(0 0 5px rgba(95,216,255,.9))}
+#ww91.sticky .wwKnob,#ww91.touch.sticky .wwKnob{display:none}
+/* section labels: icon, name (up to 2 lines, always readable), type */
+#ww91 .wwL{position:absolute;width:21%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.15em;text-align:center;pointer-events:none;
+  font-size:max(10.5px,calc(var(--ws) * .024));line-height:1.12;transition:transform .12s cubic-bezier(.2,.8,.2,1),color .12s}
+#ww91 .wwL b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:800;letter-spacing:.01em;color:#e6f2ff;
+  text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.8);max-width:100%;word-break:break-word}
+#ww91 .wwL small{font-size:.74em;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--wwHi);opacity:.85;text-shadow:0 1px 2px #000}
+#ww91 .wwL .wwIcB{width:2.3em;height:2.3em;display:flex;align-items:center;justify-content:center}
+#ww91 .wwIc{width:100%;height:100%;fill:#c9dcf0;filter:drop-shadow(0 1px 1px #000)}
+#ww91 .wwEmoji{font-style:normal;font-size:1.7em;line-height:1}
+#ww91 .wwL.empty b,#ww91 .wwL.empty small{opacity:0}
+#ww91 .wwL.empty .wwIcB:before{content:"";width:.7em;height:.7em;transform:rotate(45deg);border:1px solid var(--wwDim)}
+#ww91 .wwL.on{transform:translate(-50%,-50%) scale(1.08)}
+#ww91 .wwL.on b{color:#fff;text-shadow:0 0 8px rgba(95,216,255,.95),0 1px 2px #000}
+#ww91 .wwL.on .wwIc{fill:#fff;filter:drop-shadow(0 0 6px rgba(95,216,255,.95))}
+#ww91 .wwL.cur small:after{content:" \2022";color:var(--wwGold)}
+/* centre: highlighted weapon (live 3D turntable when available, else the icon) */
+#ww91 .wwCenter{position:absolute;left:50%;top:50%;width:31%;height:31%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;pointer-events:none;font-size:max(10px,calc(var(--ws) * .022))}
+#ww91 .wwPrev{display:none;width:48%;height:48%;max-width:160px;max-height:160px}
+#ww91 .wwCenter.live .wwPrev{display:block}
+#ww91 .wwCenter.live .wwBigB{display:none}
+#ww91 .wwBigB{width:38%;height:38%;display:flex;align-items:center;justify-content:center}
+#ww91 .wwBig{width:100%;height:100%;fill:var(--wwHi);filter:drop-shadow(0 0 8px rgba(59,130,255,.7))}
+#ww91 .wwCenter.sel .wwBig{fill:#fff;filter:drop-shadow(0 0 10px rgba(95,216,255,.95))}
+#ww91 .wwBigB .wwEmoji{font-size:3em}
+#ww91 .wwName{margin-top:.25em;max-width:100%;font-size:1.25em;font-weight:900;letter-spacing:.02em;color:#fff;text-shadow:0 0 10px rgba(80,200,255,.7),0 2px 0 #000;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#ww91 .wwType{font-size:.78em;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--wwHi)}
+#ww91 .wwEq{margin-top:.35em;font-style:normal;font-size:.72em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--wwGold);min-height:1.1em}
+#ww91 .wwCenter.sel .wwEq{color:var(--wwC)}
+#ww91 .wwPages{position:absolute;left:50%;top:calc(50% + 12.5%);transform:translateX(-50%);display:none;gap:6px}
+#ww91 .wwPages.show{display:flex}
+#ww91 .wwPages i{width:7px;height:7px;transform:rotate(45deg);border:1px solid var(--wwLine);background:rgba(6,13,30,.8)}
+#ww91 .wwPages i.on{background:var(--wwC);box-shadow:0 0 6px var(--wwC)}
+#ww91 .wwHint{position:relative;margin-top:10px;padding:5px 14px;border-radius:3px 12px 3px 12px;background:linear-gradient(160deg,var(--wwBg2),var(--wwBg));
+  border:1px solid var(--wwLine);box-shadow:0 0 12px rgba(40,170,255,.3);font-size:max(10.5px,min(13px,2.6vw));font-weight:700;color:#dff4ff;text-align:center;max-width:94vw;
+  opacity:0;transition:opacity .14s}
+#ww91.show .wwHint{opacity:1}
+#ww91.show.out .wwHint{opacity:0}
+@media (max-height:520px){#ww91 .wwHint{position:absolute;bottom:6px;margin:0}#ww91{--ws:min(92vw,86vh,720px);--wsd:min(92vw,86dvh,720px)}}
+@media (orientation:portrait) and (max-width:600px){#ww91 .wwL{width:23%;font-size:max(10px,calc(var(--ws) * .027))}}
+/* touch HUD button (sits with the Menu / Bag / Map buttons) */
+.wwTbtn .wwTic{width:1.15em;height:1.15em;fill:currentColor;vertical-align:middle}
