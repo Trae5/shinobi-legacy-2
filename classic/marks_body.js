@@ -33,7 +33,7 @@
    ============================================================ */
 const W = (typeof window !== "undefined") ? window : globalThis;
 const now = () => (W.performance && performance.now) ? performance.now() : Date.now();
-export const VER = "up66";
+export const VER = "up74";
 
 /* ---------- where each mark sits ---------- */
 // bone: which rig bone carries it. axis/out: the side of that bone it faces (out "side" = away from the body's centre line).
@@ -54,7 +54,11 @@ export const SPOTS = {
 export const LORE_SPOT = { crimson: "armL", void: "torso", verdant: "back", binding: "armR", kurogami: "head" };
 export const GRID = 9;            // vertices per side of the projected patch
 const EPS = .004, EPS2 = .007;    // lift off the surface (ink, glow), metres
-const INK = 0x16101c, INK_OP = .36, ON_OP = .94;
+const INK = 0x16101c, INK_OP = .82, ON_OP = .94;
+// up74: asleep marks were a faint dark ink (0x16101c at 36%) that vanished on dark outfits and skin. Asleep is now the
+// mark's own colour, darkened by INK_MIX toward the ink, at INK_OP: clearly visible, still plainly "not active".
+const INK_MIX = .45;
+function inkOf(T, color){ const c = new T.Color(color); return c.lerp(new T.Color(INK), INK_MIX); }
 
 export function spotOf(r){ const p = r && (r.part || LORE_SPOT[r.id]); return p || "torso"; }
 
@@ -116,11 +120,100 @@ const S = {
   remote: new Map(),         // rp -> { id, active, k, target, t, gone, V }
   tex: {},                   // mark id -> CanvasTexture (shared)
   sent: "", sentT: 0, mkLast: null, ck: null,
-  stats: { builds: 0, refits: 0, sends: 0 }
+  stats: { builds: 0, refits: 0, sends: 0, kitFills: 0, rays: 0 },
+  prev: null,                // { V, id, model } on the character card preview (window.__SL2chPrev)
+  kitErr: 0
 };
+/* ---------- up74: a full enough three.js kit ----------
+   The game hands modules a SMALL three.js kit (__SL2cctx().T3: Group, Mesh, Vector3, Color, a few geometries and
+   materials). It has no Box3, Matrix4, BufferGeometry, BufferAttribute, Raycaster or FrontSide, so up66's projection
+   threw on its first "new T.Box3()" every frame and no mark was ever drawn on a body in the real game (the tests gave
+   the module the whole of three.js, so they never saw it). kit() returns a copy of the game's kit with the missing
+   classes taken from objects the small kit can already make, plus a small ray caster. The game's own kit object is
+   never changed. marks.js's Kurogami seal uses it too (window.__SL2mkit). */
+const KITS = new WeakMap();
+const parentCtor = o => { const p = Object.getPrototypeOf(Object.getPrototypeOf(o)); return p && p.constructor; };
+function makeCaster(K){
+  const V3 = K.Vector3, M4 = K.Matrix4;
+  return class MarkCaster {
+    constructor(){ this.o = new V3(); this.d = new V3(); this.near = 0; this.far = Infinity; this.inv = new M4(); this.lo = new V3(); this.ld = new V3(); this.e = new V3(); this.a = new V3(); this.b = new V3(); this.c = new V3(); this.p = new V3(); }
+    set(o, d){ this.o.copy(o); this.d.copy(d).normalize(); }
+    intersectObjects(list, rec){ const out = []; for(const m of list || []) this.one(m, out, !!rec); out.sort((x, y) => x.distance - y.distance); return out; }
+    intersectObject(m, rec){ return this.intersectObjects([m], rec); }
+    one(m, out, rec){
+      if(rec && m && m.children) for(const c of m.children) this.one(c, out, true);
+      const g = m && m.isMesh && m.geometry, P = g && g.attributes && g.attributes.position; if(!P) return;
+      m.updateWorldMatrix && m.updateWorldMatrix(true, false);
+      this.inv.copy(m.matrixWorld).invert();
+      const lo = this.lo.copy(this.o).applyMatrix4(this.inv);
+      const ld = this.e.copy(this.o).add(this.d).applyMatrix4(this.inv).sub(lo);   // not normalised: t stays world distance
+      if(!g.boundingBox && g.computeBoundingBox) g.computeBoundingBox();
+      const bb = g.boundingBox; if(bb && !slab(lo, ld, bb, this.far)) return;
+      const mat = Array.isArray(m.material) ? m.material[0] : m.material, side = mat && mat.side != null ? mat.side : 0;
+      const I = g.index, n = I ? I.count : P.count; let best = Infinity;
+      const A = this.a, B = this.b, C = this.c;
+      for(let k = 0; k + 2 < n; k += 3){
+        const ia = I ? I.getX(k) : k, ib = I ? I.getX(k + 1) : k + 1, ic = I ? I.getX(k + 2) : k + 2;
+        A.set(P.getX(ia), P.getY(ia), P.getZ(ia)); B.set(P.getX(ib), P.getY(ib), P.getZ(ib)); C.set(P.getX(ic), P.getY(ic), P.getZ(ic));
+        const t = tri(lo, ld, A, B, C, side); if(t < best) best = t;
+      }
+      S.stats.rays++;
+      if(best < Infinity && best >= this.near && best <= this.far){ const pt = new V3().copy(lo).addScaledVector(ld, best).applyMatrix4(m.matrixWorld); out.push({ distance: best, point: pt, object: m }); }
+    }
+  };
+}
+function slab(o, d, b, far){
+  let t0 = 0, t1 = far;
+  for(const ax of ["x", "y", "z"]){
+    const lo = b.min[ax], hi = b.max[ax], oo = o[ax], dd = d[ax];
+    if(Math.abs(dd) < 1e-12){ if(oo < lo - 1e-6 || oo > hi + 1e-6) return false; continue; }
+    let a = (lo - oo) / dd, c = (hi - oo) / dd; if(a > c){ const s = a; a = c; c = s; }
+    if(a > t0) t0 = a; if(c < t1) t1 = c; if(t0 > t1 + 1e-9) return false;
+  }
+  return true;
+}
+// Moller-Trumbore; side 0 front faces only, 1 back faces only, 2 both (same as three.js's Raycaster)
+function tri(o, d, a, b, c, side){
+  const e1x = b.x - a.x, e1y = b.y - a.y, e1z = b.z - a.z, e2x = c.x - a.x, e2y = c.y - a.y, e2z = c.z - a.z;
+  const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+  const dn = d.x * nx + d.y * ny + d.z * nz;
+  if(Math.abs(dn) < 1e-14) return Infinity;
+  if(side === 0 && dn > 0) return Infinity; if(side === 1 && dn < 0) return Infinity;
+  const px = d.y * e2z - d.z * e2y, py = d.z * e2x - d.x * e2z, pz = d.x * e2y - d.y * e2x;
+  const det = e1x * px + e1y * py + e1z * pz, inv = 1 / det;
+  const tx = o.x - a.x, ty = o.y - a.y, tz = o.z - a.z;
+  const u = (tx * px + ty * py + tz * pz) * inv; if(u < -1e-7 || u > 1 + 1e-7) return Infinity;
+  const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+  const v = (d.x * qx + d.y * qy + d.z * qz) * inv; if(v < -1e-7 || u + v > 1 + 1e-7) return Infinity;
+  const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+  return t > 1e-9 ? t : Infinity;
+}
+export function kit(T){
+  if(!T || typeof T !== "object") return null;
+  if(T.Box3 && T.Matrix4 && T.BufferGeometry && T.BufferAttribute && T.Raycaster && T.FrontSide != null) return T;
+  const had = KITS.get(T); if(had) return had;
+  const K = Object.assign({}, T);
+  try{
+    if(!K.Matrix4 && K.Group) K.Matrix4 = new K.Group().matrixWorld.constructor;
+    const bg = K.BoxGeometry ? new K.BoxGeometry(1, 1, 1) : null;
+    if(bg){
+      if(!K.Box3){ bg.computeBoundingBox(); K.Box3 = bg.boundingBox.constructor; }
+      if(!K.BufferGeometry){ const C = parentCtor(bg); if(C && new C().isBufferGeometry) K.BufferGeometry = C; }
+      if(!K.BufferAttribute){ const C = parentCtor(bg.attributes.position); if(C && new C(new Uint16Array(3), 1).isBufferAttribute) K.BufferAttribute = C; }
+      bg.dispose && bg.dispose();
+    }
+    if(K.FrontSide == null) K.FrontSide = 0;
+    if(K.BackSide == null) K.BackSide = 1;
+    if(!K.Raycaster && K.Vector3 && K.Matrix4) K.Raycaster = makeCaster(K);
+    S.stats.kitFills++;
+  }catch(e){ if(!S.kitErr){ S.kitErr = 1; console.warn("marks kit", e); } }
+  if(!(K.Box3 && K.Matrix4 && K.BufferGeometry && K.BufferAttribute)) return null;
+  KITS.set(T, K); return K;
+}
+try{ W.__SL2mkit = kit; }catch(e){}
 function SL(){ return W.SL || null; }
 function marks(){ const M = S.M || W.__SL2marks || null; return M && M.api ? M : null; }
-function T3(){ try{ const c = W.__SL2cctx && W.__SL2cctx(); return c && c.T3 || null; }catch(e){ return null; } }
+function T3(){ try{ const c = W.__SL2cctx && W.__SL2cctx(); return kit(c && c.T3 || null); }catch(e){ return null; } }
 function bus(){ try{ const c = W.__SL2cctx && W.__SL2cctx(); return c && c.bus || null; }catch(e){ return null; } }
 function lite(){ try{ const s = SL(), st = s && s.settings, g = s && s.game; return !!(s && s.isTouch) || !!(st && (st.quality === "low" || st.lowGfx)) || !!(g && g.quality === "low"); }catch(e){ return false; } }
 function bleach(){ try{ return !!(W.document && document.body && document.body.classList && document.body.classList.contains("bwOn")); }catch(e){ return false; } }
@@ -256,14 +349,14 @@ export function build(r, model){
   try{
     const tx = texFor(r);
     const geo = (arr, half) => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(arr, 3)); const u = new Float32Array(pr.uv.length); uvHalf(u, pr.uv, half, 1); g.setAttribute("uv", new T.BufferAttribute(u, 2)); g.setIndex(new T.BufferAttribute(pr.index.slice(), 1)); g.computeBoundingSphere(); return g; };
-    const mo = { transparent: true, depthWrite: false, opacity: INK_OP, color: INK, side: T.FrontSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
+    const mo = { transparent: true, depthWrite: false, opacity: INK_OP, color: inkOf(T, r.color), side: T.FrontSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
     if(tx) mo.map = tx;
     const ink = new T.Mesh(geo(pr.pos, 0), new T.MeshBasicMaterial(mo)); ink.name = "mbInk"; ink.renderOrder = 3; ink.frustumCulled = false;
     const go = { transparent: true, depthWrite: false, opacity: 0, color: r.color, side: T.FrontSide, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 };
     if(tx) go.map = tx;
     const glow = new T.Mesh(geo(pr.pos2, 1), new T.MeshBasicMaterial(go)); glow.name = "mbGlow"; glow.renderOrder = 4; glow.frustumCulled = false; glow.visible = false;
     pr.bone.add(ink); pr.bone.add(glow); V.ink = ink; V.glow = glow; V.objs.push(ink, glow);
-    V.uvSrc = pr.uv; V.inkC = new T.Color(INK); V.onC = new T.Color(r.color); V.tmpC = new T.Color();
+    V.uvSrc = pr.uv; V.inkC = inkOf(T, r.color); V.onC = new T.Color(r.color); V.tmpC = new T.Color();
     S.stats.builds++;
   }catch(e){ console.warn("mark body", e); dispose(V); return null; }
   return V;
@@ -396,10 +489,28 @@ function tickRemote(M, dt){
 }
 function clearAll(){ if(S.local){ dispose(S.local.V); S.local = null; } for(const R of S.remote.values()) dispose(R.V); S.remote.clear(); }
 
+/* ---------- up74: the character card preview (game.js exposes it as window.__SL2chPrev) ---------- */
+// the 3D character on the menu / pause character card shows the equipped mark too (asleep ink, same spot)
+function prevWant(M){
+  const P = W.__SL2chPrev, m = P && P.m;
+  if(!m || !m.root || !m.parts || (P.cv && P.cv.isConnected === false) || bleach()) return null;
+  let id = null; try{ const prof = SL() && SL().profile; id = prof && M.equipped ? M.equipped(prof) : null; }catch(e){ id = null; }
+  const r = id && byId(M, id); return r && !r.owner ? { r, model: m } : null;
+}
+function tickPreview(M, dt){
+  let want = null; try{ want = prevWant(M); }catch(e){ want = null; }
+  const L = S.prev;
+  if(!want){ if(L){ dispose(L.V); S.prev = null; } return; }
+  if(L && (L.id !== want.r.id || L.model !== want.model || !L.V || !L.V.ink)){ dispose(L.V); S.prev = null; }
+  if(!S.prev){ const V = build(want.r, want.model); if(!V) return; S.prev = { V, id: want.r.id, model: want.model }; }
+  step(S.prev.V, dt, 0, "idle");
+}
+
 /* ---------- per frame ---------- */
 export function tick(t){
   const dt = Math.min(.05, (t - S.lastT) / 1000 || .016); S.lastT = t;
   const M = marks(), s = SL();
+  if(M) tickPreview(M, dt);
   if(!M || !s || !s.playing || !s.game || !s.game.scene || bleach() || s.realmOpen){ clearAll(); return; }
   hideFlat(M);
   tickLocal(M, dt);
@@ -486,5 +597,5 @@ export function boot(){
   wait();
 }
 export const api = { VER, SPOTS, spotOf, partLabel, decorateCatalog, S };
-export const __test = { S, project, build, step, refit, dispose, onRemote, tickSend, wrapRemote, tick, shownLocal, surfaces, boneOf, uvHalf, paintDiagram, paintAtlas, texFor, setM(M){ S.M = M; }, reset(){ clearAll(); S.sent = ""; S.sentT = 0; S.mkLast = null; S.tex = {}; } };
+export const __test = { S, kit, tickPreview, project, build, step, refit, dispose, onRemote, tickSend, wrapRemote, tick, shownLocal, surfaces, boneOf, uvHalf, paintDiagram, paintAtlas, texFor, setM(M){ S.M = M; }, reset(){ clearAll(); if(S.prev){ dispose(S.prev.V); S.prev = null; } S.sent = ""; S.sentT = 0; S.mkLast = null; S.tex = {}; } };
 if(typeof window !== "undefined" && !W.__mbNoBoot) boot();

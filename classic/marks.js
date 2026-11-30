@@ -448,7 +448,7 @@ const PARTS = {
   torso: { p: ["torso"], pos: [0, .34, .15], rot: [0, 0, 0], size: .26 },
   back: { p: ["torso"], pos: [0, .32, -.15], rot: [0, Math.PI, 0], size: .34 }
 };
-function T3(){ const c = ctxC(); return c && c.T3 || null; }
+function T3(){ const c = ctxC(), t = c && c.T3 || null; try{ return t && W.__SL2mkit ? (W.__SL2mkit(t) || t) : t; }catch(e){ return t; } }   // up74: marks_body.js fills in the classes the game kit lacks (Box3, Matrix4, BufferGeometry, Raycaster)
 function drawMark(r, k){
   if(!W.document || !document.createElement) return null;
   const cv = document.createElement("canvas"); cv.width = cv.height = 128;

@@ -1,5 +1,6 @@
-/* codes.css (up73) - Redeem Code window + main-menu entry. Dark premium, matches the m3 main menu. */
-.rcModal{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;background:rgba(4,4,8,.72);backdrop-filter:blur(3px);padding:12px;box-sizing:border-box}
+/* codes.css (up73, up74) - Redeem Code window + main-menu entry. Dark premium, matches the m3 main menu.
+   up74: the window takes clicks itself (pointer-events:auto) and lives on <body>, never under #ui (pointer-events:none). */
+.rcModal{position:fixed;inset:0;z-index:9000;display:none;pointer-events:auto;align-items:center;justify-content:center;background:rgba(4,4,8,.72);backdrop-filter:blur(3px);padding:12px;box-sizing:border-box}
 .rcModal.show{display:flex}
 .rcCard{width:min(520px,100%);max-height:min(88vh,760px);overflow:auto;background:linear-gradient(180deg,#17131c,#0d0b10);border:1px solid #5b2430;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 0 1px rgba(255,190,90,.08) inset;color:#f2e9dc;padding:16px 16px 18px;font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;box-sizing:border-box}
 .rcCard header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
@@ -40,3 +41,9 @@
 .rcChip.show{display:inline-flex;align-items:center}
 .rcChip.corner{top:10px;right:10px}
 @media (max-width:480px){.rcCard{padding:14px 12px}.rcGo{min-width:88px;padding:0 12px}#rcInput{font-size:15px}}
+.rcModal *{pointer-events:auto}
+#rcInput{-webkit-user-select:text;user-select:text;touch-action:manipulation}
+.rcX{min-width:40px;min-height:40px;border-radius:10px;position:relative;z-index:1}
+.rcX:hover,.rcX:focus-visible{background:rgba(255,255,255,.08);color:#fff}
+/* up74: the page body is user-select:none (game screen); text boxes must stay selectable or Safari / iOS will not let you type */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]),textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text}

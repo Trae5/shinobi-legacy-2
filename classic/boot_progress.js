@@ -4,7 +4,13 @@
    plus a small share for game.js building the world. In-flight files are estimated from the measured download speed.
    The shown value only goes up, eases smoothly, stops at 97% at most and reaches 100% only when #loading is removed.
    Without PerformanceObserver it polls W.performance.getEntriesByType, and without that it runs on milestones only
-   (page parsed, window load, game.js requested, #loading removed). */
+   (page parsed, window load, game.js requested, #loading removed).
+   up74: the screen stays up for a minimum time (MIN_MS, 7 s from the page opening; window.SL_BOOT_MIN_MS changes it).
+   The bar fills smoothly over that time and never runs ahead of the real loading, so a slow load still waits for the
+   game. game.js now hands the end of the screen to window.__slBootDone() instead of removing #loading itself: the bar
+   eases from where it is to 100% at the minimum time (or right away when loading took longer), the screen fades out
+   (.slbOut, 450 ms) and is then removed. While it holds, clicks and keys don't reach the menu behind it. Rotating tip
+   lines sit under the bar. If this file never runs, game.js removes #loading at once exactly as before. */
 (function(){
   'use strict';
   var W=window,D=document;
@@ -14,6 +20,12 @@
   /* END SIZES */
   var INIT_SHARE=0.1,CAP=97,DEF_W=20000;
   var cfg=W.__slBootProgCfg||{};
+  var MIN_MS=(function(){var v=cfg.minMs!=null?cfg.minMs:W.SL_BOOT_MIN_MS;v=Number(v);return isFinite(v)&&v>=0?Math.min(20000,v):7000})();
+  var OUT_MS=450,TIP_MS=2800;
+  var TIPS=['Tip: new reward codes show up in the Update Log.','Tip: redeem codes with the \ud83c\udf81 button on the main menu.',
+    'Five hidden villages. One legacy.','Train hard. Every mission makes you stronger.','Tip: link a cloud save to keep your shinobi safe.',
+    'Your village. Your power. Your legacy.','Tip: clan scrolls and rerolls can change your destiny.','Stay sharp, shinobi. The world is almost ready.'];
+  var readyAt=0,endAt=0,holdFrom=0,holding=false,faded=false,tipEl=null,tipI=-1,tipT=0;
   var now=cfg.now||function(){return (W.performance&&W.performance.now)?W.performance.now():Date.now()};
   var raf=cfg.raf||W.requestAnimationFrame||function(f){return setTimeout(function(){f(now())},50)};
   var items={},order=[],T0=now(),shown=0,stage='',finished=false,stopped=false,L=null,els=null,gameAsked=false,last=T0,initT=0,lastFl=-1;
@@ -118,13 +130,59 @@
     if(!items['api:status'].done&&gameScript())finish('api:status',0,false);
     if(gameScript()){gameAsked=true;start('game.js')}
     var c=compute(t),dt=Math.max(0,Math.min(250,t-last));last=t;
+    if(holding){holdTick(t);return}
+    c.p=Math.min(c.p,timeCap(t));
     if(c.p>shown){var gap=c.p-shown,step=rm?gap:Math.max(gap*(1-Math.exp(-dt/90)),Math.min(gap,dt*0.15));shown=Math.min(CAP,shown+step)}
     var s=pickStage(c);
     var fl=Math.floor(shown);if(fl!==lastFl||s!==stage||!rm){paint(L,shown,s!==stage?s:null);stage=s;lastFl=fl}
     raf(tick);
   }
+  /* up74: the bar may not run ahead of the minimum time; eases out so it still moves near the end */
+  function timeCap(t){if(!(MIN_MS>0))return CAP;var x=Math.max(0,Math.min(1,t/MIN_MS));return CAP*(1-Math.pow(1-x,1.35))}
+  function ease(k){k=Math.max(0,Math.min(1,k));return k*k*(3-2*k)}
+  function holdTick(t){
+    if(finished||stopped)return;
+    var span=Math.max(1,endAt-readyAt),k=Math.min(1,(t-readyAt)/span);
+    var v=rm?(k>=1?100:Math.max(shown,holdFrom)):holdFrom+(100-holdFrom)*ease(k);if(v>shown)shown=Math.min(100,v);
+    var s=k>=1?'Ready':'Almost ready\u2026';paint(L,shown,s!==stage?s:null);stage=s;
+    if(t>=endAt){finish2();return}
+    raf(holdTick);
+  }
+  function blockKey(e){if(!holding||faded)return;try{if(e.key==='F5'||e.key==='F12'||e.ctrlKey||e.metaKey)return;e.preventDefault();e.stopImmediatePropagation();e.stopPropagation()}catch(x){}}
+  function unhookKeys(){try{W.removeEventListener('keydown',blockKey,true);W.removeEventListener('keyup',blockKey,true)}catch(e){}}
+  /* game.js calls this where it used to remove #loading. true = this script ends the screen; false = game.js removes it */
+  function ready(){
+    try{
+      if(finished||stopped||holding||!L||!L.isConnected||!L.parentNode)return false;
+      var t=now();readyAt=t;holdFrom=shown;holding=true;
+      endAt=Math.max(MIN_MS,t+(rm?0:420));
+      L.classList.add('slbHold');L.setAttribute('aria-busy','true');
+      try{W.addEventListener('keydown',blockKey,true);W.addEventListener('keyup',blockKey,true)}catch(e){}
+      setTimeout(function(){finish2()},Math.max(0,endAt-t)+30);   /* also when the tab is hidden and frames stop */
+      setTimeout(function(){remove()},Math.max(0,endAt-t)+OUT_MS+4000);   /* never stays up for good */
+      raf(holdTick);return true;
+    }catch(e){holding=false;return false}
+  }
+  function finish2(){
+    if(faded||finished)return;faded=true;shown=100;
+    try{paint(L,100,'Ready');stage='Ready';L.classList.add('slbOut')}catch(e){}
+    setTimeout(function(){remove()},rm?120:OUT_MS);
+  }
+  function remove(){unhookKeys();if(tipT)clearTimeout(tipT);try{if(L&&L.parentNode)L.parentNode.removeChild(L)}catch(e){}if(L&&!L.isConnected)done()}
+  function tips(){
+    try{
+      if(!L||!D.createElement||!L.querySelector)return;var pb=L.querySelector('.slbProg');if(!pb||!pb.parentNode)return;
+      tipEl=D.createElement('p');tipEl.className='slbTip';tipEl.setAttribute('aria-live','off');
+      if(pb.nextSibling)pb.parentNode.insertBefore(tipEl,pb.nextSibling);else pb.parentNode.appendChild(tipEl);
+      tipI=Math.floor(Math.random()*TIPS.length)-1;
+      var next=function(){if(finished||stopped||!tipEl)return;tipI=(tipI+1)%TIPS.length;tipEl.textContent=TIPS[tipI];
+        tipEl.classList.remove('on');void tipEl.offsetWidth;tipEl.classList.add('on');tipT=setTimeout(next,TIP_MS)};
+      tipT=setTimeout(next,900);
+    }catch(e){}
+  }
   function done(){
-    if(finished)return;finished=true;var from=shown;shown=100;
+    if(finished)return;finished=true;var from=shown;shown=100;holding=false;unhookKeys();if(tipT)clearTimeout(tipT);
+    if(faded)return;   /* up74: this script already faded the screen out itself, no copy needed */
     try{if(po)po.disconnect()}catch(e){}
     paint(L,100,'Ready');
     /* boot_logo.js shows a 300 ms fade copy (#slBootFade): sweep its bar from where it was to 100% */
@@ -158,9 +216,10 @@
     if(D.readyState==='complete')onLoadEvt();else W.addEventListener('load',onLoadEvt);
     if(W.MutationObserver&&L.parentNode)new W.MutationObserver(function(){if(!L.isConnected)done()}).observe(L.parentNode,{childList:true});
     if(W.MutationObserver&&D.body)new W.MutationObserver(function(){if(gameScript()){gameAsked=true;start('game.js');if(!items['api:status'].done)finish('api:status',0,false)}}).observe(D.body,{childList:true});
+    W.__slBootDone=ready;tips();
     paint(L,0,'Loading game files\u2026');stage='Loading game files\u2026';last=now();raf(tick);
   }
-  W.__slBootProg={state:function(){return {shown:shown,stage:stage,finished:finished,stopped:stopped,items:items,speed:speed()}},tick:tick,done:done};
+  W.__slBootProg={state:function(){return {shown:shown,stage:stage,finished:finished,stopped:stopped,items:items,speed:speed(),holding:holding,faded:faded,readyAt:readyAt,endAt:endAt,min:MIN_MS,tip:tipEl?tipEl.textContent:''}},tick:tick,done:done,ready:ready,timeCap:timeCap,TIPS:TIPS};
   /* start as soon as #loading and SL_BUILD exist (this file is async), scan again once the page is parsed */
   function tryBoot(){try{if(booted)return;var l=D.getElementById('loading');if(l&&l.querySelector('.slbProg .slbPct')&&(W.SL_BUILD||D.readyState!=='loading'))boot();else if(D.readyState==='loading')setTimeout(tryBoot,15)}catch(e){}}
   try{D.addEventListener('DOMContentLoaded',function(){if(!booted)boot();else if(!finished)scan()});tryBoot()}catch(e){}

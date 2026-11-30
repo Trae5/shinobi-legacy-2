@@ -255,6 +255,9 @@ export function refresh() {
 }
 let idleSince = 0;
 function autoTick() {
+  // up74: no intro / sneak peek plays by itself on the menu any more (window.SL_PEEK_AUTO = true brings the old first-visit
+  // auto-play back). The Watch sneak peek buttons, the owner's "play for everyone" and the owner preview are unchanged.
+  if (W.SL_PEEK_AUTO !== true) { idleSince = 0; return; }
   if (S.teaser || lsGet(LS_SEEN) === "1") { idleSince = 0; return; }
   const s = SL(); const nav = W.navigator || globalThis.navigator;
   const ok = menuUp() && !inBleach() && !(nav && nav.webdriver) && !(s && s.settings && s.settings.intro === "off") && !q("#intro") && !q("#rkCine") && !q(".modal.show") && !S.picker && !q("#slStoryPick") && !q(".adConfirm");

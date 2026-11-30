@@ -10,7 +10,7 @@
    - Identity is the same as the Shinobi Token wallet (up70): your cloud save when this device is linked, else a device
      wallet (localStorage sl_eco_w). No passwords or secrets are stored here. */
 import { RC_REG, TYPES, norm, CODE_RE, msgFor, MSG, rewardText, rewardIcon, rewardsText, fmtDate, fmtN, validatePublic } from "./codes_core.js?v=up73";
-export const VERSION = "codes73.1";
+export const VERSION = "codes74.1";
 const W = typeof window !== "undefined" ? window : globalThis;
 const D = () => W.document || globalThis.document;
 const LS_W = "sl_eco_w";
@@ -168,7 +168,7 @@ export async function redeem(input) {
 const CSS_ID = "rcCss";
 function css() {
   const d = D(); if (!d || d.getElementById(CSS_ID)) return;
-  const l = d.createElement("link"); l.id = CSS_ID; l.rel = "stylesheet"; l.href = new URL("codes.css?v=up73", import.meta.url).href; (d.head || d.body).append(l);
+  const l = d.createElement("link"); l.id = CSS_ID; l.rel = "stylesheet"; l.href = new URL("codes.css?v=up74", import.meta.url).href; (d.head || d.body).append(l);
 }
 function el(tag, attrs, ...kids) {
   const e = D().createElement(tag);
@@ -187,21 +187,43 @@ export function open(prefill) {
   setTimeout(() => { try { inp.focus(); } catch (e) {} }, 50);
   refreshMe(true); refreshPublic(true); sfx();
 }
-export function close() { if (!modal) return; modal.classList.remove("show"); S.open = false; }
+export function close() {
+  if (!modal) return; modal.classList.remove("show"); S.open = false;
+  try { const d = D(); if (inp && d && d.activeElement === inp) inp.blur(); } catch (e) {}
+}
+// up74: keys while the window is open. Inside the window every key stays in the window (the game never sees WASD,
+// Backquote, Tab... while you type); Escape closes from anywhere. If focus slipped out of the window (onto the page),
+// keys are kept from the hidden menu / game and a typed character puts the cursor back in the code box.
+export function onWinKey(e) {
+  if (!S.open || !modal || !e) return;
+  const t = e.target, inside = !!(t && typeof modal.contains === "function" && modal.contains(t));
+  if (e.type === "keydown" && (e.key === "Escape" || e.code === "Escape")) { e.preventDefault && e.preventDefault(); e.stopImmediatePropagation && e.stopImmediatePropagation(); e.stopPropagation && e.stopPropagation(); close(); return; }
+  if (inside) return;   // the window's own handlers run (and stop the event there)
+  const tag = t && t.tagName || ""; if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (t && t.isContentEditable)) return;   // some other box (owner panel...) keeps its keys
+  e.stopImmediatePropagation && e.stopImmediatePropagation(); e.stopPropagation && e.stopPropagation();
+  if (e.type === "keydown" && inp && !e.ctrlKey && !e.metaKey && !e.altKey && typeof e.key === "string" && e.key.length === 1) { try { inp.focus(); } catch (x) {} }
+}
+const keepKeys = (e) => { e.stopPropagation(); };
 function build() {
-  inp = el("input", { id: "rcInput", type: "text", maxlength: "40", placeholder: "ENTER CODE", autocomplete: "off", autocapitalize: "characters", autocorrect: "off", spellcheck: "false", "aria-label": "Reward code",
-    onkeydown: (e) => { e.stopPropagation(); if (e.key === "Enter") go(); if (e.key === "Escape") close(); }, onkeyup: (e) => e.stopPropagation(), oninput: () => { S.msg = null; S.got = null; render(); } });
+  // up74: not a login / address field: no autofill or saved-entry suggestions (Chrome offered the email here)
+  inp = el("input", { id: "rcInput", name: "sl-reward-code-" + rnd().slice(0, 6), type: "text", inputmode: "text", enterkeyhint: "go", maxlength: "40", placeholder: "ENTER CODE",
+    autocomplete: "off", "aria-autocomplete": "none", autocapitalize: "characters", autocorrect: "off", spellcheck: "false", "data-lpignore": "true", "data-1p-ignore": "true", "data-form-type": "other", "aria-label": "Reward code",
+    onkeydown: (e) => { e.stopPropagation(); if (e.key === "Enter" && !e.isComposing) { e.preventDefault && e.preventDefault(); go(); } else if (e.key === "Escape") { e.preventDefault && e.preventDefault(); close(); } },
+    onkeyup: keepKeys, onkeypress: keepKeys, oninput: () => { S.msg = null; S.got = null; render(); } });
   const btn = el("button", { id: "rcGo", class: "rcGo", type: "button", onclick: () => go() }, "REDEEM");
-  modal = el("div", { id: "rcModal", class: "rcModal", role: "dialog", "aria-modal": "true", "aria-label": "Redeem code", onclick: (e) => { if (e.target === modal) close(); } },
+  modal = el("div", { id: "rcModal", class: "rcModal", role: "dialog", "aria-modal": "true", "aria-label": "Redeem code", onclick: (e) => { if (e.target === modal) close(); },
+    onkeydown: (e) => { if (e.key === "Escape") { e.preventDefault && e.preventDefault(); close(); } e.stopPropagation(); }, onkeyup: keepKeys, onkeypress: keepKeys },
     el("div", { class: "rcCard" },
-      el("header", {}, el("div", { class: "rcSeal" }, "🎁"), el("div", {}, el("b", {}, "REDEEM CODE"), el("small", {}, "Enter a reward code to claim free rewards")), el("button", { class: "rcX", type: "button", "aria-label": "Close", onclick: () => close() }, "×")),
+      el("header", {}, el("div", { class: "rcSeal" }, "🎁"), el("div", {}, el("b", {}, "REDEEM CODE"), el("small", {}, "Enter a reward code to claim free rewards")), el("button", { id: "rcClose", class: "rcX", type: "button", "aria-label": "Close", title: "Close", onclick: (e) => { e && e.stopPropagation && e.stopPropagation(); close(); } }, "×")),
       el("div", { class: "rcRow" }, inp, btn),
       el("div", { id: "rcPrev", class: "rcPrev" }),
       el("div", { id: "rcMsg", class: "rcMsg", role: "status", "aria-live": "polite" }),
       el("div", { id: "rcGot", class: "rcGot" }),
       el("h4", {}, "Active codes"), el("div", { id: "rcActive", class: "rcList" }),
       el("h4", {}, "Recently redeemed"), el("div", { id: "rcMine", class: "rcList" })));
-  (D().getElementById("ui") || D().body).append(modal);
+  // up74: on <body>, not inside #ui. #ui is pointer-events:none (only its .screen / .modal children take clicks), so inside
+  // it every click went through the window to the menu behind it: the X did nothing and clicking the box took focus away.
+  (D().body || D().getElementById("ui")).append(modal);
 }
 async function go() {
   if (S.busy) return;
@@ -256,8 +278,9 @@ export function mount() {
 }
 export function boot() {
   if (W.SLCodes && W.SLCodes.VERSION) return W.SLCodes;
-  const api = { VERSION, open, close, redeem, refreshMe, refreshPublic, applyPending, state: S };
+  const api = { VERSION, open, close, onWinKey, redeem, refreshMe, refreshPublic, applyPending, state: S };
   W.SLCodes = api;
+  try { if (W.addEventListener) for (const k of ["keydown", "keyup", "keypress"]) W.addEventListener(k, onWinKey, true); } catch (e) {}
   if (D()) {
     let t = 0; const tick = () => { try { mount(); } catch (e) {} };
     setInterval(tick, 1500); W.addEventListener && W.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(tick, 150); });

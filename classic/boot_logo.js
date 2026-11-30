@@ -1,6 +1,7 @@
 /* up64: boot logo helper. game.js removes #loading at once; this shows a non-blocking 300 ms fade-out copy,
    pauses the loading animations while the tab is hidden, marks a picture failure (fallback text logo) and
-   stops the progress bar when game.js writes an error into #loading .tag. Never delays or blocks the game. */
+   stops the progress bar when game.js writes an error into #loading .tag. Never delays or blocks the game.
+   up74: when boot_progress.js held the screen for its minimum time and faded it out (.slbOut), no copy is shown. */
 (function(){
   try{
     var L=document.getElementById('loading');if(!L)return;
@@ -15,6 +16,7 @@
     if(!par||!window.MutationObserver)return;
     var mo=new MutationObserver(function(){
       if(done||L.isConnected)return;done=true;mo.disconnect();document.removeEventListener('visibilitychange',vis);
+      if(L.classList.contains('slbOut'))return; /* up74: boot_progress.js already held and faded the screen out itself */
       try{
         var c=L.cloneNode(true);c.id='slBootFade';c.classList.remove('hid');c.setAttribute('aria-hidden','true');
         var n=c.querySelector('noscript');if(n)n.remove();
