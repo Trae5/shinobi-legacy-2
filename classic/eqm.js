@@ -4,7 +4,7 @@
 // Visual code only: never reads or writes saves, inventories or equipment.
 let T = null, C = null;          // THREE, context from g3d (matFor, toon, dims)
 export const VERSION = "eq1.1";
-export const IDS = ["g3_katana", "g3_short", "venuzdor", "heavenspear", "tj_wyrm", "sw_kurogane", "sw_shinkai", "sw_ashreed", "sw_tidecut", "sw_emberfang", "sw_moonveil", "sw_stormwake", "sw_hollowcrown"];
+export const IDS = ["g3_katana", "g3_short", "venuzdor", "heavenspear", "tj_wyrm", "sw_kurogane", "sw_shinkai", "sw_ashreed", "sw_tidecut", "sw_emberfang", "sw_moonveil", "sw_stormwake", "sw_hollowcrown", "sy_nightknell", "sy_duskknell", "sw_cinderrift", "dw_gravehook"];
 
 /* ------------------------------------------------------------------ palette */
 // One shared swatch table: g3d.matFor() caches by colour, so every item that uses a swatch shares one material.
@@ -29,7 +29,7 @@ function mat(sw){
       const c = FXPAL[sw];
       m = C.toon(16777215, { unique: true });
       m.color.setRGB(c[0], c[1], c[2]); m.emissive && m.emissive.setRGB(c[0] * .9, c[1] * .9, c[2] * .9);
-      m.emissiveIntensity = sw === "tjflare" ? 2.2 : sw === "tjedge" ? .4 : .55; sw === "tjflare" && (m.userData.noPulse = 1); m.flatShading = true; m.side = T.DoubleSide; m.userData.eqfx = 1;
+      m.emissiveIntensity = FXI99[sw] ? FXI99[sw] : sw === "tjflare" ? 2.2 : sw === "tjedge" ? .4 : .55; (sw === "tjflare" || FXI99[sw]) && (m.userData.noPulse = 1); m.flatShading = true; m.side = T.DoubleSide; m.userData.eqfx = 1;
       fxMats.set(sw, m); stats.mats++;
     }
     return m;
@@ -733,6 +733,317 @@ function uxSword(lod, S){
 }
 for(const id of Object.keys(UX75)) B[id] = lod => uxSword(lod, UX75[id]);
 
+
+/* ------------------------------------------------------------ up99: reaper scythes, Cinderrift, Gravehook pair */
+// Original designs (no borrowed silhouettes, numerals or emblems). Same kit and palette rules as everything above:
+// raw triangles per swatch, shared materials (matFor caches by colour; FX swatches are one material each).
+//   sy_nightknell / sy_duskknell: reaper scythe on the spear path (back mount, own motion set). Long lacquered pole,
+//     jagged sweeping blade (+X from the head, curving down toward the butt, edge on the concave side), brass head cap
+//     with a ringed finial and two short hanging chains, our emblem (an eight-ray toll star cradled by a crescent) on
+//     both faces, a faint glowing seam along the edge. Axis: +Y up the pole, head cap at y=0, butt at y=-g.
+//   sw_cinderrift: long dark-steel blade (katana path, left hip) with red glowing gem sockets in a jagged guard and
+//     glowing red crack veins along both faces. Emissive swatches are bright and static (bloom-friendly).
+//   dw_gravehook: twin hooked blades with a glowing red core and veins, one per hand (sword path + R.twin), crossed
+//     on the back when stowed. Blade along +Y, edge +z, the hook curls back toward the spine at the tip.
+Object.assign(PAL, {
+  // readability pass: solid mid-tone colours that hold up against dark scenes (no near-black blades)
+  s9Pole: [.34, .18, .50, 0], s9PoleR: [.56, .24, .32, 0], s9Wrap: [.12, .08, .16, 0], s9WrapR: [.26, .09, .12, 0],
+  s9Brass: [.94, .72, .32, .85], s9RoseG: [.95, .66, .54, .85], s9Blade: [.50, .36, .80, .5], s9BladeR: [.90, .58, .66, .5],
+  cfSteel: [.31, .30, .35, .85], cfIron: [.30, .25, .26, .7], cfSaya: [.10, .04, .05, 0], cfBand: [.55, .09, .10, .3], cfWrap: [.42, .06, .07, 0],
+  cfEdge: [.90, .90, .95, .95],
+  ghSteel: [.38, .36, .41, .85], ghGrip: [.12, .09, .09, 0], ghFit: [.52, .44, .42, .8], ghStrap: [.26, .16, .11, 0],
+});
+Object.assign(FXPAL, { s9GlowV: [.70, .40, 1], s9GlowR: [1, .45, .62], cfGem: [1, .12, .10], cfVein: [1, .24, .08], ghCore: [1, .10, .10] });
+const FXI99 = { cfGem: 2.6, cfVein: 2.4, ghCore: 2.6, s9GlowV: 1.4, s9GlowR: 1.4 };   // static bright glow (no pulse); the scythe seams keep the slow pulse
+// point on the face of a diamond / 6-point blade section: u in [-1, 1] from the centre ridge toward the spine (<0) or
+// the edge (>0), sd = which face (+-x of the section frame), raised a hair above the surface
+function face99(q, u, sd, lift = .0012){
+  const M = V.add(q.sp, V.mul(V.sub(q.ed, q.sp), q.mk || .4)), tgt = u >= 0 ? q.ed : q.sp, k = Math.abs(u);
+  const p = V.add(M, V.mul(V.sub(tgt, M), k));
+  let x = q.t / 2 * (1 - k);
+  if(u < 0 && q.xk){ const K = q.xk; for(let i = 1; i < K.length; i++) if(k <= K[i][0]){ const a = K[i - 1], c = K[i], f = (k - a[0]) / Math.max(1e-6, c[0] - a[0]); x = (a[1] + (c[1] - a[1]) * f) * q.t; break; } }
+  return V.add(p, V.mul(q.x, sd * (x + lift)));
+}
+// a glowing strip on a blade face between two (s, u) points, width ww along the blade normal
+function vein99(b, sw, S, a, c, ww, sd, n = 4){
+  const P = [];
+  for(let i = 0; i <= n; i++){ const k = i / n; P.push([a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k]); }
+  for(let i = 0; i < n; i++){
+    const [s0, u0] = P[i], [s1, u1] = P[i + 1], q0 = S(s0), q1 = S(s1), h0 = ww / Math.max(.004, q0.w), h1 = ww / Math.max(.004, q1.w);
+    const A = face99(q0, u0 - h0, sd), Bp = face99(q1, u1 - h1, sd), Cp = face99(q1, u1 + h1, sd), D = face99(q0, u0 + h0, sd);
+    sd > 0 ? b.q(sw, A, Bp, Cp, D) : b.q(sw, A, D, Cp, Bp);
+  }
+}
+// section ring for a centre-line blade: q = { c, n (toward the edge), x (thickness axis), w, t }
+function sec99(c, n, x, w, t, sk = .38){
+  const sp = V.add(c, V.mul(n, -w * sk)), ed = V.add(c, V.mul(n, w * (1 - sk)));
+  return { c, n, x, w, t, sp, ed, mk: .4, xk: [[0, .5], [.7, .35], [1, 0]] };
+}
+function ring99(q, pts){
+  const M = V.add(q.sp, V.mul(V.sub(q.ed, q.sp), q.mk)), X = V.mul(q.x, q.t / 2);
+  if(pts === 4) return [q.sp, V.add(M, X), q.ed, V.sub(M, X)];
+  const S2 = V.add(q.sp, V.mul(V.sub(M, q.sp), .3));
+  return [q.sp, V.add(S2, V.mul(X, .7)), V.add(M, X), q.ed, V.sub(M, X), V.sub(S2, V.mul(X, .7))];
+}
+
+/* ---- reaper scythes */
+const SCY99 = {
+  sy_nightknell: { pole: "s9Pole", wrap: "s9Wrap", brass: "s9Brass", blade: "s9Blade", glow: "s9GlowV" },
+  sy_duskknell:  { pole: "s9PoleR", wrap: "s9WrapR", brass: "s9RoseG", blade: "s9BladeR", glow: "s9GlowR" },
+};
+const SCY_G = 1.55, SCY_BL = .80;   // ~1.8 m overall with the head: as tall as the character
+// blade centre line in the XY plane (thickness along z): leaves the head at +X and sweeps down toward the butt
+function scyPath(s){ return [.045 + SCY_BL * s, .07 - .40 * Math.pow(s, 1.75) + .07 * Math.sin(s * Math.PI) * (1 - s)]; }
+function scySec(s){
+  const e = 1e-3, a = scyPath(Math.max(0, s - e)), c = scyPath(Math.min(1, s + e)), t = V.norm([c[0] - a[0], c[1] - a[1], 0]);
+  const n = [t[1], -t[0], 0];   // concave side (toward the pole / down): the cutting edge
+  const p = scyPath(s), w = .016 + .15 * Math.pow(1 - s, .8) * (s < .06 ? .55 + .45 * s / .06 : 1);
+  const teeth = s > .1 && s < .78 ? (frac99(s * 5.2) < .7 ? frac99(s * 5.2) / .7 : (1 - frac99(s * 5.2)) / .3) : 0;   // jagged spine
+  const q = sec99([p[0], p[1], 0], n, [0, 0, 1], w, Math.max(.003, .024 * (1 - .7 * s)), .36);
+  q.sp = V.add(q.sp, V.mul(n, -.028 * teeth * (1 - s)));
+  q.w = w + .028 * teeth * (1 - s); return q;
+}
+const frac99 = x => x - Math.floor(x);
+function scythe99(lod, P){
+  const bl = new GB(), sh = new GB(), g = SCY_G, lo = lod > 0, N = lod === 2 ? 4 : lo ? 6 : 8, K = 1.3;   // K: head / pole fittings scale
+  const H = pts => pts.map(([r, y]) => [r * K, y * K]), PR = .024;
+  // pole + butt
+  const ps = ell(PR, PR, N, Math.PI / 8);
+  loft(bl, P.pole, [ringY(ps, -g + .06, 0, 0, .9, .9), ringY(ps, -.09)], false, false);
+  lathe(bl, P.brass, [[0, -g - .11], [.01, -g - .06], [.027, -g + .01], [.03, -g + .06], [.025, -g + .08]], N, [0, 0, 0], 1, Math.PI / 8);
+  if(lod === 2){
+    lathe(bl, P.brass, H([[.024, -.07], [.03, .0], [.03, .05], [0, .1]]), 4);
+    const R = []; for(let i = 0; i <= 3; i++) R.push(ring99(scySec(i / 3 * .97), 4)); loft(bl, P.blade, R, true, true);
+    return { blade: bl, sheath: sh, L: .13, g, tip: [[.045 + SCY_BL * .97, scyPath(.97)[1], 0], [.25, scyPath(.27)[1], 0]] };
+  }
+  // two grip wraps (lower = the right hand, upper = the left hand) between brass collars
+  const WR = PR + .004;
+  for(const [a, c, nb] of [[-g * .8, -g * .62, lo ? 1 : 5], [-g * .5, -g * .32, lo ? 1 : 5]]){
+    for(let i = 0; i < nb; i++){
+      const y = a + (i + .5) * (c - a) / nb, h = (c - a) / nb * .36, tl = (i % 2 ? 1 : -1) * .38, ws = ell(WR, WR, N, Math.PI / 8);
+      loft(bl, P.wrap, [ringY(ps, y - h, 0, tl), ringY(ws, y - h, 0, tl), ringY(ws, y + h, 0, tl), ringY(ps, y + h, 0, tl)], false, false);
+    }
+    for(const y of [a - .01, c + .01]) lathe(bl, P.brass, [[PR, y - .01], [PR + .006, y - .006], [PR + .006, y + .006], [PR, y + .01]], N, [0, 0, 0], 1, Math.PI / 8);
+  }
+  // brass head: socket, cap, ringed finial
+  lathe(bl, P.brass, H([[.019, -.13], [.024, -.12], [.026, -.06], [.034, -.03], [.036, .0], [.032, .03], [.022, .06], [.014, .075], [.0, .085]]), lo ? 6 : 10, [0, 0, 0], 1, Math.PI / 10);
+  lathe(bl, P.brass, H([[.0, .09], [.009, .1], [.006, .135], [.0, .15]]), lo ? 4 : 6);
+  loop(bl, P.brass, [0, .118 * K, 0], [0, 1, 0], [1, 0, 0], .016 * K, .009 * K, .0045 * K, lo ? 6 : 8);
+  // back spike (counterweight) on the -X side
+  taper(bl, P.brass, [[-.03 * K, .0, 0], [-.07 * K, -.01 * K, 0], [-.11 * K, -.035 * K, 0]], k => (.013 * (1 - k) + .001) * K, k => (.008 * (1 - .8 * k) + .0008) * K, [0, 0, 1]);
+  // two short chains hanging from the cap rim
+  const nl = lo ? 1 : 4;
+  for(const zc of [.04, -.04]){
+    loop(bl, P.brass, [-.034, -.045, zc], [0, 1, 0], [0, 0, 1], .01, .008, .0045, lo ? 4 : 6);
+    for(let i = 0; i < nl; i++){ const c = [-.036 - i * .002, -.072 - i * .027, zc * (1 + i * .12)]; loop(bl, P.brass, c, [0, 1, 0], i % 2 ? [0, 0, 1] : [1, 0, 0], .014, .008, .004, lo ? 4 : 6); }
+  }
+  // blade (solid, thick enough to read edge-on)
+  const NB = lo ? 6 : 20, R = [];
+  for(let i = 0; i <= NB; i++) R.push(ring99(scySec(i / NB * .985), lo ? 4 : 6));
+  loft(bl, P.blade, R, true, true);
+  // a brass clamp where the blade meets the head
+  box(bl, P.brass, [.055, .06, 0], [.055, .08, .046], lo ? 0 : .007);
+  // the emblem on both faces of the head: an eight-ray toll star cradled by a crescent
+  const star = []; for(let i = 0; i < 16; i++){ const a = i / 16 * Math.PI * 2, r = (i % 2 ? .012 : .027) * K; star.push([Math.cos(a) * r, Math.sin(a) * r]); }
+  const cres = []; const nc = lo ? 6 : 10;
+  for(let i = 0; i <= nc; i++){ const a = Math.PI * (1.15 + .7 * i / nc); cres.push([Math.cos(a) * .036 * K, Math.sin(a) * .036 * K]); }
+  for(let i = nc; i >= 0; i--){ const a = Math.PI * (1.2 + .6 * i / nc); cres.push([Math.cos(a) * .029 * K, (Math.sin(a) * .029 - .004) * K]); }
+  for(const sd of [-1, 1]){
+    const xf = ([x, y, z]) => [x, z + .013, sd * (.036 * K + y)];   // plate in the XY plane, thin along z, on the cap's side
+    plate(bl, P.brass, star, -.002, .002, 0, xf);
+    if(!lo) plate(bl, P.glow, cres.map(([x, y]) => [x, y + .004]), -.0015, .0015, 0, ([x, y, z]) => [x, z + .008, sd * (.0395 * K + y)]);
+  }
+  // glowing seam just inside the cutting edge, both faces
+  for(const sd of [-1, 1]) vein99(bl, P.glow, scySec, [.05, .78], [.95, .7], .006, sd, lo ? 2 : 6);
+  // back strap clasps (stay on the back when drawn)
+  for(const y of [-1.05, -.45]) loop(sh, P.wrap, [0, y, 0], [1, 0, 0], [0, 0, 1], .033, .033, .01, lo ? 6 : 8);
+  return { blade: bl, sheath: sh, L: .13, g, tip: [[.045 + SCY_BL * .97, scyPath(.97)[1], 0], [.25, scyPath(.27)[1], 0]] };
+}
+for(const id of Object.keys(SCY99)) B[id] = lod => scythe99(lod, SCY99[id]);
+// back mount for the scythe: head behind the right shoulder (blade out to the right, flat on the back), pole down to
+// the left thigh, clear of the head and the hips; measured on this body like spearMount
+function scyMount(model, f){
+  const k2 = f.k2, tb = f.box.torso, hb = boxIn(model, "head", f.box.head), pb = boxIn(model, "hips", f.box.hips);
+  const dir = V.norm([.3, .954, 0]), top = tb ? tb.max.y : f.torsoTop;   // +Y of the scythe = head end: up and to the right
+  const yH = Math.min(top - .1, hb ? hb.min.y - .17 : top - .16);
+  const back = Math.min(tb ? tb.min.z : f.torsoZ0, pb ? pb.min.z : f.hipZ0, f.hipZ0) - .04;
+  const pos = [.17, yH, back];
+  return { kind: "back", bone: "torso", pos, q: basis(dir, [0, 0, 1]), hidden: false, grab: V.add(pos, V.mul(dir, -SCY_G * .7 * k2)) };
+}
+const SK = (t, a, b, c, d, x = {}) => ({ t, a, b, c, d, ...x });
+// scythe basics: two-handed reaping sweeps. Each key names where the RIGHT hand goes (h: across the torso width, height,
+// ahead of the chest) and where the pole points (d); the right arm is solved for that hand point once per body (cached
+// on the fit), so the hands stay in front of the body on every build and the left hand can keep hold of the pole
+const SKH = (t, h, d, x = {}) => ({ t, h, d: V.norm(d), ...x });
+const SREC = t => SKH(t, [.22, .14, .14], [.22, .93, .3]);
+export const SCY_MOVES = {
+  light1: { dur: .34, tr: [[.03, .18]], keys: [SKH(0, [.6, .4, .12], [.8, .5, .3], { tw: .45 }), SKH(.1, [-.05, .28, .3], [-.5, .25, .83], { tw: -.35, hit: 1 }), SKH(.2, [-.1, .26, .28], [-.6, .25, .76], { tw: -.4 }), { ...SREC(.34), tw: 0 }] },
+  light2: { dur: .34, tr: [[.02, .17]], keys: [SKH(0, [-.05, .4, .22], [-.45, .72, .52], { tw: -.3 }), SKH(.1, [.55, .3, .26], [.82, .25, .5], { tw: .35, hit: 1 }), SKH(.2, [.6, .28, .24], [.85, .2, .48], { tw: .38 }), { ...SREC(.34), tw: 0 }] },
+  light3: { dur: .4, tr: [[.04, .22]], keys: [SKH(0, [.35, .6, .14], [.25, .9, -.35]), SKH(.12, [.2, .2, .32], [.15, -.35, .92], { hit: 1 }), SKH(.24, [.2, .16, .3], [.15, -.4, .9]), SREC(.4)] },
+  heavy: { dur: .6, tr: [[.26, .46]], keys: [SKH(0, [.62, .45, .1], [.9, .38, -.2], { tw: .6 }), SKH(.28, [.66, .5, .08], [.92, .34, -.18], { tw: .75 }), SKH(.36, [-.05, .26, .3], [-.4, .15, .9], { tw: -.6, hit: 1 }), SKH(.48, [-.1, .24, .28], [-.5, .15, .85], { tw: -.65 }), { ...SREC(.6), tw: 0 }] },
+  windup: { dur: 9, keys: [SKH(0, [.6, .42, .1], [.9, .3, -.3], { tw: .4 }), SKH(.3, [.64, .46, .08], [.92, .3, -.24], { tw: .6 })] },
+};
+// right-arm angles that put the hand at a torso-space point (coarse grid + refine), per body
+function armFor(model, f, h){
+  const P = model.parts, a = P.armR, tb = f.box.torso, w = tb ? tb.max.x : .24, zf = tb ? tb.max.z : .17, y0 = tb ? tb.min.y : 0, y1 = tb ? tb.max.y : .6;
+  const tgt = new T.Vector3(h[0] * w, y0 + h[1] * (y1 - y0), zf + h[2]), p = new T.Vector3(), s0 = [a.sh.rotation.x, a.sh.rotation.y, a.sh.rotation.z, a.el.rotation.x];
+  const tw = P.torso.rotation.y; P.torso.rotation.y = 0; P.torso.updateWorldMatrix(true, false); P.torso.localToWorld(tgt);
+  const ev = q => { a.sh.rotation.set(q[0], 0, q[1]); a.el.rotation.x = q[2]; a.sh.updateWorldMatrix(true, true); p.set(0, f.handY, 0); a.el.localToWorld(p); return p.distanceToSquared(tgt); };
+  let best = [-.8, 0, -1], bd = 1e9;
+  for(let x = -3; x <= .4; x += .3) for(let z = -1.2; z <= 1.2; z += .3) for(let e = -2.3; e <= 0; e += .3){ const d = ev([x, z, e]); if(d < bd){ bd = d; best = [x, z, e]; } }
+  for(const dv of [.1, .04]) for(let it = 0; it < 4; it++){ let mv = false; for(let j = 0; j < 3; j++) for(const sg of [-1, 1]){ const q = best.slice(); q[j] += sg * dv; const d = ev(q); if(d < bd){ bd = d; best = q; mv = true; } } if(!mv) break; }
+  a.sh.rotation.set(s0[0], s0[1], s0[2]); a.el.rotation.x = s0[3]; P.torso.rotation.y = tw; P.torso.updateWorldMatrix(true, true);
+  return { a: best[0], b: best[1], c: best[2] };
+}
+function scyMoves(st){
+  const f = st.fit; if(f.scy && f.scy.m === st.model) return f.scy.v;
+  const v = {}; for(const k in SCY_MOVES){ const M0 = SCY_MOVES[k]; v[k] = { ...M0, keys: M0.keys.map(K => ({ ...armFor(st.model, f, K.h), ...K })) }; }
+  v.hold = armFor(st.model, f, [.22, .14, .14]);
+  f.scy = { m: st.model, v }; return v;
+}
+const scyHold = st => scyMoves(st).hold;
+const SCY_HOLD = V.norm([.22, .93, .3]);   // held upright in front of the right side, the head above the right shoulder
+// the blade's plane faces out to the side (readable from the front), easing toward the usual hint on forward sweeps
+const scyZ = d => V.norm([0, Math.abs(d[2]), 1 - .9 * Math.abs(d[2])]);
+// two-handed: the left hand grips the upper wrap. Warm-started coordinate descent on the left arm (a few FK
+// evaluations a frame), only for the local / near player; far players keep the rig pose
+const SCY_TWO = .17;   // left grip sits this fraction of the pole above the right hand
+const _tw = { h: null, t: null };
+function twoHand(st, s){
+  const P = st.model.parts, a = P.armL, f = st.fit; if(!a || !a.sh || !a.el || st.lod > 1 || s === "cast" || s === "throw" || !st.bladeG.visible) { st.lp = null; return -1; }
+  if(!_tw.h){ _tw.h = new T.Vector3(); _tw.t = new T.Vector3(); }
+  const tgt = _tw.t.set(0, -st.e.g * (st.R.hand - st.R.two), 0); st.bladeG.updateWorldMatrix(true, false); st.bladeG.localToWorld(tgt);
+  const h = _tw.h, p = st.lp || [a.sh.rotation.x, a.sh.rotation.z, a.el.rotation.x];
+  const LIM = [[-3.1, .6], [-1.3, 1.3], [-2.4, 0]];
+  const err = q => { a.sh.rotation.x = q[0]; a.sh.rotation.z = q[1]; a.el.rotation.x = q[2]; a.sh.updateWorldMatrix(false, true); h.set(0, f.handY, 0); a.el.localToWorld(h); return h.distanceToSquared(tgt); };
+  a.sh.parent.updateWorldMatrix(true, false);
+  let best = err(p), steps = st.lp ? [.3, .12, .04] : [.4, .2, .1, .04];
+  for(const dv of steps) for(let it = 0; it < 3; it++){ let moved = false;
+    for(let j = 0; j < 3; j++) for(const sg of [-1, 1]){ const q = p.slice(); q[j] = Math.max(LIM[j][0], Math.min(LIM[j][1], q[j] + sg * dv)); const e2 = err(q); if(e2 < best){ best = e2; p[j] = q[j]; moved = true; } }
+    if(!moved) break; }
+  err(p); st.lp = p; st.lErr = Math.sqrt(best); return st.lErr;
+}
+
+/* ---- Cinderrift (long rune blade, katana path) */
+function riftTsuba(n){ const P = []; for(let i = 0; i < n; i++){ const a = i / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r = (i % 2 ? .84 : 1) * (.93 + .13 * Math.pow(Math.abs(Math.cos(2 * a)), 2)); P.push([c * .062 * r, s * .074 * r]); } return P; }
+function cinderrift99(lod){
+  const S = { L: 1.0, g: .30, sori: .028, w: .068, t: .021, bl: "cfSteel", fit: "cfIron", wrap: "cfWrap", ray: "uxBlk", saya: "cfSaya", band: "cfBand" };
+  const L = S.L, g = S.g, bl = new GB(), sh = new GB(), sori = S.sori, lo = lod > 0;
+  const curve = s => -sori * s * s;
+  const sec = s => { const w = S.w - S.w * .24 * s, t = S.t - S.t * .3 * s; let ze = w / 2, zs = -w / 2;
+    if(s > .84){ const u = (s - .84) / .16; ze = w / 2 - (w * .98) * Math.pow(u, 1.6); zs = -w / 2 + w * .03 * u; }
+    return { ze: s >= 1 ? zs + .0005 : ze, zs, t: s >= 1 ? .0008 : t, dz: curve(s), sh: .6 }; };
+  const N = lod === 2 ? 3 : lo ? 6 : 16;
+  blade(bl, S.bl, L, N, sec, lod === 2 ? 4 : 6);
+  if(lod === 2){ box(bl, S.fit, [0, 0, 0], [.08, .014, .1]); box(bl, S.wrap, [0, -g / 2, 0], [.04, g, .05]);
+    blade(sh, S.saya, L + .03, 3, s => ({ ze: .036, zs: -.036, t: .03, dz: curve(s) }), 4); return { blade: bl, sheath: sh, L, g }; }
+  // the section frame of blade() at s, for veins: spine/edge points and the thickness axis (x)
+  const VS = s => { const q = sec(s), y = s * L, d = q.dz || 0; const m = (q.ze - q.zs) * q.sh, k1 = Math.max(.05, Math.min(.95, (m - q.t * .25) / Math.max(1e-6, m))); return { sp: [0, y, q.zs + d], ed: [0, y, q.ze + d], mk: q.sh, x: [1, 0, 0], t: q.t, w: q.ze - q.zs, xk: [[0, .5], [k1, .38], [1, 0]] }; };
+  if(!lo){
+    const cracks = [[[.06, -.1], [.17, .25]], [[.17, .25], [.3, -.15]], [[.3, -.15], [.44, .3]], [[.44, .3], [.58, -.05]], [[.58, -.05], [.7, .28]], [[.7, .28], [.8, .0]],
+      [[.25, .1], [.29, .62]], [[.5, .12], [.55, .6]], [[.36, .05], [.4, -.45]], [[.66, .15], [.69, .58]]];
+    for(const sd of [-1, 1]) for(const [a, c] of cracks) vein99(bl, "cfVein", VS, a, c, .0042, sd, 3);
+  }
+  // a bright steel highlight along the cutting edge, both faces (all near LODs)
+  if(lod !== 2) for(const sd of [-1, 1]) vein99(bl, "cfEdge", VS, [.02, .9], [.84, .9], .005, sd, lo ? 3 : 6);
+  lathe(bl, S.fit, [[0, .002], [.02, .002], [.02, .036], [0, .036]], lo ? 4 : 6, [0, 0, 0], 1.7, Math.PI / 6);
+  const TS = lo ? 12 : 24; plate(bl, S.fit, riftTsuba(TS), -.01, .01, lo ? 0 : .003);
+  // four gem sockets on each face of the guard
+  const GP = [[.038, 0], [-.038, 0], [.02, .052], [-.02, -.052]];
+  for(const [x, z] of GP) for(const sd of [-1, 1]){
+    const y = sd * .01, r = .011;
+    if(!lo) lathe(bl, S.fit, sd > 0 ? [[r * 1.45, y], [r * 1.45, y + .003], [r * 1.05, y + .004]] : [[r * 1.05, y - .004], [r * 1.45, y - .003], [r * 1.45, y]], 6, [x, 0, z], 1, 0);
+    sd > 0 ? gem(bl, "cfGem", [x, y + .002, z], r, r, 0, .008, lo ? 4 : 6, 0) : gem(bl, "cfGem", [x, y - .002, z], r, r, .008, 0, lo ? 4 : 6, 0);
+  }
+  // grip: ray skin, crimson wrap, iron fittings, a gem in the pommel
+  const GS = lo ? 6 : 8, gs = ell(.019, .026, GS, Math.PI / 8);
+  loft(bl, S.ray, [ringY(gs, -.012), ringY(gs, -g + .02, 0, 0, .96, .96)], false, false);
+  lathe(bl, S.fit, [[0, -.01], [.022, -.01], [.023, -.03], [0, -.03]], GS, [0, 0, 0], 1.3, Math.PI / 8);
+  lathe(bl, S.fit, [[.023, -g + .032], [.024, -g + .012], [.018, -g], [0, -g - .008]], GS, [0, 0, 0], 1.25, Math.PI / 8);
+  gem(bl, "cfGem", [0, -g - .006, 0], .008, .008, .009, 0, lo ? 4 : 6, 0);
+  const nw = lo ? 3 : 7;
+  for(let i = 0; i < nw; i++){
+    const y = -.042 - i * (g - .08) / (nw - 1), tl = (i % 2 ? 1 : -1) * .42, ws = ell(.021, .028, GS, Math.PI / 8);
+    loft(bl, S.wrap, lo ? [ringY(ws, y - .008, 0, tl), ringY(ws, y + .008, 0, tl)] : [ringY(gs, y - .007, 0, tl), ringY(ws, y - .007, 0, tl), ringY(ws, y + .007, 0, tl), ringY(gs, y + .007, 0, tl)], !!lo, !!lo);
+  }
+  // saya: black-red lacquer with crimson bands
+  const NS = lo ? 6 : 14, Ls = L + .035;
+  const ssec = s => { const qq = sec(Math.min(s * Ls / L, .985)); return { c: qq.dz + (qq.ze + qq.zs) / 2 * .3, w: S.w * .7 - .006 * s, t: .0185 - .002 * s }; };
+  const sring = (s, k = 1) => { const qs = ssec(s); return ell(qs.t * k, qs.w * k, lo ? 6 : 8).map(([x, z]) => [x, s * Ls + .02, z + qs.c]); };
+  const R = []; for(let i = 0; i <= NS; i++) R.push(sring(i / NS));
+  loft(sh, S.saya, R, true, false);
+  const tipC = cen(R[NS]); for(let j = 0; j < R[NS].length; j++) sh.t(S.fit, V.add(tipC, [0, .012, 0]), R[NS][j], R[NS][(j + 1) % R[NS].length]);
+  const band = (s, h, sw, k = 1.1) => loft(sh, sw, [sring(s, k), sring(Math.min(1, s + h / Ls), k)], false, false);
+  band(0, .03, S.fit, 1.12); band(.94, .05, S.fit, 1.08);
+  if(!lo) for(let i = 0; i < 3; i++) band(.24 + i * .2, .014, S.band);
+  return { blade: bl, sheath: sh, L, g };
+}
+B.sw_cinderrift = cinderrift99;
+
+/* ---- Gravehook twin blades */
+const GH = { L: .76, g: .22, hR: .07 };
+function ghPath(s){   // s in [0, 1]: the straight-ish body up to .8, then the hook arc curling back toward -z
+  const s0 = .8, yE = GH.L * .86, zE = .02 * 1;
+  if(s <= s0){ const k = s / s0; return { p: [0, yE * k, .02 * k * k], t: V.norm([0, yE, .04 * k]) }; }
+  const th = (s - s0) / (1 - s0) * Math.PI * 1.08, R = GH.hR, c = [0, yE, zE - R];
+  return { p: [0, c[1] + R * Math.sin(th), c[2] + R * Math.cos(th)], t: [0, Math.cos(th), -Math.sin(th)] };
+}
+function ghSec(s){
+  const { p, t } = ghPath(s), n = [0, -t[2], t[1]], w = s < .8 ? .074 - .022 * s / .8 : .05 * Math.pow(1 - (s - .8) / .2, .9) + .005;
+  const q = sec99(p, n, [1, 0, 0], w, Math.max(.0025, .018 * (1 - .55 * s)), .4); return q;
+}
+function gravehook99(lod){
+  const bl = new GB(), sh = new GB(), lo = lod > 0, g = GH.g;
+  const NB = lod === 2 ? 4 : lo ? 8 : 20, R = [];
+  for(let i = 0; i <= NB; i++) R.push(ring99(ghSec(i / NB * .99), lo ? 4 : 6));
+  loft(bl, "ghSteel", R, true, true);
+  if(lod !== 2){
+    // glowing core along the middle of both faces, with veins branching to the edge and the spine
+    for(const sd of [-1, 1]){
+      vein99(bl, "ghCore", ghSec, [.03, .02], [.94, .0], .0075, sd, lo ? 4 : 8);
+      vein99(bl, "cfEdge", ghSec, [.04, .9], [.78, .9], .0045, sd, lo ? 2 : 5);
+      if(!lo) for(const [a, c] of [[[.14, .02], [.2, .6]], [[.3, .02], [.36, -.55]], [[.44, .02], [.52, .62]], [[.6, .02], [.66, -.5]], [[.72, .02], [.79, .55]]]) vein99(bl, "ghCore", ghSec, a, c, .0035, sd);
+    }
+  }
+  // crescent knuckle guard: an arc in front of the grip (edge side), joined to the guard plate
+  const gp = []; const ng = lo ? 4 : 8; for(let i = 0; i <= ng; i++){ const a = -.15 + i / ng * 1.25; gp.push([0, .01 - Math.sin(a * 2.2) * .02 - (a > .9 ? (a - .9) * .3 : 0), .03 + Math.cos(a) * .05]); }
+  box(bl, "ghFit", [0, .004, .004], [.03, .014, .085], lo ? 0 : .003);
+  if(lod !== 2) taper(bl, "ghFit", [[0, .004, .045], [0, -.03, .085], [0, -.09, .082], [0, -.15, .05]], k => .007 * (1 - .5 * k) + .002, k => .004 + .001 * (1 - k), [1, 0, 0]);
+  // grip + pommel spike + ring
+  const gs = ell(.016, .02, lo ? 5 : 8, Math.PI / 8);
+  loft(bl, "ghGrip", [ringY(gs, -.004), ringY(gs, -g + .016)], false, false);
+  if(!lo) for(let i = 0; i < 4; i++){ const y = -.03 - i * .045; lathe(bl, "ghFit", [[.017, y - .006], [.0185, y - .003], [.0185, y + .003], [.017, y + .006]], 8, [0, 0, 0], 1.25, Math.PI / 8); }
+  lathe(bl, "ghFit", [[.018, -g + .02], [.02, -g + .005], [.012, -g - .01], [0, -g - .05]], lo ? 5 : 8, [0, 0, 0], 1.2, Math.PI / 8);
+  if(!lo) loop(bl, "ghFit", [0, -g - .02, -.028], [0, 1, 0], [0, 0, 1], .013, .013, .004, 8);
+  // back clip (stays on the back when drawn)
+  box(sh, "ghStrap", [0, -.03, -.004], [.034, .07, .07]); box(sh, "ghFit", [0, -.03, .03], [.036, .02, .012]);
+  return { blade: bl, sheath: sh, L: GH.L, g };
+}
+B.dw_gravehook = gravehook99;
+// twin: the left-hand copy of the blade (same geometry), its own back pose, and hand/back moves
+function twinPose(f, left){
+  const s = left ? -1 : 1, top = f.torsoTop, back = Math.min(f.torsoZ0, f.hipZ0) - .03;
+  const hb = f.mdl ? boxIn(f.mdl, "head", f.box.head) : null, up = (GH.g + .07) * f.k2 * .89;   // the grip rises above the guard: keep it under the head
+  const dir = V.norm([-s * .46, -.89, 0]), zh = V.norm([s * .89, -.46, 0]);   // hilt up at the shoulder, blade down across the back
+  return { bone: "torso", pos: [s * .13, Math.min(.42, top - .14, hb ? hb.min.y - .03 - up : .42), back], q: basis(dir, zh) };
+}
+function twinLod(st, e, lod){
+  if(!st.bladeL){
+    const P = st.model.parts, sp = twinPose(st.fit, 1), sl = new T.Group(); sl.name = "g3:" + st.id + ":sheathL"; sl.userData.g3small = false;
+    sl.position.set(...sp.pos); sl.quaternion.copy(sp.q); sl.scale.setScalar(st.fit.k2); P[sp.bone].add(sl);
+    const b = new T.Group(); b.name = "g3:" + st.id + ":L"; sl.add(b); st.sheathL = sl; st.bladeL = b;
+  }
+  for(const G of [st.sheathL, st.bladeL]) for(let i = G.children.length - 1; i >= 0; i--) if(G.children[i].userData.eqp !== undefined) G.remove(G.children[i]);
+  meshes(st.sheathL, e, "sheath", lod); meshes(st.bladeL, e, "blade", lod);
+}
+function twinStow(st){ const b = st.bladeL; if(!b) return; b.parent !== st.sheathL && st.sheathL.add(b); b.position.set(0, 0, 0); b.quaternion.identity(); b.scale.setScalar(1); }
+function twinHold(st){
+  const b = st.bladeL, el = st.model.parts.armL && st.model.parts.armL.el; if(!b || !el) return;
+  b.parent !== el && el.add(b); const q = HOLD_Q(), off = new T.Vector3(0, st.e.g * st.R.hand, 0).applyQuaternion(q);
+  b.quaternion.copy(q); b.position.set(off.x, st.fit.handY + off.y, off.z); b.scale.setScalar(st.bladeG.scale.x);
+}
+function twinDrop(st){ for(const G of [st.bladeL, st.sheathL]) G && G.parent && G.parent.remove(G); st.bladeL = st.sheathL = null; }
+
 /* --------------------------------------------------------------- registry */
 // rarity: design tier; sheath: where the scabbard sits (anchor + placement); hold: grip in the right hand
 export const REG = {
@@ -752,6 +1063,11 @@ export const REG = {
   sw_moonveil: { rarity: "rare", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .42 },
   sw_stormwake: { rarity: "epic", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .42 },
   sw_hollowcrown: { rarity: "legendary", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .42 },
+  // up99: reaper scythes (spear path, own moves and back mount), a rune blade, a twin pair
+  sy_nightknell: { rarity: "legendary", spear: 1, own: 1, hand: .72, hold: SCY_HOLD, mountFn: scyMount, trail: 0x7a3cff, two: SCY_TWO, zh: scyZ, holdFor: scyHold, movesFor: scyMoves },
+  sy_duskknell: { rarity: "legendary", spear: 1, own: 1, hand: .72, hold: SCY_HOLD, mountFn: scyMount, trail: 0xff5a8a, two: SCY_TWO, zh: scyZ, holdFor: scyHold, movesFor: scyMoves },
+  sw_cinderrift: { rarity: "epic", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .42 },
+  dw_gravehook: { rarity: "legendary", sheath: "twinX", reach: [-2.6, .55, -1.2], hand: .5, twin: 1 },
 };
 export const has = id => !!REG[id];
 export const BUDGET = { common: [600, 250, 2], uncommon: [900, 350, 2], rare: [1200, 500, 3], epic: [1800, 700, 3], legendary: [2600, 1000, 4], mythical: [3500, 1300, 4], secret: [3500, 1300, 4] };
@@ -774,7 +1090,7 @@ export function get(id, lod = 0){
     const b = r[role]; if(!b) continue;
     parts[role] = Object.keys(b.m).map(sw => ({ sw, geo: toGeo(b.m[sw]), mat: mat(sw), tris: b.m[sw].length / 9 }));
   }
-  e = { parts, L: r.L, g: r.g, chain: r.chain || 0, refs: 0, idle: 0, tris: Object.values(parts).flat().reduce((a, p) => a + p.tris, 0) };
+  e = { parts, L: r.L, g: r.g, chain: r.chain || 0, tip: r.tip, refs: 0, idle: 0, tris: Object.values(parts).flat().reduce((a, p) => a + p.tris, 0) };
   stats.built++; cache.set(k, e); return e;
 }
 export function getWorm(lod, w){
@@ -824,7 +1140,7 @@ function fitOf(model){
     handY: d.handY, k2: d.mesh ? 1 : d.blk ? 1.08 : 1,
   };
   f.box = { hips: boxOf(P.hips, .045), torso: boxOf(P.torso, .02), head: boxOf(P.head, .03) };
-  u.eqfit = f; return f;
+  f.mdl = model; u.eqfit = f; return f;
 }
 // bone-local box of a bone's own body meshes (no gear, no outline shells), padded
 function boxOf(bone, pad){
@@ -843,6 +1159,7 @@ function basis(dir, zHint){
 }
 // sheath placement in anchor space, per sheath style, from the measured fit
 function sheathPose(kind, f){
+  if(kind === "twinX") return twinPose(f, false);
   if(kind === "hipL"){ // cross-draw katana on the left hip (armL side = -X), edge up, hilt forward
     return { bone: "hips", pos: [-(f.hipX + .06), -.015, f.hipZ1 * .55 + .02], q: basis([-.16, -.36, -.92], [0, 1, -.35]) };
   }
@@ -867,6 +1184,7 @@ function setLod(st, lod){
   for(const G of [st.sheathG, st.bladeG]) for(let i = G.children.length - 1; i >= 0; i--) if(G.children[i].userData.eqp !== undefined) G.remove(G.children[i]);
   st.core = null;
   meshes(st.sheathG, e, "sheath", lod); meshes(st.bladeG, e, "blade", lod);
+  st.R.twin && twinLod(st, e, lod);
   if(e.parts.core){
     const cg = new T.Group(); cg.userData.eqp = lod; meshes(cg, e, "core", lod);
     cg.position.set(0, e.L * .45, 0); st.bladeG.add(cg); st.core = cg;
@@ -891,7 +1209,7 @@ export function attach(model, item, id){
   const st = { id, R, sheathG, bladeG, mode: "sheathed", t: 0, idle: 99, lod: -1, model, fit: f, sp };
   bone.add(sheathG); sheathG.add(bladeG);
   setLod(st, 0); W[id] = st; wrap(model); stowNow(st);
-  return [sheathG, bladeG];
+  return st.R.twin ? [sheathG, bladeG, st.sheathL, st.bladeL] : [sheathG, bladeG];
 }
 export function detach(model, id){
   const u = model && model.root && model.root.userData, W = u && u.eqw; if(!W || !W[id]) return;
@@ -900,6 +1218,7 @@ export function detach(model, id){
   if(st.mode !== "sheathed" && st.armHint) st.armHint = 0;
   if(st.R.spear){ st.wormG && st.wormG.parent && st.wormG.parent.remove(st.wormG); st.wormK && releaseKey(st.wormK); kunaiHide(st, false); dropTrail(st); }
   if(st.R.myth) mythDetach(st);
+  if(st.R.twin) twinDrop(st);
   delete W[id];
   // the spear leaves the wyrm when the wyrm goes: re-mount the equipped spear on the back
   if(id === "tj_wyrm" && W.heavenspear && W.heavenspear.mount.kind === "wyrm") attachSpear(model, "heavenspear", REG.heavenspear, fitOf(model));
@@ -911,14 +1230,14 @@ export const TIMING = { autoSheath: 6, sheath: .34, draw: .12 };
 const COMBAT = /^(light|heavy|attack|windup)/;
 function stowNow(st){
   st.bladeG.parent !== st.sheathG && st.sheathG.add(st.bladeG); st.bladeG.position.set(0, 0, 0); st.bladeG.quaternion.identity(); st.bladeG.scale.setScalar(1);
-  st.mode = "sheathed"; st.t = 0; fxVis(st);
+  st.mode = "sheathed"; st.t = 0; fxVis(st); st.R.twin && twinStow(st);
 }
 function holdNow(st){
   const P = st.model.parts, el = P.armR.el, f = st.fit, q = HOLD_Q(), R = st.R, e = st.e;
   st.bladeG.parent !== el && el.add(st.bladeG);
   const off = new T.Vector3(0, e.g * R.hand, 0).applyQuaternion(q);   // grip point at the hand
   st.bladeG.quaternion.copy(q); st.bladeG.position.set(off.x, f.handY + off.y, off.z);
-  st.bladeG.scale.setScalar(f.k2 * (f.d.hand > 1 ? 1.04 : 1)); fxVis(st);
+  st.bladeG.scale.setScalar(f.k2 * (f.d.hand > 1 ? 1.04 : 1)); fxVis(st); R.twin && twinHold(st);
 }
 const _q1 = () => new T.Quaternion(), GQ = { q: null };
 function guardPose(st){ // during block: orient the blade in torso space, away from the head
@@ -1083,7 +1402,7 @@ const inWin = (W, t) => !!W && W.some(([a, b]) => t >= a && t <= b);
 function aimSpear(st, d){
   const P = st.model.parts, el = P.armR.el, e = st.e;
   if(st.bladeG.parent !== el) el.add(st.bladeG);
-  const q = basis(d, Math.abs(d[1]) > .8 ? [0, 0, 1] : [0, 1, 0]);
+  const q = basis(d, st.R.zh ? st.R.zh(d) : Math.abs(d[1]) > .8 ? [0, 0, 1] : [0, 1, 0]);
   const tq = _q1(), eq = _q1(); P.torso.getWorldQuaternion(tq); el.getWorldQuaternion(eq);
   const local = eq.invert().multiply(tq.multiply(q)), off = new T.Vector3(0, e.g * st.R.hand, 0).applyQuaternion(local);
   st.bladeG.quaternion.copy(local); st.bladeG.position.set(off.x, st.fit.handY + off.y, off.z);
@@ -1170,11 +1489,11 @@ function startMove(st, kind, from){
 function stepSpear(st, dt, H){
   const s = (H && H.state) || "idle", m = st.model, ent = H && H.ent; st.castNow = s === "cast";
   // local player: a Toji technique that is a weapon move starts the spear motion as its cast begins
-  if(ent){ const pj = s === "cast" ? ent.pendingJutsu : null; if(pj && TOJI_SPEAR[pj] && (pj !== st.pj || (H.t || 0) < st.pjT)) startMove(st, TOJI_SPEAR[pj], pj); st.pj = pj; st.pjT = H.t || 0; }
+  if(ent && !st.R.own){ const pj = s === "cast" ? ent.pendingJutsu : null; if(pj && TOJI_SPEAR[pj] && (pj !== st.pj || (H.t || 0) < st.pjT)) startMove(st, TOJI_SPEAR[pj], pj); st.pj = pj; st.pjT = H.t || 0; }
   if(blocked(m)){ if(st.mode !== "sheathed") spearStow(st); st.mv = null; return; }
   if(st.mv && (s === "dead" || s === "stunned" || s === "block")) st.mv = null;
   // basic attacks with the equipped spear follow the spear's own motions (keyed to the game's state timer)
-  if(!st.R.moveOnly && MOVE_STATES.test(s) && !(st.mv && !st.mv.basic)) st.mv = { kind: s, k: SPEAR_MOVES[s], t: H.t || 0, basic: true };
+  if(!st.R.moveOnly && MOVE_STATES.test(s) && !(st.mv && !st.mv.basic)) st.mv = { kind: s, k: (st.R.movesFor ? st.R.movesFor(st) : st.R.moves || SPEAR_MOVES)[s], t: H.t || 0, basic: true };
   else if(st.mv && st.mv.basic && !MOVE_STATES.test(s)) st.mv = null;
   if((s === "cast" || s === "throw") && !st.mv){ if(st.mode !== "sheathed") spearStow(st); st.idle = 0; return; }   // hands free for signs / throws
   const fight = !!st.mv || (!st.R.moveOnly && (s === "block" || COMBAT.test(s)));
@@ -1183,14 +1502,14 @@ function stepSpear(st, dt, H){
   const mv = st.mv; let pose = null;
   if(mv){ if(!mv.basic) mv.t += dt; if(mv.t >= mv.k.dur && !mv.basic) st.mv = null; else pose = samplePose(mv.k.keys, Math.min(mv.t, mv.k.dur)); }
   if(st.grow < 1 && st.swap) st.grow = Math.min(1, st.grow + dt / SPEAR_T.grow);
-  const inHand = () => { if(pose){ armTo(st, pose); aimSpear(st, pose.d); clearHead(st, pose.d); } else if(s === "block"){ guardArm(st); st.model.parts.armR.sh.updateWorldMatrix(true, true); aimSpear(st, SPEAR_GUARD); clearHead(st, SPEAR_GUARD); } else { st.model.parts.armR.sh.updateWorldMatrix(true, true); aimSpear(st, SPEAR_HOLD); clearHead(st, SPEAR_HOLD); } };
+  const inHand = () => { if(pose){ (st.R.own ? armToM : armTo)(st, pose); aimSpear(st, pose.d); clearHead(st, pose.d); } else if(s === "block"){ guardArm(st); st.model.parts.armR.sh.updateWorldMatrix(true, true); aimSpear(st, SPEAR_GUARD); clearHead(st, SPEAR_GUARD); } else { st.model.parts.armR.sh.updateWorldMatrix(true, true); st.R.holdFor && armToM(st, st.R.holdFor(st)); aimSpear(st, st.R.hold || SPEAR_HOLD); clearHead(st, st.R.hold || SPEAR_HOLD); } };
   if(st.mode === "drawing"){
     st.t += dt; const k = Math.min(1, st.t / SPEAR_T.draw);
     if(k >= .5 && !st.swap) spearHand(st);
-    if(st.swap){ inHand(); reachW(st, (1 - k) * 2 * .7); avoid(st); } else reachW(st, k * 2);
+    if(st.swap){ inHand(); reachW(st, (1 - k) * 2 * .7); avoid(st); st.R.two && twoHand(st, s); } else reachW(st, k * 2);
     if(k >= 1){ st.mode = "drawn"; st.t = 0; }
   } else if(st.mode === "drawn"){
-    st.t += dt; inHand(); avoid(st);
+    st.t += dt; inHand(); avoid(st); st.R.two && twoHand(st, s);
     const lim = st.R.moveOnly ? SPEAR_T.idleMove : SPEAR_T.idle;
     if(!fight && st.idle > lim && s !== "dodge" && s !== "dead" && s !== "stunned"){ st.mode = "sheathing"; st.t = 0; st.swap = false; }
   } else if(st.mode === "sheathing"){
@@ -1230,8 +1549,8 @@ function trail(st, dt, on){
     const g = new T.BufferGeometry(), pos = new Float32Array(TRN * 2 * 3), idx = [];
     for(let i = 0; i + 1 < TRN; i++){ const a = i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
     g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setIndex(idx);
-    const m = C.toon(0x9a0f1e, { unique: true }); m.transparent = true; m.opacity = .55; m.depthWrite = false; m.side = T.DoubleSide; m.blending = 2;
-    m.emissive && m.emissive.setRGB(.7, .04, .08);
+    const m = C.toon(st.R.trail || 0x9a0f1e, { unique: true }); m.transparent = true; m.opacity = .55; m.depthWrite = false; m.side = T.DoubleSide; m.blending = 2;
+    m.emissive && (st.R.trail ? m.emissive.setHex(st.R.trail).multiplyScalar(.7) : m.emissive.setRGB(.7, .04, .08));
     const mesh = new T.Mesh(g, m); mesh.name = "g3:tj_trail"; mesh.frustumCulled = false; mesh.userData.bake = false; mesh.renderOrder = 3;
     tr = st.trail = { mesh, pos, pts: [], scene, a: new T.Vector3(), b: new T.Vector3() }; scene.add(mesh); stats.trails = (stats.trails || 0) + 1;
   }
@@ -1298,7 +1617,7 @@ function flareTick(st, dt){
 }
 // spear tip and a point along the blade, world space (trails)
 export function tipOf(st, out0, out1){
-  const e = st.e; out0.set(0, e.L, 0); out1.set(0, e.L * .25, 0); st.bladeG.localToWorld(out0); st.bladeG.localToWorld(out1); return out0;
+  const e = st.e; e.tip ? (out0.set(...e.tip[0]), out1.set(...e.tip[1])) : (out0.set(0, e.L, 0), out1.set(0, e.L * .25, 0)); st.bladeG.localToWorld(out0); st.bladeG.localToWorld(out1); return out0;
 }
 
 /* ------------------------------------------------------------- spear attach */
@@ -1321,10 +1640,10 @@ function spearMount(model, f, useW){
 function attachSpear(model, id, R, f){
   const u = model.root.userData, W = u.eqw || (u.eqw = {}), want = (u.g3 && u.g3.want) || [];
   if(W[id]) detach(model, id);
-  const isW = id === "tj_wyrm", inner = !isW || !want.includes("heavenspear"), useW = isW || want.includes("tj_wyrm") || !!W.tj_wyrm;
+  const isW = id === "tj_wyrm", inner = !isW || !want.includes("heavenspear"), useW = isW || (!R.own && (want.includes("tj_wyrm") || !!W.tj_wyrm));
   // the equipped spear moves into the wyrm if the wyrm arrives second
   if(isW && W.heavenspear && W.heavenspear.mount.kind !== "wyrm"){ const o = W.heavenspear; detach(model, "heavenspear"); attachSpear(model, "heavenspear", REG.heavenspear, f); if(o.groups) o.reattach = 1; }
-  const mount = spearMount(model, f, useW), bone = model.parts[mount.bone];
+  const mount = R.mountFn && !useW ? R.mountFn(model, f) : spearMount(model, f, useW), bone = model.parts[mount.bone];
   const sheathG = new T.Group(); sheathG.name = "g3:" + id + ":sheath"; sheathG.userData.g3small = false;
   sheathG.position.set(...mount.pos); sheathG.quaternion.copy(mount.q); sheathG.scale.setScalar(f.k2);
   const bladeG = new T.Group(); bladeG.name = "g3:" + id;

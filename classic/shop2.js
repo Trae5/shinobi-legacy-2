@@ -10,10 +10,10 @@
      so owner.js is untouched).
    No game.js edits: the STORE click is taken in the capture phase, the subtitle is rewritten by a MutationObserver. */
 import { ECO } from "./shop_core.js?v=up75";
-import { CATALOG } from "./catalog.js?v=up75";
-import * as E from "./tokens.js?v=up75";
-import * as COS from "./cos.js?v=up75";
-import * as AR from "./archives.js?v=up75";
+import { CATALOG } from "./catalog.js?v=up99c";
+import * as E from "./tokens.js?v=up99c";
+import * as COS from "./cos.js?v=up99c";
+import * as AR from "./archives.js?v=up99c";
 export const VERSION = "shop70.1";
 const W = typeof window !== "undefined" ? window : globalThis;
 const D = () => W.document;

@@ -5,7 +5,7 @@
    SLMythic hooks used when present: packs (array or {id: pack}), preview(itemId, el) -> {dispose()} | dispose fn,
    icon(itemId) -> svg string | url, setOwned(ids), setEquipped({sword, aura, title, elim, awaken}). */
 import { ECO } from "./shop_core.js?v=up75";
-import * as E from "./tokens.js?v=up75";
+import * as E from "./tokens.js?v=up99c";
 const W = typeof window !== "undefined" ? window : globalThis;
 const D = () => W.document;
 const fmt = (n) => Math.max(0, Math.floor(+n || 0)).toLocaleString("en-US");

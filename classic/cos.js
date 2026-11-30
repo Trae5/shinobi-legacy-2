@@ -4,8 +4,8 @@
    a few boxes/cylinders with the game's toon materials, no lights, no shadows, particle counts halved on phones.
    Looks only: nothing here changes stats, damage or speed.
    The game calls model.animate(dt, st) every frame; attach() wraps it so poses (emotes) and effects run right after. */
-import { CATALOG } from "./catalog.js?v=up75";
-import { cosBuild as UX75 } from "./ux_main.js?v=up84";
+import { CATALOG } from "./catalog.js?v=up99c";
+import { cosBuild as UX75 } from "./ux_main.js?v=up99c";
 const W = typeof window !== "undefined" ? window : globalThis;
 const C = () => { try { return W.__SL2cctx && W.__SL2cctx(); } catch (e) { return null; } };
 const hexN = (c) => typeof c === "number" ? c : parseInt(String(c || "#ffffff").replace("#", ""), 16) || 0xffffff;
