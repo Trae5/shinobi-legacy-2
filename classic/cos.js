@@ -5,7 +5,7 @@
    Looks only: nothing here changes stats, damage or speed.
    The game calls model.animate(dt, st) every frame; attach() wraps it so poses (emotes) and effects run right after. */
 import { CATALOG } from "./catalog.js?v=up75";
-import { cosBuild as UX75 } from "./ux_main.js?v=up75";
+import { cosBuild as UX75 } from "./ux_main.js?v=up84";
 const W = typeof window !== "undefined" ? window : globalThis;
 const C = () => { try { return W.__SL2cctx && W.__SL2cctx(); } catch (e) { return null; } };
 const hexN = (c) => typeof c === "number" ? c : parseInt(String(c || "#ffffff").replace("#", ""), 16) || 0xffffff;

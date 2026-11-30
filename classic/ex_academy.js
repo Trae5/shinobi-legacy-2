@@ -142,7 +142,7 @@ export function run(apiIn, arIn, opts){
   ctx.rival = arena.model(rv.ap, cx - ux * 6 + ctx.rx * 3.5, cz - uz * 6 + ctx.rz * 3.5, Math.atan2(ux, uz));
   for(const [m, n, col] of [[ctx.hayate, NAME.hayate + " · Proctor", "#ffe27a"], [ctx.mirei, NAME.mirei + " · Proctor", "#ffe27a"], [ctx.rival, "⚔ " + rv.name, "#ffd34a"]]){ const t = m && ar.label(n, col, 28); if(t){ t.position.y = 2.3; m.root.add(t); } }
   ctx.crowd = arena.crowd(11.5, 28, { a0: Math.atan2(-ux, -uz) + .6, span: .82 });
-  const pp = player(); if(pp){ pp.pos.set(cx - ux * 4, ar.gy(cx - ux * 4, cz - uz * 4) + .1, cz - uz * 4); pp.yaw = Math.atan2(-ux, -uz); hold(pp); arena.heal(); }
+  const pp = player(); if(pp){ pp.pos.set(cx - ux * 4, ar.gy(cx - ux * 4, cz - uz * 4) + .1, cz - uz * 4); pp.yaw = Math.atan2(-ux, -uz); hold(pp); arena.heal(); try{ ar.faceCam && ar.faceCam(pp); }catch(e){} }
   flow().catch(e => { console.warn("[exams2] trials", e); abort("error"); });
 }
 
@@ -483,7 +483,7 @@ function stYard(){
     const path = gates.slice(); const legs = path.map((g, i) => { const pr = i ? path[i - 1] : { x: cx - ux * 4, z: cz - uz * 4 }; return Math.hypot(g.x - pr.x, g.z - pr.z); }); const total = legs.reduce((a, b) => a + b, 0);
     const ghostT = par * (.92 + ctx.R() * .14);
     const pl = player(); arena.free = true; arena.heal();
-    if(pl){ pl.pos.set(cx - ux * 4, ar.gy(cx - ux * 4, cz - uz * 4) + .1, cz - uz * 4); pl.yaw = Math.atan2(gates[0].x - pl.pos.x, gates[0].z - pl.pos.z); hold(pl); try{ const g = SLg().game; g.cam.yaw = pl.yaw + Math.PI; }catch(e){} }
+    if(pl){ pl.pos.set(cx - ux * 4, ar.gy(cx - ux * 4, cz - uz * 4) + .1, cz - uz * 4); pl.yaw = Math.atan2(gates[0].x - pl.pos.x, gates[0].z - pl.pos.z); hold(pl); try{ if(!(ar.faceCam && ar.faceCam(pl))){ const g = SLg().game; g.cam.yaw = pl.yaw + Math.PI; } }catch(e){} }
     if(ghost){ ghost.root.traverse && ghost.root.traverse(o => { if(o.material && !Array.isArray(o.material)){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .45; } }); }
     const hud = ar.hud(api); let t = -3, next = 0, pen = 0, hits = 0, over = false, carry = null, lastAtk = "", lastSafe = { x: pl.pos.x, z: pl.pos.z }, crossed = {};
     inputOn();
@@ -546,7 +546,7 @@ function stSpar(){
     const dmgBase = foe.dmg; foe.dmg = Math.max(1, Math.round((dmgBase || 8) * (st.dmg || 1) * .7));
     let me = 0, them = 0, t = 0, over = false, freeze = 1.6, lastHp = pl ? pl.hp : 0, hitCd = 0, rivCd = 0;
     const hud = ar.hud(api); ctx.probe.spar = { foe, get score(){ return [me, them]; } };
-    const reset = () => { const p2 = player(); arena.heal(); if(p2){ p2.pos.set(sx, ar.gy(sx, sz) + .1, sz); p2.yaw = Math.atan2(ux, uz); hold(p2); lastHp = p2.hp; }
+    const reset = () => { const p2 = player(); arena.heal(); if(p2){ p2.pos.set(sx, ar.gy(sx, sz) + .1, sz); p2.yaw = Math.atan2(ux, uz); hold(p2); lastHp = p2.hp; try{ ar.faceCam && ar.faceCam(p2); }catch(e){} }
       foe.pos.set(fx, ar.gy(fx, fz), fz); foe.hp = foe.maxHp; foe.aggro = true; if(foe.knock && foe.knock.set) foe.knock.set(0, 0, 0); if(foe.setState) foe.setState("idle"); freeze = 1.4; inputOff(); };
     const point = (who, why) => {
       if(over) return; if(who === "me") me++; else them++;
@@ -611,7 +611,7 @@ async function graduate(){
   });
   // ceremony
   const pl = player(); const { cx, cz, ux, uz } = ctx, y = ar.gy(cx, cz), hx = cx - ux * 9.2, hz = cz - uz * 9.2;
-  if(pl){ pl.pos.set(hx + ux * 1.4, ar.gy(hx + ux * 1.4, hz + uz * 1.4) + .05, hz + uz * 1.4); pl.yaw = Math.atan2(-ux, -uz); hold(pl); }
+  if(pl){ pl.pos.set(hx + ux * 1.4, ar.gy(hx + ux * 1.4, hz + uz * 1.4) + .05, hz + uz * 1.4); pl.yaw = Math.atan2(-ux, -uz); hold(pl); try{ ar.faceCam && ar.faceCam(pl); }catch(e){} }/* up80: camera behind you after the ceremony, not in front */
   inputOff();
   await ar.cine(api, { shots: [
       { pos: [hx + ux * 3 + ctx.rx * 1.6, y + 1.8, hz + uz * 3 + ctx.rz * 1.6], look: [hx + ux * 1, y + 1.6, hz + uz * 1], to: [hx + ux * 2.2 + ctx.rx * .9, y + 1.75, hz + uz * 2.2 + ctx.rz * .9], dur: 5 },

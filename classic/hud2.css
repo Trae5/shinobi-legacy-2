@@ -143,3 +143,24 @@ body.hud2.touchUi #mpPeople:after{content:none}
   body.hud2:not(.touchUi) #hud .hudPort{width:60px;height:60px}
 }
 @media(orientation:landscape)and (max-height:500px){body.hud2:not(.touchUi) #hud .h2mm{width:96px}body.hud2:not(.touchUi) #hud .hudBtns{right:calc(var(--safe-r) + 300px)}}
+
+/* ---------- up79b hotfix: slot contents (icon, emoji, name, count, cooldown) always on top of the slot's glass ----------
+   The slot's ::before layer (z-index 2, inset 1px, full size) sat above every slot child that has no z-index of its own:
+   the icon (.ic / jutsu sprite), the bare shuriken / pill emoji, the cost / count (.c) and the cooldown (.cd). Only the
+   key label (.k, z-index 3) stayed above it, so on desktop every slot read as an empty box with a key label.
+   Each slot is now its own stacking context (isolation), the ::before layer goes to the back (z-index -1, still above the
+   slot's own background) and only draws the four thin corner ticks, and the children get an explicit order:
+   icon / emoji 1, cooldown 2, key + count 3. States hud2's background shorthand had overridden are restored. */
+body.hud2 #hud .jbar .jslot,body.hud2 #touch .tjutsu .jslot,body.hud2 .rinbar .jslot.rin{isolation:isolate;color:#eef8ff}
+body.hud2 #hud .jbar .jslot:before,body.hud2 #touch .tjutsu .jslot:before,body.hud2 .rinbar .jslot.rin:before{z-index:-1;opacity:1;--c:rgba(120,225,255,.8);
+  background:linear-gradient(var(--c),var(--c)) 0 0/7px 1.5px,linear-gradient(var(--c),var(--c)) 0 0/1.5px 7px,linear-gradient(var(--c),var(--c)) 100% 100%/7px 1.5px,linear-gradient(var(--c),var(--c)) 100% 100%/1.5px 7px;background-repeat:no-repeat}
+body.hud2 .rinbar .jslot.rin:before{--c:rgba(241,199,91,.8)}
+body.hud2 #hud .jbar .jslot .ic,body.hud2 #touch .tjutsu .jslot .ic,body.hud2 .rinbar .jslot.rin .ic{position:relative;z-index:1;opacity:1;visibility:visible}
+body.hud2 #hud .jbar .jslot .cd,body.hud2 #touch .tjutsu .jslot .cd,body.hud2 .rinbar .jslot.rin .cd{z-index:2}
+body.hud2 #hud .jbar .jslot .k,body.hud2 #hud .jbar .jslot .c,body.hud2 #touch .tjutsu .jslot .n,body.hud2 #touch .tjutsu .jslot .c,body.hud2 .rinbar .jslot.rin .k,body.hud2 .rinbar .jslot.rin .c{z-index:3}
+body.hud2 #hud .jbar .jslot.empty .ic,body.hud2 #touch .tjutsu .jslot.empty .ic{color:#8fb6cc}
+body.hud2 .rinbar .jslot.rin.origin{background:radial-gradient(circle,#4a0a1a,#16040c)}
+body.hud2 .rinbar .jslot.rin.origin.on{background:radial-gradient(circle,#ff2a4a,#5a0a30)}
+body.hud2 .rinbar .jslot.rin.origin.cel{background:radial-gradient(circle,#c9a040,#2a1a00)}
+body.hud2 .rinbar .jslot.rin.origin.cel.on{background:radial-gradient(circle,#fff,#e8b931)}
+body.hud2 #touch .tjutsu .jslot.down,body.hud2 .rinbar .jslot.down{background:radial-gradient(circle at 50% 30%,rgba(140,220,255,.55),rgba(20,50,90,.9) 70%);border-color:#fff}

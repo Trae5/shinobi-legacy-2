@@ -110,14 +110,45 @@ export function safeCam(pos, look, o){
   return [px, py, pz];
 }
 /* is a world point inside the camera's view (rough frustum test with the camera's own fov / aspect) */
-export function inView(cam, pt){
+export function inView(cam, pt, margin){
   if(!cam || !cam.position || !pt) return false; const f = cam._look;
-  const c = cam.position, fx = f ? f[0] - c.x : 0, fy = f ? f[1] - c.y : 0, fz = f ? f[2] - c.z : -1, fl = Math.hypot(fx, fy, fz) || 1;
-  const vx = pt.x - c.x, vy = pt.y - c.y, vz = pt.z - c.z, vl = Math.hypot(vx, vy, vz); if(vl < .3) return false;
-  const fov = (cam.fov || 60) * Math.PI / 180, asp = cam.aspect || 1, half = Math.atan(Math.tan(fov / 2) * Math.max(1, asp));
-  return Math.acos(Math.max(-1, Math.min(1, (fx * vx + fy * vy + fz * vz) / (fl * vl)))) < Math.min(half, fov / 2 * 1.6);
+  const c = cam.position; let fx = f ? f[0] - c.x : 0, fy = f ? f[1] - c.y : 0, fz = f ? f[2] - c.z : -1; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+  // up80: a real frustum test with the screen's own aspect (portrait phones see far less to the sides)
+  let rx = -fz, rz = fx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl; const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+  const vx = pt.x - c.x, vy = pt.y - c.y, vz = pt.z - c.z, d = vx * fx + vy * fy + vz * fz; if(d < .3) return false;
+  const t = Math.tan((cam.fov || 60) * Math.PI / 360) * (margin || 1), asp = cam.aspect || 1;
+  return Math.abs(vx * ux + vy * uy + vz * uz) / d < t && Math.abs(vx * rx + vz * rz) / d < t * asp;
 }
-export function camTo(pos, look){ const g = G(); if(!g || !g.camera) return; const p = safeCam(pos, look); g.camera.position.set(p[0], p[1], p[2]); g.camera._look = [look[0], look[1], look[2]]; g.camera.lookAt(look[0], look[1], look[2]); }
+/* up80: on a narrow (portrait) screen a scripted shot keeps what it framed in landscape: it is pulled back along its own line
+   (at most x1.7, close shots only); safeCam then pulls it in again if that would put it in a wall */
+export function fitAspect(pos, look, asp){
+  if(!(asp > 0) || asp >= 1) return pos;
+  const dx = pos[0] - look[0], dy = pos[1] - look[1], dz = pos[2] - look[2], d = Math.hypot(dx, dy, dz); if(!(d > .01) || d > 12) return pos;
+  const k = Math.min(1.7, Math.sqrt(1 / asp), 12 / d); return [look[0] + dx * k, look[1] + dy * k, look[2] + dz * k];
+}
+/* up80: put the follow camera behind the player (exams move you and turn you to face the action; the camera used to stay
+   where it was, so it often ended up in front of you, looking away from the action) */
+export function faceCam(pl, yaw){
+  const g = G(), c = g && g.cam; if(!c || !pl) return false; const y = yaw === undefined ? pl.yaw : yaw; if(!isFinite(y)) return false;
+  c.yaw = y + Math.PI + clearYaw(pl, y); if(!(c.pitch >= .05 && c.pitch <= .9)) c.pitch = .32; c.curDist = undefined; c.first = true; return true;
+}
+/* up80: with a wall right behind you the follow camera can only shrink to 1.6 m, which is still inside the wall: swing it to
+   the nearest side where the boom (2 to 6.5 m behind you) is clear of buildings, up to 80 degrees off. 0 when it is already clear */
+function clearYaw(pl, y){
+  const k = K(); if(!k || typeof k.push !== "function" || !pl.pos) return 0;
+  const free = a => { for(let m = 2; m <= 6.6; m += 1.5){ const q = { x: pl.pos.x + Math.sin(a) * m, z: pl.pos.z + Math.cos(a) * m }, x0 = q.x, z0 = q.z; try{ k.push(q, .35); }catch(e){ return true; } if(Math.abs(q.x - x0) + Math.abs(q.z - z0) > 1e-6) return false; } return true; };
+  const b = y + Math.PI; if(free(b)) return 0;
+  // the smallest swing first; for each, try stepping you up to 3 m forward, off the wall (your facing is kept, so the
+  // action stays in front of you)
+  const x0 = pl.pos.x, z0 = pl.pos.z;
+  for(const o of [0, .35, -.35, .7, -.7, 1.05, -1.05, 1.4, -1.4]){
+    for(let s = 0; s <= 3.01; s += .75){ const q = { x: x0 + Math.sin(y) * s, z: z0 + Math.cos(y) * s }, qx = q.x, qz = q.z;
+      if(s){ try{ k.push(q, .45); }catch(e){ break; } if(Math.abs(q.x - qx) + Math.abs(q.z - qz) > 1e-6) break; }
+      pl.pos.x = q.x; pl.pos.z = q.z; if(free(b + o)){ try{ if(s && k.gy) pl.pos.y = k.gy(q.x, q.z) + .1; }catch(e){} return o; } }
+    pl.pos.x = x0; pl.pos.z = z0; }
+  return 0;
+}
+export function camTo(pos, look){ const g = G(); if(!g || !g.camera) return; const p = safeCam(fitAspect(pos, look, g.camera.aspect), look); g.camera.position.set(p[0], p[1], p[2]); g.camera._look = [look[0], look[1], look[2]]; g.camera.lookAt(look[0], look[1], look[2]); }
 /* the normal follow camera, kept clear of exam props while an arena is up (wraps the cam instance, never game.js) */
 let FG = 0;
 export function guardFollow(on){
@@ -160,7 +191,7 @@ export function cine(api, o){
     const skip = api.el("button", { class: "ex2Btn ghost", "data-ex2": "skip", onclick: () => end("skip") }, "Skip");
     const say = api.el("div", { class: "ex2Say", id: "ex2Say" }, who, txt, api.el("div", { class: "row" }, next, o.skippable === false ? null : skip));
     document.body.append(bars, name, say); setTimeout(() => bars.classList.add("on"), 20);
-    grabKeys(true);
+    grabKeys(true); const lk = { cine: 1 }; try{ api.lockInput && api.lockInput(lk); }catch(e){}   // up80
     const offK = onKey(c => { if(c === "Space" || c === "Enter") adv(); else if(c === "Escape" && o.skippable !== false) end("skip"); });
     const camOf = (s, t) => {
       if(!s) return null;
@@ -180,7 +211,7 @@ export function cine(api, o){
       next.textContent = i === lines.length - 1 ? (o.lastLabel || "Begin ▸") : "Next ▸";
     }
     function adv(){ if(ended) return; api.sfx("ui"); i++; show(); }
-    function end(why){ if(ended) return; ended = true; CINE = null; offK(); grabKeys(false); stop(); bars.classList.remove("on"); name.remove(); say.remove(); setTimeout(() => bars.remove(), 500); res(why); }
+    function end(why){ if(ended) return; ended = true; CINE = null; offK(); grabKeys(false); stop(); try{ api.unlockInput && api.unlockInput(lk); }catch(e){} bars.classList.remove("on"); name.remove(); say.remove(); setTimeout(() => bars.remove(), 500); res(why); }
     show();
   });
 }
@@ -337,7 +368,13 @@ export function summons(api, p, kind){
 }
 /* move the player to the academy courtyard (only if they are far away) */
 export function academySite(){
-  const c = W.__SL2academyCtx, g = G(); if(!c || !c.academyLayout || !g) return null;
+  const c = W.__SL2academyCtx, g = G();
+  // up80: in the open world use the academy building's real site (the same one the building is built at); the academy.js
+  // table is the old pre-open-world layout with no village offsets, so exams were held somewhere else entirely
+  try{ const k = K(); if(g && g.ow && g.ow.on && k && typeof k.bld === "function"){ const b = k.bld(g.villageId || "leaf", "academy");
+    if(b && b.out && isFinite(b.x) && isFinite(b.z) && isFinite(b.yaw)){ const ux = Math.sin(b.yaw), uz = Math.cos(b.yaw);
+      return { L: { x: b.x, z: b.z, ux, uz, w: b.w, d: b.d, ow: 1 }, door: { x: b.out[0] + ux * .2, z: b.out[1] + uz * .2 } }; } } }catch(e){}
+  if(!c || !c.academyLayout || !g) return null;
   const L = c.academyLayout(g.villageId || "leaf"); if(!L) return null;
   const half = L.d / 2, door = { x: L.x + L.ux * (half + 1.8), z: L.z + L.uz * (half + 1.8) };
   return { L, door };
@@ -346,7 +383,10 @@ export function travel(api){
   const s = academySite(), g = G(), pl = g && g.player; if(!s || !pl) return false;
   if(Math.hypot(pl.pos.x - s.door.x, pl.pos.z - s.door.z) < 30) return false;
   smoke(pl.pos.x, pl.pos.y + 1, pl.pos.z, 20);
-  pl.pos.set(s.door.x, gy(s.door.x, s.door.z) + .2, s.door.z); pl.yaw = Math.atan2(s.L.ux, s.L.uz); if(pl.vel) pl.vel.set(0, 0, 0);
-  try{ g.cam.yaw = pl.yaw + Math.PI; g.cam.first = true; }catch(e){}
+  pl.pos.set(s.door.x, gy(s.door.x, s.door.z) + .2, s.door.z); if(pl.vel) pl.vel.set(0, 0, 0);
+  /* up80: you used to face away from the academy with the camera put behind you, i.e. inside the academy building. Face the
+     door instead, camera out in the courtyard behind you (the stages then place you and the camera themselves) */
+  pl.yaw = Math.atan2(-s.L.ux, -s.L.uz);
+  try{ if(!faceCam(pl)){ g.cam.yaw = pl.yaw + Math.PI; g.cam.first = true; } }catch(e){}
   smoke(s.door.x, pl.pos.y + 1, s.door.z, 20); api.toast("💨 You hurry to the academy courtyard.", "good"); return true;
 }

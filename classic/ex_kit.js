@@ -30,7 +30,7 @@ export const player = () => { const s = SLg(); return s && s.game && s.game.play
 export const game = () => { const s = SLg(); return s && s.game; };
 export const say = (who, text, kind) => api.toast((who ? who + ": " : "") + text, kind || "good");
 export function hold(pl){ if(!pl) return; pl.vel && pl.vel.set && pl.vel.set(0, 0, 0); pl.vy = 0; if(pl.knock && pl.knock.set) pl.knock.set(0, 0, 0); }
-export function place(pl, x, z, yaw){ if(!pl) return; pl.pos.set(x, ar.gy(x, z) + .1, z); if(yaw !== undefined) pl.yaw = yaw; hold(pl); }
+export function place(pl, x, z, yaw){ if(!pl) return; pl.pos.set(x, 0, z); try{ const k = W.__SL2ex2k; k && k.push && k.push(pl.pos, .45); }catch(e){} pl.pos.y = ar.gy(pl.pos.x, pl.pos.z) + .1; if(yaw !== undefined) pl.yaw = yaw; hold(pl); try{ ar.faceCam && ar.faceCam(pl); }catch(e){} }
 export function lvl(min){ return Math.max(min || 10, (ctx.p.level || 10) | 0); }
 export const down = f => !f || f.dead || f.removed || !(f.hp > 0);
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

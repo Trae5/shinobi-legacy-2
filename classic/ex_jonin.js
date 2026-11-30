@@ -5,7 +5,7 @@
    (branching decisions defended to Yae), and a tag-team fight against both evaluators.
    Built on ex_kit.js. Lazy-loaded by exams2.js.
    ============================================================ */
-import * as K from "./ex_kit.js?v=k2";
+import * as K from "./ex_kit.js?v=k3";
 const { clamp, c100, shuffle, first, dist } = K;
 let api = null, ar = null;
 const C = () => K.ctx;

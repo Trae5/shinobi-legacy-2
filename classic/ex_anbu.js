@@ -5,7 +5,7 @@
    (a staged order: both answers can pass and set your mask and codename), the Lantern Duel.
    Built on ex_kit.js. Lazy-loaded by exams2.js.
    ============================================================ */
-import * as K from "./ex_kit.js?v=k2";
+import * as K from "./ex_kit.js?v=k3";
 const { clamp, c100, first, dist } = K;
 let api = null, ar = null;
 const C = () => K.ctx;

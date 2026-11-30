@@ -120,7 +120,7 @@ const player = () => { const s = SLg(); return s && s.game && s.game.player; };
 const game = () => { const s = SLg(); return s && s.game; };
 const say = (who, text, kind) => api.toast((who ? who + ": " : "") + text, kind || "good");
 function hold(pl){ if(!pl) return; pl.vel && pl.vel.set && pl.vel.set(0, 0, 0); pl.vy = 0; if(pl.knock && pl.knock.set) pl.knock.set(0, 0, 0); }
-function place(pl, x, z, yaw){ if(!pl) return; pl.pos.set(x, ar.gy(x, z) + .1, z); if(yaw !== undefined) pl.yaw = yaw; hold(pl); }
+function place(pl, x, z, yaw){ if(!pl) return; pl.pos.set(x, 0, z); try{ const k = W.__SL2ex2k; k && k.push && k.push(pl.pos, .45); }catch(e){} pl.pos.y = ar.gy(pl.pos.x, pl.pos.z) + .1; if(yaw !== undefined) pl.yaw = yaw; hold(pl); try{ ar.faceCam && ar.faceCam(pl); }catch(e){} }
 const first = n => String(n || "").split(" ")[0];
 function lvl(){ return Math.max(6, (ctx.p.level || 6) | 0); }
 function css(){
