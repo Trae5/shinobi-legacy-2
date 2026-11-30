@@ -1,6 +1,13 @@
 {
-  "version": "v1.168.0",
+  "version": "v1.168.1",
   "entries": [
+    {
+      "v": "v1.168.1",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Skill Tree: fixed the tree opening blurry and squashed with clicks not landing on skills the first time you open it"
+      ]
+    },
     {
       "v": "v1.168.0",
       "date": "Nov 30, 2026",
