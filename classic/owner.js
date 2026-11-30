@@ -250,6 +250,7 @@ export function create(SL, ops, I, shim){
     const out = [safe("Equipped", () => card("Equipped", kv(...["weapon", "armor", "feet", "head", "face", "shoulder", "arms", "back"].filter(s => s in (L.equipment || {}) || ["weapon", "armor", "feet", "head"].includes(s)).map(s => {
       const it = ITEMS[(L.equipment || {})[s]]; return [s, it ? el("span", { style: { color: colorOf(it).color } }, `${it.icon} ${it.name}`) : el("span", { class: "muted" }, "empty")]; })),
       row(el("button", { class: "btn small danger", id: "adClearInv", onclick: () => confirmBox("Delete every item you carry (and unequip everything)?", () => ops.clearInventory()) }, "Clear whole inventory"))))];
+    if(globalThis.__ux98 && globalThis.__ux98.ownerCard) out.push(safe("Soul Society cosmetics", () => globalThis.__ux98.ownerCard({ card, btn, row, muted, el })));
     out.push(safe("Item spawner", () => {
       const all = Object.values(ITEMS).filter(it => it && it.id && it.name).sort((a, b) => rarityRank(a) - rarityRank(b) || String(a.name).localeCompare(String(b.name)));
       const rset = [...new Set(all.map(rarityKey))].sort((a, b) => (RARITY_ORDER.indexOf(a) + 1 || 99) - (RARITY_ORDER.indexOf(b) + 1 || 99));
