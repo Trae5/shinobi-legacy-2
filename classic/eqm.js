@@ -4,7 +4,7 @@
 // Visual code only: never reads or writes saves, inventories or equipment.
 let T = null, C = null;          // THREE, context from g3d (matFor, toon, dims)
 export const VERSION = "eq1.1";
-export const IDS = ["g3_katana", "g3_short", "venuzdor", "heavenspear", "tj_wyrm"];
+export const IDS = ["g3_katana", "g3_short", "venuzdor", "heavenspear", "tj_wyrm", "sw_kurogane", "sw_shinkai"];
 
 /* ------------------------------------------------------------------ palette */
 // One shared swatch table: g3d.matFor() caches by colour, so every item that uses a swatch shares one material.
@@ -517,6 +517,139 @@ function wyrmGeo(lod, path){
 
 B.tj_wyrm = lod => { const r = B.heavenspear(lod); r.sheath = null; return r; }; // the spear as carried inside the wyrm (no back clasps)
 
+/* ------------------------------------------- up72: Mythic swords (Kurogane, Shinkai) */
+// Two original katana-class swords with their own silhouettes. Emissive seams use their own FX swatches so the
+// Resonance passives (cosmetic) can brighten one player's blade without touching anyone else's.
+Object.assign(PAL, {
+  krObs:   [.06, .05, .07, .75],  // Kurogane: obsidian black steel
+  krGuard: [.10, .07, .08, .55],  // twisted black guard
+  krWrap:  [.30, .03, .06, 0],    // dark crimson cord wrap
+  krSaya:  [.05, .04, .05, .35],  // black lacquer saya
+  skSteel: [.80, .82, .88, .9],   // Shinkai: pale silver steel
+  skDark:  [.08, .08, .11, .6],   // silver-black fittings
+  skWrap:  [.10, .09, .14, 0],    // dark violet-black wrap
+});
+Object.assign(FXPAL, { krEdge: [.92, .08, .1], krCrack: [1, .3, .16], skEdge: [.58, .32, 1], skFrag: [.72, .52, 1] });
+
+// Kurogane, Blade of the Fallen (mythical): broad straight-backed obsidian blade with a chisel tip and a notched,
+// broken-looking spine; a burning crimson edge seam on both faces and branching red fractures; a guard of twisted
+// black prongs; crimson cord wrap; a heavy black saya with a cracked crimson seam at the mouth.
+B.sw_kurogane = lod => {
+  const L = .86, g = .29, bl = new GB(), sh = new GB(), N = lod ? 10 : 22, sori = .028;
+  const curve = s => -sori * s * s;
+  const notch = s => (lod ? 0 : ((s > .22 && s < .3) || (s > .5 && s < .55) ? .006 : 0));    // two bites out of the spine
+  const sec = s => {
+    const w = .064 - .01 * s, t = .019 - .005 * s; let ze = w / 2, zs = -w / 2 + notch(s);
+    if(s > .82){ const u = (s - .82) / .18; ze = w / 2 - w * .96 * u; zs = -w / 2 + w * .04 * u * u; }   // chisel tip: straight cut
+    return { ze: s >= 1 ? zs + .0006 : ze, zs, t: s >= 1 ? .001 : t, dz: curve(s), sh: .58 };
+  };
+  if(lod === 2){
+    blade(bl, "krObs", L, 3, s => ({ ze: .03 * (1 - s), zs: -.03, t: .014, dz: curve(s) }), 4);
+    box(bl, "krGuard", [0, 0, 0], [.09, .014, .11]); box(bl, "krWrap", [0, -g / 2, 0], [.042, g, .05]);
+    blade(sh, "krSaya", L + .03, 3, s => ({ ze: .04, zs: -.04, t: .032, dz: curve(s) }), 4);
+    return { blade: bl, sheath: sh, L, g };
+  }
+  blade(bl, "krObs", L, N, sec, 6);
+  // crimson edge seam on both faces (thin emissive strip just inside the cutting edge, follows the chisel tip)
+  const seg = lod ? 8 : 20;
+  for(const sd of [-1, 1]) for(let i = 0; i < seg; i++){
+    const P = (s, f) => { const q = sec(s); const z = q.zs + (q.ze - q.zs) * f + q.dz; return [sd * (q.t * .24 + .0014), s * L, z]; };
+    const s0 = .04 + i / seg * .94, s1 = .04 + (i + 1) / seg * .94, a = P(s0, .8), c = P(s1, .8), a2 = P(s0, .93), c2 = P(s1, .93);
+    sd > 0 ? bl.q("krEdge", a, c, c2, a2) : bl.q("krEdge", a, a2, c2, c);
+  }
+  if(!lod){ // fractures: branching zig-zags across both faces, toward the spine
+    const cracks = [[.12, [[.78, 0], [.6, .03], [.48, .01], [.36, .045]]], [.34, [[.8, 0], [.62, .04], [.5, .02], [.4, .06], [.3, .05]]], [.58, [[.79, 0], [.6, -.02], [.47, .02]]], [.7, [[.78, 0], [.66, .03], [.52, .02]]]];
+    for(const sd of [-1, 1]) for(const [s, pts] of cracks){
+      const P = pts.map(([f, ds]) => { const q = sec(s + ds); return [sd * (q.t * .25 + .0018), (s + ds) * L, q.zs + (q.ze - q.zs) * f + q.dz]; });
+      for(let i = 0; i + 1 < P.length; i++){ const a = P[i], c = P[i + 1], w = [0, .0028, 0]; sd > 0 ? bl.q("krCrack", a, c, V.add(c, w), V.add(a, w)) : bl.q("krCrack", a, V.add(a, w), V.add(c, w), c); }
+    }
+  }
+  // habaki
+  lathe(bl, "krGuard", [[0, .002], [.022, .002], [.022, .04], [0, .04]], 6, [0, 0, 0], 1.8, Math.PI / 6);
+  // twisted guard: a small dark plate plus four prongs that spiral back toward the grip
+  plate(bl, "krGuard", ell(.04, .05, lod ? 6 : 10, Math.PI / 4), -.008, .008, lod ? 0 : .002);
+  const nP = lod ? 2 : 4;
+  for(let k = 0; k < nP; k++){
+    const a0 = (k / nP) * Math.PI * 2 + Math.PI / 4, path = [];
+    for(let i = 0; i <= (lod ? 3 : 7); i++){ const u = i / (lod ? 3 : 7), a = a0 + u * 1.5, r = .03 + .075 * Math.sin(u * Math.PI * .85); path.push([Math.cos(a) * r, -.004 - u * .05 + Math.sin(u * 3.1) * .01, Math.sin(a) * r * 1.2]); }
+    taper(bl, "krGuard", path, u => .007 * (1 - u * .7), u => .005 * (1 - u * .6), [0, 1, 0]);
+  }
+  // grip: obsidian core, crimson cord wrap (crossed bands), black pommel with a crimson cap
+  const gs = ell(.02, .026, 8, Math.PI / 8);
+  loft(bl, "krObs", [ringY(gs, -.012), ringY(gs, -g + .022, 0, 0, .94, .94)], false, false);
+  lathe(bl, "krGuard", [[0, -.012], [.024, -.012], [.024, -.03], [0, -.03]], 8, [0, 0, 0], 1.3, Math.PI / 8);
+  lathe(bl, "krGuard", [[.024, -g + .034], [.026, -g + .014], [.02, -g], [0, -g - .01]], 8, [0, 0, 0], 1.25, Math.PI / 8);
+  const nb = lod ? 4 : 10;
+  for(let i = 0; i < nb; i++){ const y = -.044 - i * (g - .085) / (nb - 1), tl = (i % 2 ? 1 : -1) * .5, ws = ell(.0225, .0285, 8, Math.PI / 8); loft(bl, "krWrap", [ringY(gs, y - .008, 0, tl), ringY(ws, y - .008, 0, tl), ringY(ws, y + .008, 0, tl), ringY(gs, y + .008, 0, tl)], false, false); }
+  if(!lod) gem(bl, "krEdge", [0, -g - .01, 0], .009, .009, 0, -.012, 4);
+  // saya: broad lens section, black lacquer, a crimson crack seam near the mouth and two dark bands
+  const NS = lod ? 8 : 16, Ls = L + .04;
+  const ssec = s => { const q = sec(Math.min(s * Ls / L, .985)); return { c: q.dz + (q.ze + q.zs) / 2 * .3, w: .043 - .008 * s, t: .02 - .002 * s }; };
+  const sring = (s, k = 1) => { const q = ssec(s); return ell(q.t * k, q.w * k, lod ? 6 : 8).map(([x, z]) => [x, s * Ls + .02, z + q.c]); };
+  const R = []; for(let i = 0; i <= NS; i++) R.push(sring(i / NS)); loft(sh, "krSaya", R, true, false);
+  const tipC = cen(R[NS]); for(let j = 0; j < R[NS].length; j++) sh.t("krGuard", V.add(tipC, [0, .016, 0]), R[NS][j], R[NS][(j + 1) % R[NS].length]);
+  const band = (s, h, sw, k = 1.1) => { const a = sring(s, k), c = sring(Math.min(1, s + h / Ls), k); loft(sh, sw, [a, c], false, false); };
+  band(0, .03, "krGuard"); band(.92, .06, "krGuard", 1.08);
+  if(!lod){ band(.4, .016, "krGuard"); band(.66, .016, "krGuard");
+    for(const sd of [-1, 1]){ const P = [[.03, 0], [.09, .008], [.14, -.006], [.2, .01], [.26, 0]].map(([s, dz]) => { const q = ssec(s); return [sd * (q.t * 1.02), s * Ls + .02, q.c + dz]; }); for(let i = 0; i + 1 < P.length; i++){ const a = P[i], c = P[i + 1], w = [0, 0, .004]; sd > 0 ? sh.q("krCrack", a, c, V.add(c, w), V.add(a, w)) : sh.q("krCrack", a, V.add(a, w), V.add(c, w), c); } }
+  }
+  return { blade: bl, sheath: sh, L, g };
+};
+
+// Shinkai, The Hollow Edge (mythical): slim silver-black katana whose blade is two rails, spine and edge, with an open
+// window between them (the "hollow"), bridged three times; violet fractures inside the window; a broken ring guard of
+// three arcs; dark wrap; slim silver-black saya with a violet seam. Floating violet fragments orbit the drawn blade (core).
+B.sw_shinkai = lod => {
+  const L = .82, g = .26, bl = new GB(), sh = new GB(), co = new GB(), N = lod ? 10 : 22, sori = .02;
+  const curve = s => -sori * s * s, W = s => .046 - .012 * s;
+  const tipK = s => (s > .88 ? 1 - Math.pow((s - .88) / .12, 1.5) * .98 : 1);
+  if(lod === 2){
+    blade(bl, "skSteel", L, 3, s => ({ ze: .022 * (1 - s), zs: -.022, t: .01, dz: curve(s) }), 4);
+    box(bl, "skDark", [0, 0, 0], [.012, .012, .1]); box(bl, "skWrap", [0, -g / 2, 0], [.036, g, .044]);
+    blade(sh, "skDark", L + .03, 3, s => ({ ze: .032, zs: -.032, t: .026, dz: curve(s) }), 4);
+    return { blade: bl, sheath: sh, L, g };
+  }
+  const win = s => s > .14 && s < .84;   // the hollow
+  const spine = s => { const w = W(s) * tipK(s), zs = -W(s) / 2, ze = win(s) ? zs + W(s) * .3 : zs + w; return { zs, ze: s >= 1 ? zs + .0005 : ze, t: (s >= 1 ? .0008 : .013 - .003 * s), dz: curve(s), sh: .5 }; };
+  const edge = s => { const zs0 = -W(s) / 2, ze = zs0 + W(s) * tipK(s), zs = win(s) ? ze - W(s) * .32 : zs0; return { zs, ze: s >= 1 ? zs + .0005 : ze, t: (s >= 1 ? .0008 : .011 - .003 * s), dz: curve(s), sh: .6 }; };
+  blade(bl, "skSteel", L, N, spine, 6); blade(bl, "skSteel", L, N, edge, 6);
+  // bridges across the window
+  for(const s of [.32, .52, .7]){ const a = spine(s), b = edge(s); box(bl, "skDark", [0, s * L, (a.ze + b.zs) / 2 + a.dz], [a.t * .8, .012, Math.max(.004, b.zs - a.ze + .004)]); }
+  // violet fractures along the inner edge of the edge rail (both faces) and a seam along the spine rail
+  const seg = lod ? 8 : 18;
+  for(const sd of [-1, 1]) for(let i = 0; i < seg; i++){
+    const s0 = .16 + i / seg * .66, s1 = .16 + (i + 1) / seg * .66, jit = !lod && i % 3 === 1 ? .0035 : 0;
+    const P = (s, f, j = 0) => { const q = edge(s); return [sd * (q.t * .3 + .0012), s * L, q.zs + (q.ze - q.zs) * f + q.dz + j]; };
+    const a = P(s0, .12), c = P(s1, .12, jit), a2 = P(s0, .36), c2 = P(s1, .36, jit);
+    sd > 0 ? bl.q("skEdge", a, c, c2, a2) : bl.q("skEdge", a, a2, c2, c);
+  }
+  // habaki + broken ring guard (three arcs, gaps between them)
+  lathe(bl, "skDark", [[0, .002], [.018, .002], [.018, .034], [0, .034]], 6, [0, 0, 0], 1.7, Math.PI / 6);
+  plate(bl, "skDark", ell(.03, .036, lod ? 6 : 10), -.006, .006);
+  const arcs = lod ? [[.2, 1.9], [2.4, 4.0], [4.5, 5.9]] : [[.15, 1.75], [2.2, 3.85], [4.35, 5.95]];
+  for(const [a0, a1] of arcs){ const P = []; const n = lod ? 4 : 8; for(let i = 0; i <= n; i++){ const a = a0 + (a1 - a0) * i / n; P.push([Math.cos(a) * .066, (i % 2 && !lod ? .002 : 0), Math.sin(a) * .074]); } sweep(bl, "skDark", P, .011, .012, true, true, [0, 1, 0]); }
+  for(const a of [.9, 3.0, 5.15]) box(bl, "skDark", [Math.cos(a) * .045, 0, Math.sin(a) * .05], [.026, .008, .008]);
+  // grip: dark wrap, silver fittings
+  const gs = ell(.0175, .023, 8, Math.PI / 8);
+  loft(bl, "skDark", [ringY(gs, -.012), ringY(gs, -g + .02, 0, 0, .95, .95)], false, false);
+  lathe(bl, "skSteel", [[0, -.01], [.02, -.01], [.02, -.026], [0, -.026]], 8, [0, 0, 0], 1.3, Math.PI / 8);
+  lathe(bl, "skSteel", [[.02, -g + .028], [.021, -g + .01], [.015, -g], [0, -g - .006]], 8, [0, 0, 0], 1.25, Math.PI / 8);
+  const nb = lod ? 4 : 9;
+  for(let i = 0; i < nb; i++){ const y = -.04 - i * (g - .075) / (nb - 1), tl = (i % 2 ? 1 : -1) * .38, ws = ell(.0195, .0255, 8, Math.PI / 8); loft(bl, "skWrap", [ringY(gs, y - .007, 0, tl), ringY(ws, y - .007, 0, tl), ringY(ws, y + .007, 0, tl), ringY(gs, y + .007, 0, tl)], false, false); }
+  // floating fragments (core group, orbits the blade while drawn; hidden in the sheath and on far players)
+  if(!lod) for(let i = 0; i < 6; i++){ const a = i * 1.05, r = .075 + (i % 2) * .02, y = (i - 2.5) * .11; gem(co, "skFrag", [Math.cos(a) * r, y, Math.sin(a) * r], .007, .007, .01, .014, 3, a); }
+  // saya: slim, silver-black, violet seam along the back
+  const NS = lod ? 8 : 16, Ls = L + .035;
+  const ssec = s => { const q = edge(Math.min(s * Ls / L, .985)); return { c: q.dz, w: .031 - .005 * s, t: .016 - .002 * s }; };
+  const sring = (s, k = 1) => { const q = ssec(s); return ell(q.t * k, q.w * k, lod ? 6 : 8).map(([x, z]) => [x, s * Ls + .02, z + q.c]); };
+  const R = []; for(let i = 0; i <= NS; i++) R.push(sring(i / NS)); loft(sh, "skDark", R, true, false);
+  const tipC = cen(R[NS]); for(let j = 0; j < R[NS].length; j++) sh.t("skSteel", V.add(tipC, [0, .012, 0]), R[NS][j], R[NS][(j + 1) % R[NS].length]);
+  const band = (s, h, k = 1.1) => { const a = sring(s, k), c = sring(Math.min(1, s + h / Ls), k); loft(sh, "skSteel", [a, c], false, false); };
+  band(0, .024); band(.95, .04, 1.06);
+  if(!lod){ band(.5, .01); for(let i = 0; i < 12; i++){ const s0 = .06 + i * .07, s1 = s0 + .05, q0 = ssec(s0), q1 = ssec(s1), a = [0, s0 * Ls + .02, q0.c - q0.w * 1.01], c = [0, s1 * Ls + .02, q1.c - q1.w * 1.01], w = [.004, 0, 0]; sh.q("skEdge", V.sub(a, w), V.sub(c, w), V.add(c, w), V.add(a, w)); } }
+  return { blade: bl, sheath: sh, core: lod ? null : co, L, g };
+};
+
 /* --------------------------------------------------------------- registry */
 // rarity: design tier; sheath: where the scabbard sits (anchor + placement); hold: grip in the right hand
 export const REG = {
@@ -526,6 +659,9 @@ export const REG = {
   // up60: Toji. heavenspear = equipped (basics + techniques); tj_wyrm = stored in the Hoard Wyrm (techniques only)
   heavenspear: { rarity: "legendary", spear: 1, hand: .72 },
   tj_wyrm:     { rarity: "legendary", spear: 1, hand: .72, moveOnly: 1 },
+  // up72: Mythic Collection swords (katana sheath on the left hip, own motion set, cosmetic Resonance)
+  sw_kurogane: { rarity: "mythical", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .42, myth: "ruin" },
+  sw_shinkai:  { rarity: "mythical", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .44, myth: "void" },
 };
 export const has = id => !!REG[id];
 export const BUDGET = { common: [600, 250, 2], uncommon: [900, 350, 2], rare: [1200, 500, 3], epic: [1800, 700, 3], legendary: [2600, 1000, 4], mythical: [3500, 1300, 4], secret: [3500, 1300, 4] };
@@ -673,6 +809,7 @@ export function detach(model, id){
   if(st.lod >= 0) release(id, st.lod);
   if(st.mode !== "sheathed" && st.armHint) st.armHint = 0;
   if(st.R.spear){ st.wormG && st.wormG.parent && st.wormG.parent.remove(st.wormG); st.wormK && releaseKey(st.wormK); kunaiHide(st, false); dropTrail(st); }
+  if(st.R.myth) mythDetach(st);
   delete W[id];
   // the spear leaves the wyrm when the wyrm goes: re-mount the equipped spear on the back
   if(id === "tj_wyrm" && W.heavenspear && W.heavenspear.mount.kind === "wyrm") attachSpear(model, "heavenspear", REG.heavenspear, fitOf(model));
@@ -743,6 +880,7 @@ function guardArm(st){ // block with a sword: hold the guard at chest height, ou
 }
 function blocked(model){ const s = model.userData_sr; return !!(s && s.holder && s.holder.visible); } // Bleach soul reaper holds a zanpakuto
 export function step(st, dt, H){
+  if(st.R.myth) return stepMyth(st, dt, H);
   if(st.R.spear){ if(st.inner) stepSpear(st, dt, H); else flareTick(st, dt); return; }
   const s = (H && H.state) || "idle", m = st.model;
   if(st.until !== undefined){ st.until -= dt; if(st.until <= 0 && st.mode === "drawn"){ st.mode = "sheathing"; st.t = 0; st.swap = false; } }
@@ -1139,4 +1277,131 @@ function setLodSpear(st, lod, e){
   e.refs++; if(st.lod !== undefined && st.lod >= 0) release(st.id, st.lod);
   st.lod = lod; st.e = e; st.tris = (st.inner ? e.parts.blade.reduce((a, p) => a + p.tris, 0) : 0) + (st.mount.kind === "back" && e.parts.sheath ? e.parts.sheath.reduce((a, p) => a + p.tris, 0) : 0) + wt;
   if(st.flareT > 0) for(const c of st.bladeG.children) if(c.isMesh && c.userData.eqsw === "tjedge") c.material = mat("tjflare");
+}
+
+/* ------------------------------------------- up72: Mythic sword motion + Resonance (cosmetic) */
+// Kurogane / Shinkai ride the katana sheath (left hip, cross draw) and the game's own attack timers: light hits at
+// ~0.1 s, heavy at ~0.32 s, exactly as with any sword, so damage, speed, reach, stagger and combos stay the game's.
+// Only the arm and blade pose, trails, glow and particles differ. Outside hooks (all optional, visual only):
+//   globalThis.__SLmythSword(ev, st, worldPoint)  ev: swing | impact | pulse | ripple | draw | ember | inspect
+export const MYTH = "my72";
+const MK = (t, a, b, c, d, x = {}) => ({ t, a, b, c, d, ...x });
+const MREC = (t) => MK(t, -.6, .25, -1.0, [.25, -.3, .92]);
+export const MYTH_MOVES = {
+  // diagonal cut from high right to low left
+  light1: { dur: .34, tr: [[.02, .15]], keys: [MK(0, -1.95, .95, -.55, [.55, .78, .3]), MK(.1, -.65, -.25, -.3, [-.35, -.55, .76], { hit: 1 }), MK(.2, -.58, -.3, -.34, [-.4, -.6, .7]), MREC(.34)] },
+  // flat cut right to left with a torso turn
+  light2: { dur: .34, tr: [[.02, .16]], keys: [MK(0, -1.15, .95, -.4, [.92, .1, .38], { tw: .4 }), MK(.1, -1.3, -.42, -.24, [-.82, .02, .58], { tw: -.45, hit: 1 }), MK(.2, -1.24, -.46, -.3, [-.86, 0, .52], { tw: -.45 }), { ...MREC(.34), tw: 0 }] },
+  // rising cut (combo finisher)
+  light3: { dur: .4, tr: [[.03, .19]], keys: [MK(0, -.38, .32, -.6, [.3, -.72, .62]), MK(.11, -2.25, .4, -.28, [.08, .92, .38], { hit: 1 }), MK(.24, -2.2, .38, -.3, [.06, .94, .34]), MREC(.4)] },
+  // two-handed overhead
+  heavy: { dur: .6, tr: [[.25, .42]], keys: [MK(0, -.85, .6, -.8, [.42, .6, .68]), MK(.26, -2.7, .3, -.38, [0, .96, -.25]), MK(.34, -.95, .1, -.2, [0, -.72, .7], { hit: 1 }), MK(.46, -.72, .1, -.24, [0, -.76, .64]), MREC(.6)] },
+  windup: { dur: 9, keys: [MK(0, -.9, .7, -.7, [.5, .6, .62]), MK(.3, -2.2, .5, -.45, [.1, .95, .2])] },
+  // inspection: lift the blade upright before the face, lay it flat to show the side, turn the edge, then lower
+  inspect: { dur: 2.4, tr: [], keys: [MREC(0), MK(.35, -1.5, .15, -1.55, [0, .98, .2], { tw: .15 }), MK(.85, -1.4, .1, -1.6, [0, .98, .2], { tw: .15, spin: 1 }), MK(1.25, -1.2, -.25, -1.5, [-.95, .1, .3], { tw: .1 }), MK(1.75, -1.2, -.25, -1.5, [-.95, .1, .3], { tw: .1, turn: 1 }), MK(2.1, -.9, .1, -1.2, [.2, -.4, .9]), MREC(2.4)] },
+  // idle stance while drawn: low guard, tip forward
+  stance: { dur: 1, keys: [MK(0, -.7, .3, -1.1, [.28, -.32, .9])] },
+};
+const MSW = { sw_kurogane: ["krEdge", "krCrack"], sw_shinkai: ["skEdge", "skFrag"] };
+const MATTACK = /^(light[123]|heavy)$/;
+const msig = (ev, st, p) => { try{ const f = globalThis.__SLmythSword; f && f(ev, st, p); }catch(e){} };
+function mythMats(st){
+  const z = st.rz, want = MSW[st.id] || [];
+  const fix = G => { for(const c of G.children){ if(c.isMesh && want.includes(c.userData.eqsw) && !c.userData.myInst){ const k = c.userData.eqsw; z.mats[k] = z.mats[k] || mat(k).clone(); z.mats[k].userData.noPulse = 1; c.material = z.mats[k]; c.userData.myInst = 1; } if(c.isGroup) fix(c); } };
+  fix(st.bladeG); fix(st.sheathG);
+}
+function mythGlow(st, dt){
+  const z = st.rz, k = st.id === "sw_kurogane" ? 1 : .8; z.pulse = Math.max(0, (z.pulse || 0) - dt * 2.5);
+  const base = st.mode === "sheathed" ? .35 : .55, v = base + z.lvl * 1.5 * k + z.pulse * 2.2;
+  for(const m of Object.values(z.mats)) if(m.emissiveIntensity !== undefined) m.emissiveIntensity = v;
+}
+const MTRN = 12;
+function mythTrail(st, dt, on){
+  let tr = st.mtr; const ruin = st.id === "sw_kurogane", z = st.rz;
+  if(!tr){
+    if(!on) return; const scene = st.model.root.parent; if(!scene) return;
+    const g = new T.BufferGeometry(), pos = new Float32Array(MTRN * 2 * 3), idx = [];
+    for(let i = 0; i + 1 < MTRN; i++){ const a = i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+    g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setIndex(idx);
+    const m = C.toon(ruin ? 0xa0101e : 0x7a4ae0, { unique: true }); m.transparent = true; m.depthWrite = false; m.side = T.DoubleSide; m.blending = 2;
+    m.emissive && (ruin ? m.emissive.setRGB(.75, .05, .08) : m.emissive.setRGB(.45, .28, .95));
+    const mesh = new T.Mesh(g, m); mesh.name = "g3:myth_trail"; mesh.frustumCulled = false; mesh.userData.bake = false; mesh.renderOrder = 3;
+    tr = st.mtr = { mesh, pos, pts: [], scene, a: new T.Vector3(), b: new T.Vector3() }; scene.add(mesh); stats.trails = (stats.trails || 0) + 1;
+  }
+  tr.mesh.material.opacity = .45 + z.lvl * .4;   // Resonance: a heavier trail as the combo builds
+  if(on){ st.bladeG.updateWorldMatrix(true, false); tipOf(st, tr.a, tr.b); tr.pts.unshift([tr.a.x, tr.a.y, tr.a.z, tr.b.x, tr.b.y, tr.b.z]); if(tr.pts.length > MTRN) tr.pts.length = MTRN; }
+  else { tr.pts.pop(); tr.pts.length && tr.pts.pop(); }
+  if(!tr.pts.length){ tr.mesh.parent && tr.mesh.parent.remove(tr.mesh); tr.mesh.geometry.dispose(); tr.mesh.material.dispose(); st.mtr = null; return; }
+  const P = tr.pos, last = tr.pts[tr.pts.length - 1], wk = .8 + z.lvl * .2;
+  for(let i = 0; i < MTRN; i++){ const q = tr.pts[i] || last, k = i / (MTRN - 1), mx = (q[0] + q[3]) / 2, my = (q[1] + q[4]) / 2, mz = (q[2] + q[5]) / 2, w = (1 - k * .85) * wk;
+    P.set([mx + (q[0] - mx) * w, my + (q[1] - my) * w, mz + (q[2] - mz) * w, mx + (q[3] - mx) * w, my + (q[4] - my) * w, mz + (q[5] - mz) * w], i * 6); }
+  tr.mesh.geometry.attributes.position.needsUpdate = true; tr.mesh.geometry.computeBoundingSphere();
+}
+export function mythDetach(st){
+  if(st.mtr){ st.mtr.pts.length = 0; mythTrail(st, 0, false); }
+  if(st.rz) for(const m of Object.values(st.rz.mats)) m.dispose();
+}
+// world tip point of a drawn mythic blade
+function mtip(st){ const a = new T.Vector3(), b = new T.Vector3(); st.bladeG.updateWorldMatrix(true, false); tipOf(st, a, b); return a.lerp(b, .35); }
+function stepMyth(st, dt, H){
+  const s = (H && H.state) || "idle", m = st.model;
+  const z = st.rz || (st.rz = { lvl: 0, combo: 0, last: -9, prev: "", insp: -1, clock: 0, mats: {}, emb: 0, pulse: 0, fired: "" });
+  z.clock += dt; mythMats(st);
+  if(blocked(m)){ if(st.mode !== "sheathed") stowNow(st); z.insp = -1; return; }
+  if(s === "cast" || s === "throw"){ if(st.mode !== "sheathed") stowNow(st); z.insp = -1; mythTrail(st, dt, false); mythGlow(st, dt); return; }   // hands free for signs / throws
+  // Resonance: count swings in one combo (the game's combo window is short; 1.2 s between swings keeps it going)
+  if(MATTACK.test(s) && s !== z.prev){ z.combo = z.clock - z.last < 1.2 ? z.combo + 1 : 1; z.last = z.clock; z.fired = ""; }
+  z.prev = s; if(z.clock - z.last > 1.6) z.combo = 0;
+  const target = Math.min(1, z.combo / 4); z.lvl += (target - z.lvl) * Math.min(1, dt * (target > z.lvl ? 10 : 1.2));
+  const fight = COMBAT.test(s) || s === "block";
+  if(z.req){ z.req = 0; if(!fight && s !== "dead" && s !== "stunned" && s !== "dodge"){ z.insp = 0; msig("inspect", st, null); } }
+  if(fight){ st.idle = 0; z.insp = -1; if(st.mode === "sheathed" || st.mode === "sheathing"){ holdNow(st); reach(st, 1); st.mode = "drawn"; st.t = 0; msig("draw", st, mtip(st)); } }
+  else st.idle += dt;
+  if(z.insp >= 0 && (st.mode === "sheathed" || st.mode === "sheathing")){ holdNow(st); st.mode = "drawn"; st.t = 0; z.flour = 0; msig("draw", st, mtip(st)); }
+  let on = false;
+  if(st.mode === "drawn"){
+    st.t += dt; let pose = null, mv = null;
+    if(MATTACK.test(s) || s === "windup"){ mv = MYTH_MOVES[s]; pose = samplePose(mv.keys, Math.min(H.t || 0, mv.dur)); on = inWin(mv.tr, H.t || 0); }
+    else if(z.insp >= 0){ mv = MYTH_MOVES.inspect; z.insp += dt; pose = samplePose(mv.keys, Math.min(z.insp, mv.dur)); if(z.insp >= mv.dur){ z.insp = -1; st.idle = TIMING.autoSheath * .7; } }
+    else if(s === "idle" && st.t > .2){ const k = MYTH_MOVES.stance.keys[0], br = Math.sin(z.clock * 1.6) * .03; pose = { a: k.a + br, b: k.b, c: k.c - br, d: k.d, tw: undefined }; }
+    if(pose){ armToM(st, pose); aimSpear(st, pose.d); }
+    else if(s === "block"){ guardArm(st); guardPose(st); }
+    else holdNow(st);
+    // inspect flourishes: a slow turn about the blade's own axis (spin) or a quarter roll showing the edge (turn)
+    if(z.insp >= 0 && pose){ const kk = mv.keys; let roll = 0; for(let i = 0; i + 1 < kk.length; i++){ if(z.insp >= kk[i].t && z.insp < kk[i + 1].t){ const u = (z.insp - kk[i].t) / (kk[i + 1].t - kk[i].t); if(kk[i + 1].spin) roll = u * Math.PI * 2; if(kk[i + 1].turn) roll = Math.sin(u * Math.PI) * Math.PI / 2; } } if(roll) st.bladeG.rotateY(roll); }
+    if(z.flour >= 0){ z.flour += dt; if(z.flour < .3) st.bladeG.rotateY((1 - z.flour / .3) * Math.PI * 2 * .6); else z.flour = -1; }   // draw flourish
+    avoid(st);
+    if(pose && pose.hit && mv && z.fired !== s && MATTACK.test(s)){
+      z.fired = s; const p = mtip(st); msig("swing", st, p);
+      if(z.combo >= 4){ z.pulse = 1; msig("pulse", st, p); }
+      if(st.id === "sw_shinkai" && (s === "light3" || s === "heavy")) msig("ripple", st, p);
+    }
+    if(!fight && z.insp < 0 && st.idle > TIMING.autoSheath && s !== "dodge" && s !== "dead" && s !== "stunned"){ st.mode = "sheathing"; st.t = 0; st.swap = false; }
+  } else if(st.mode === "sheathing"){
+    st.t += dt; const k = Math.min(1, st.t / TIMING.sheath);
+    reach(st, k < .5 ? k * 2 : (1 - k) * 2);
+    if(k >= .55 && !st.swap){ st.swap = true; stowNow(st); st.mode = "sheathing"; st.t = k * TIMING.sheath; }
+    if(k >= 1){ st.mode = "sheathed"; st.t = 0; }
+  }
+  mythTrail(st, dt, on && !LOW && st.lod === 0);
+  mythGlow(st, dt);
+  if(st.core && st.fxOn !== false && st.mode !== "sheathed"){ st.core.rotation.y += dt * 1.4; st.core.position.x = Math.sin(z.clock * 2) * .004; }
+  // Kurogane's sheath breathes faint embers (near players only)
+  if(st.id === "sw_kurogane" && !LOW && st.lod === 0){ z.emb += dt; if(z.emb > .32){ z.emb = 0; const p = new T.Vector3(0, .06, 0); st.sheathG.localToWorld(p); msig("ember", st, p); } }
+}
+function armToM(st, p){ // like armTo, but always applies the right-arm pose
+  const a = st.model.parts.armR; a.sh.rotation.x = p.a; a.sh.rotation.z = p.b; a.el.rotation.x = p.c;
+  if(p.tw !== undefined) st.model.parts.torso.rotation.y = p.tw * .6;
+  a.sh.updateWorldMatrix(true, true);
+}
+// start the inspection on a model that carries a mythic sword (local key / remote event); false if none
+export function inspect(model){
+  const W = model && model.root && model.root.userData.eqw; if(!W) return false;
+  for(const id of ["sw_kurogane", "sw_shinkai"]) if(W[id]){ const st = W[id]; st.rz = st.rz || { lvl: 0, combo: 0, last: -9, prev: "", insp: -1, clock: 0, mats: {}, emb: 0, pulse: 0, fired: "" }; st.rz.req = 1; return id; }
+  return false;
+}
+export function mythState(model){
+  const W = model && model.root && model.root.userData.eqw; if(!W) return null;
+  for(const id of ["sw_kurogane", "sw_shinkai"]) if(W[id]){ const st = W[id], z = st.rz || {}; return { id, mode: st.mode, lvl: z.lvl || 0, combo: z.combo || 0, insp: z.insp ?? -1, trail: !!st.mtr, inHand: st.bladeG.parent === model.parts.armR.el, glow: Object.values(z.mats || {}).map(m => m.emissiveIntensity) }; }
+  return null;
 }
