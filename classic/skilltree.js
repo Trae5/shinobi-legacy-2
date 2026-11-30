@@ -1,5 +1,5 @@
 // skilltree.js - Shinobi Legacy: Remastered, up103 "Skill Tree Overhaul" (engine + game hooks; the window is skilltree_ui.js).
-// Loaded from index.html as <script type="module" src="skilltree.js?v=up103">. Installs globalThis.SLSkills with the same
+// Loaded from index.html as <script type="module" src="skilltree.js?v=up103h">. Installs globalThis.SLSkills with the same
 // API names as up86 / up86b (sync, stat, jutsu, xp, ryo, mxp, buyAttr, statsPanel, key, open ...) plus the up103 hooks:
 //   hit(game, target, hitInfo, dmg)   game.js ot(): the one place every hit passes. Outgoing damage per attack type
 //                                     (taijutsu, kenjutsu, kunai, techniques), incoming damage reduction, evasion,
@@ -12,8 +12,8 @@
 //   dash mods                         slDash.modFn (speed, chain stamina, chain window, i-frames, full recovery).
 // Effects are summed per key over the owned nodes and capped (EFFECTS in skilltree_data.js; duels use the lower PvP
 // caps and HIT_LIMITS). Save: profile.skills v2 (additive; v1 = up86 migrates, see migrate()).
-import * as D from "./skilltree_data.js?v=up103";
-import * as RL from "./skilltree_rules.js?v=up103";
+import * as D from "./skilltree_data.js?v=up103h";
+import * as RL from "./skilltree_rules.js?v=up103h";
 export { D as DATA };
 export const VERSION = "sk103.1";
 const W = globalThis;
@@ -734,7 +734,7 @@ export function fxLine(k, v){
 export function fxText(fx, ranks = 1){ return Object.entries(fx || {}).map(([k, v]) => fxLine(k, v * ranks)).join(" · "); }
 
 // ---------------------------------------------------------------- the window (skilltree_ui.js) and the Stats tab card
-import * as UI from "./skilltree_ui.js?v=up103";
+import * as UI from "./skilltree_ui.js?v=up103h";
 export const tile = String.fromCodePoint(127795);
 const API = { VERSION, DATA: D, RULES, RL, stats, U, sync, stat, jutsu, hit, tick, xp, ryo, mxp, volley, buki, save1, senseR, seeVeil, summonMod, dashMods, installDash, installBlock,
   mod, raw, available, earned, canBuy, buy, buyAttr, respec, respecCost, revert, nodeState, visibility, fxText, fxLine, sageTier, gateOk, active, weaponClass, jclass,

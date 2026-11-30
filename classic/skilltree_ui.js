@@ -13,7 +13,7 @@
 // state (SL.menuOpen, input off, pointer lock released) while the window is open.
 const W = globalThis;
 let A = null, D = null;   // the engine API and the data module (bind)
-export function bind(api){ A = api; D = api.DATA; }
+export function bind(api){ A = api; D = api.DATA; try { ensureCss(); } catch (e) {} }   // up103h: request the stylesheet at page load, not on the first open
 const num = (v, d = 0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const DOC = () => W.document;
@@ -28,7 +28,7 @@ function el(tag, a, ...kids){
   const e = DOC().createElement(tag);
   if(a) for(const [k, v] of Object.entries(a)){
     if(v == null || v === false) continue;
-    if(k === "class") e.className = v; else if(k === "style") Object.assign(e.style, v); else if(k === "html") e.innerHTML = v;
+    if(k === "class") e.className = v; else if(k === "style"){ for(const [sk, sv] of Object.entries(v)){ if(sk.startsWith("--")){ try { e.style.setProperty(sk, sv); } catch (er) {} } else e.style[sk] = sv; } } else if(k === "html") e.innerHTML = v;
     else if(k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : String(v));
   }
   for(const c of kids.flat()) if(c != null && c !== false) e.append(typeof c === "string" || typeof c === "number" ? String(c) : c);
@@ -52,8 +52,9 @@ export function claim(){
 function onLock(){ if(isOpen()) claim(); }
 function ensureCss(){
   const d = DOC(); if(!d || !d.head || d.getElementById("skCss")) return;
-  let href = "skilltree.css?v=up103"; try { href = new URL("skilltree.css?v=up103", import.meta.url).href; } catch (e) {}
-  d.head.append(el("link", { id: "skCss", rel: "stylesheet", href }));
+  let href = "skilltree.css?v=up103h"; try { href = new URL("skilltree.css?v=up103h", import.meta.url).href; } catch (e) {}
+  // up103h: when the sheet arrives, measure the tree again (until it applies, the canvas has its 300x150 default size)
+  d.head.append(el("link", { id: "skCss", rel: "stylesheet", href, onload: () => { if(isOpen()){ sizeCanvas(); dirty(); } } }));
 }
 
 // ---------------------------------------------------------------- state
@@ -80,7 +81,7 @@ export function open(cat){
 }
 export function close(){
   if(!UI || !UI.open) return false;
-  UI.open = false; try { UI.root.remove(); } catch (e) {}
+  UI.open = false; try { UI.ro && UI.ro.disconnect(); } catch (e) {} try { UI.root.remove(); } catch (e) {}
   for(const t of ["keydown", "keyup", "keypress"]) W.removeEventListener(t, onKey, true);
   W.removeEventListener("resize", onResize);
   try { DOC().removeEventListener("pointerlockchange", onLock); } catch (e) {}
@@ -190,7 +191,7 @@ function build(){
     UI.bEl = el("section", { class: "skBuilds", "aria-label": "Builds" }),
     UI.histEl = el("section", { class: "skHist", "aria-label": "Skill Point history" }));
   // centre
-  UI.cv = el("canvas", { class: "skCanvas", "aria-label": "Skill tree", role: "img" });
+  UI.cv = el("canvas", { class: "skCanvas", "aria-label": "Skill tree", role: "img", style: { position: "absolute", left: "0", top: "0", width: "100%", height: "100%" } });   // up103h: out of the flow even before the stylesheet applies
   UI.brEl = el("div", { class: "skBranches", "aria-hidden": "true" });
   UI.legend = el("div", { class: "skLegend" },
     ...[["available", "Available"], ["unlocked", "Learned"], ["maxed", "Mastered"], ["locked", "Locked"], ["legend", "Legendary / Mythic"]].map(([k, t]) => el("span", { class: "skLg skLg_" + k }, el("i"), t)));
@@ -201,7 +202,7 @@ function build(){
     el("button", { "aria-label": "Reset view", "data-zoom": "reset", title: "Reset view (0)", onclick: () => resetView() }, "\u21ba"));
   UI.tabs = el("nav", { class: "skCatTabs", role: "tablist", "aria-label": "Categories" });
   UI.prevBar = el("div", { class: "skPrevBar" });
-  UI.view = el("section", { class: "skView", "aria-label": "Skill tree" }, UI.tabs, UI.treeHead = el("div", { class: "skTreeHead" }), el("div", { class: "skWrap" }, UI.cv, UI.brEl), ctl, UI.legend, UI.prevBar,
+  UI.view = el("section", { class: "skView", "aria-label": "Skill tree" }, UI.tabs, UI.treeHead = el("div", { class: "skTreeHead" }), el("div", { class: "skWrap", style: { position: "relative" } }, UI.cv, UI.brEl), ctl, UI.legend, UI.prevBar,
     UI.toastEl = el("div", { class: "skToasts", "aria-live": "polite" }));
   // right
   UI.info = el("aside", { class: "skR", "aria-label": "Selected skill", "aria-live": "polite" });
@@ -210,6 +211,9 @@ function build(){
   UI.root = root;
   (DOC().getElementById("ui") || DOC().body).append(root);
   panZoom(); sizeCanvas();
+  // up103h: follow the frame's real size: a resize observer where there is one, plus a few early re-checks
+  try { if(W.ResizeObserver){ UI.ro = new W.ResizeObserver(() => { if(isOpen() && sizeCanvas()) dirty(); }); UI.ro.observe(UI.cv.parentNode); } } catch (e) {}
+  for(const ms of [60, 250, 800]) later(() => { if(isOpen() && UI.root === root && sizeCanvas()) dirty(); }, ms);
   renderAll();
   if(!UI.views[UI.cat]) resetView(); else dirty();
   void p;
@@ -503,17 +507,22 @@ function buyClick(){
 
 // ---------------------------------------------------------------- canvas: view, pan / zoom, drawing
 function sizeCanvas(){
-  const cv = UI.cv, dpr = clamp(num(W.devicePixelRatio, 1), 1, 2);
-  let w = num(cv.clientWidth), h = num(cv.clientHeight);
+  // up103h: measure the frame the canvas fills, never the canvas itself (its own size is the 300x150 default until the
+  // stylesheet applies), and do it again whenever that frame changes size. Returns true when the size changed.
+  const cv = UI.cv, dpr = clamp(num(W.devicePixelRatio, 1), 1, 2), wr = cv.parentNode;
+  let w = Math.round(num(wr && wr.clientWidth)), h = Math.round(num(wr && wr.clientHeight));
   if(!(w > 0 && h > 0)){ const ww = num(W.innerWidth, 1280), hh = num(W.innerHeight, 800); w = UI.mobile ? ww : Math.max(320, ww - 300 - 340); h = Math.max(240, hh - (UI.mobile ? 150 : 170)); }
+  if(w === UI.vw && h === UI.vh && dpr === UI.dpr) return false;
   UI.vw = w; UI.vh = h; UI.dpr = dpr;
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  for(const k of Object.keys(UI.views)) if(UI.views[k].auto) delete UI.views[k];   // fitted views are fitted again to the new size
+  return true;
 }
 const view = () => UI.views[UI.cat] || resetView();
 function fitScale(){ const C = catOf(UI.cat); return clamp(Math.min(UI.vw / C.w, UI.vh / C.h) * .96, .3, 1.2); }   // never smaller than readable: pan for the rest
 function resetView(){
   const C = catOf(UI.cat), s = UI.mobile ? clamp(Math.min(UI.vw / C.w, 1) * .98, .35, 1) : fitScale();
-  UI.views[UI.cat] = { s, tx: (UI.vw - C.w * s) / 2, ty: UI.mobile ? 8 : Math.max(8, (UI.vh - C.h * s) / 2) };
+  UI.views[UI.cat] = { s, tx: (UI.vw - C.w * s) / 2, ty: UI.mobile ? 8 : Math.max(8, (UI.vh - C.h * s) / 2), auto: true };
   dirty(); return UI.views[UI.cat];
 }
 function centerTree(){
@@ -523,14 +532,14 @@ function centerTree(){
   let cx = C.w / 2, cy = C.h / 2;
   if(UI.sel){ cx = D.NODES[UI.sel].x; cy = D.NODES[UI.sel].y; }
   else if(ids.length){ cx = ids.reduce((s, id) => s + D.NODES[id].x, 0) / ids.length; cy = ids.reduce((s, id) => s + D.NODES[id].y, 0) / ids.length; }
-  v.tx = UI.vw / 2 - cx * v.s; v.ty = UI.vh / 2 - cy * v.s; dirty();
+  v.auto = false; v.tx = UI.vw / 2 - cx * v.s; v.ty = UI.vh / 2 - cy * v.s; dirty();
 }
 function zoomBy(f, ax, ay){
-  const v = view(); ax = ax ?? UI.vw / 2; ay = ay ?? UI.vh / 2;
+  const v = view(); v.auto = false; ax = ax ?? UI.vw / 2; ay = ay ?? UI.vh / 2;
   const s = clamp(v.s * f, .12, 2.2); const k = s / v.s; v.tx = ax - (ax - v.tx) * k; v.ty = ay - (ay - v.ty) * k; v.s = s; dirty();
 }
 function toWorld(x, y){ const v = view(); return [(x - v.tx) / v.s, (y - v.ty) / v.s]; }
-function local(e){ let r = null; try { r = UI.cv.getBoundingClientRect && UI.cv.getBoundingClientRect(); } catch (er) {} return [num(e.clientX) - (r ? r.left : 0), num(e.clientY) - (r ? r.top : 0)]; }
+function local(e){ let r = null; try { r = UI.cv.getBoundingClientRect && UI.cv.getBoundingClientRect(); } catch (er) {} const kx = r && r.width > 0 && UI.vw ? UI.vw / r.width : 1, ky = r && r.height > 0 && UI.vh ? UI.vh / r.height : 1; return [(num(e.clientX) - (r ? r.left : 0)) * kx, (num(e.clientY) - (r ? r.top : 0)) * ky]; }
 export function nodeAt(x, y){
   const [wx, wy] = toWorld(x, y), p = profile(); let best = null, bd = 1e9;
   for(const id of catOf(UI.cat).nodes){ if(A.visibility(p, id) === "hidden") continue; const n = D.NODES[id], d = Math.hypot(n.x - wx, n.y - wy), r = D.radius(n) + 8; if(d < r && d < bd){ bd = d; best = id; } }
@@ -546,7 +555,7 @@ function panZoom(){
     if(UI.ptr.size >= 2){
       const pts = [...UI.ptr.values()], o = pts.find((q) => q !== P), d0 = Math.hypot(P.x - o.x, P.y - o.y), d1 = Math.hypot(x - o.x, y - o.y);
       if(d0 > 4) zoomBy(d1 / d0, (x + o.x) / 2, (y + o.y) / 2);
-    } else { v.tx += x - P.x; v.ty += y - P.y; dirty(); }
+    } else { v.tx += x - P.x; v.ty += y - P.y; if(x !== P.x || y !== P.y) v.auto = false; dirty(); }
     P.moved += Math.abs(x - P.x) + Math.abs(y - P.y); P.x = x; P.y = y;
   });
   const up = (e) => { const P = UI.ptr.get(e.pointerId); UI.ptr.delete(e.pointerId); if(P && P.moved < 8 && !UI.ptr.size){ const id = nodeAt(P.sx, P.sy); if(id) select(id); else if(UI.sel){ UI.sel = null; UI.confirm = 0; renderInfo(); dirty(); } } };
@@ -557,6 +566,7 @@ function panZoom(){
 function dirty(){ if(!UI || !UI.open) return; UI.dirty = true; if(!UI.rafId){ UI.rafId = raf(frame); } }
 function frame(t){
   if(!UI || !UI.open){ return; } UI.rafId = 0;
+  if(sizeCanvas()) UI.dirty = true;   // up103h: the frame changed size (stylesheet applied, window or browser zoom changed)
   const now = num(t, nowMs());
   if(UI.dirty || UI.animOn){ if(UI.dirty || now - UI.lastAnim >= 33){ UI.lastAnim = now; UI.dirty = false; draw(now); } }
   if(UI.animOn || UI.fx.length) UI.rafId = raf(frame);
