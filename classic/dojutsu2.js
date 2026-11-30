@@ -685,7 +685,7 @@ function attach(){
 }
 export const api = { VER, OWNER12, EYES, NAMES, POWER, FAM, TIERS, TIER_MOD, SIGS, CFG, combo, allPairs, tierOf, sigOf, keyOf, pairFor, slotsFor, state, ocu, addStrain,
   tierIdx, tierName, abilityOn, discovered, forP, susOk, backlashRisk, m, jmod, stat, fx, susGate, castGate, dmgIn, step, release, vx, remote, migrate, sense, S };
-export function boot(deps){
+try{ globalThis.__slJN && globalThis.__slJN.mod("dojutsu2", { SIGS, NAMES }); }catch(e){} export function boot(deps){
   try{
     D = deps || {};
     W.__SL2d2 = api;

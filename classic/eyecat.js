@@ -676,4 +676,4 @@ export function eyeCatalog(deps, app, root, go){
     return null;
   }
 }
-export { STATIC, ORDER, VER };
+try{ globalThis.__slJN && globalThis.__slJN.mod("eyecat", { STATIC }); }catch(e){} export { STATIC, ORDER, VER };

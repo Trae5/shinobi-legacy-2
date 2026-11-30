@@ -3,8 +3,8 @@
 // Everything is authored procedurally: raw BufferGeometry, flat toon, shared palette materials.
 // Visual code only: never reads or writes saves, inventories or equipment.
 let T = null, C = null;          // THREE, context from g3d (matFor, toon, dims)
-export const VERSION = "eq1.0";
-export const IDS = ["g3_katana", "g3_short", "venuzdor"];
+export const VERSION = "eq1.1";
+export const IDS = ["g3_katana", "g3_short", "venuzdor", "heavenspear", "tj_wyrm"];
 
 /* ------------------------------------------------------------------ palette */
 // One shared swatch table: g3d.matFor() caches by colour, so every item that uses a swatch shares one material.
@@ -17,8 +17,10 @@ const PAL = {
   leather: [.25, .16, .11, 0],
   obsid:   [.11, .10, .13, .7],   // black steel
   bone:    [.60, .57, .55, .65],  // pale tarnished silver
+  tjSteel: [.08, .07, .08, .7],   // Inverted Spear: blackened steel, black grip wrap
+  tjShaft: [.50, .04, .08, 0],    // Inverted Spear / Hoard Wyrm: crimson lacquer
 };
-const FXPAL = { vcore: [.78, .06, .12] }; // emissive accent (one material per swatch, pulses slowly)
+const FXPAL = { vcore: [.78, .06, .12], tjedge: [.42, .02, .05], tjflare: [1, .16, .2] }; // emissive accent (one material per swatch, pulses slowly)
 const fxMats = new Map();
 function mat(sw){
   if(FXPAL[sw]){
@@ -27,7 +29,7 @@ function mat(sw){
       const c = FXPAL[sw];
       m = C.toon(16777215, { unique: true });
       m.color.setRGB(c[0], c[1], c[2]); m.emissive && m.emissive.setRGB(c[0] * .9, c[1] * .9, c[2] * .9);
-      m.emissiveIntensity = .55; m.flatShading = true; m.side = T.DoubleSide; m.userData.eqfx = 1;
+      m.emissiveIntensity = sw === "tjflare" ? 2.2 : sw === "tjedge" ? .4 : .55; sw === "tjflare" && (m.userData.noPulse = 1); m.flatShading = true; m.side = T.DoubleSide; m.userData.eqfx = 1;
       fxMats.set(sw, m); stats.mats++;
     }
     return m;
@@ -377,12 +379,153 @@ B.venuzdor = lod => {
   return { blade: bl, sheath: sh, core, L, g };
 };
 
+
+/* ------------------------------------------- Inverted Spear of Heaven (up60) */
+// Tapered sweep: a 4-point diamond section along a polyline; w(u) is the width along `up`, h(u) the thickness.
+function taper(b, sw, path, wf, hf, up = [1, 0, 0]){
+  const n = path.length, rings = path.map((p, i) => {
+    const d = V.norm(V.sub(path[Math.min(i + 1, n - 1)], path[Math.max(i - 1, 0)]));
+    let s = V.cross(d, up); if(Math.hypot(...s) < 1e-4) s = V.cross(d, [0, 0, 1]); s = V.norm(s);
+    const u = V.norm(V.cross(s, d)), k = i / (n - 1), w = wf(k), h = hf(k);
+    return [V.add(p, V.mul(s, w)), V.add(p, V.mul(u, h)), V.add(p, V.mul(s, -w)), V.add(p, V.mul(u, -h))];
+  });
+  loft(b, sw, rings, true, true);
+}
+// closed loop of a small square section (chain links, pommel ring): centre c, radii ra (along A) and rb (along Bv), section s
+function loop(b, sw, c, A, Bv, ra, rb, s, n = 8){
+  const P = []; for(let i = 0; i <= n; i++){ const a = i / n * Math.PI * 2; P.push(V.add(c, V.add(V.mul(A, Math.cos(a) * ra), V.mul(Bv, Math.sin(a) * rb)))); }
+  sweep(b, sw, P, s, s, false, false, V.cross(A, Bv));
+}
+const sstep = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+// Inverted Spear of Heaven (legendary): short crimson-black spear. Jagged leaf head with a forked side tine and a
+// hooked guard, crimson lacquer shaft with a black cross-wrap grip, ringed pommel and a short hanging chain.
+// A thin dark-red emissive seam runs along the cutting edges (flares when a hit nullifies a technique).
+// Axis: +Y toward the tip; the head plane is YZ (edges at +-z), thickness along x. Guard at y=0, pommel at y=-g.
+B.heavenspear = lod => {
+  const L = .36, g = .56, y0 = .035, HL = L - y0, bl = new GB(), sh = new GB();
+  const wid = s => s < .28 ? .024 + .026 * sstep(s / .28) : Math.max(.0008, .05 * (1 - Math.pow((s - .28) / .72, 1.35)));
+  const saw = s => { if(s < .12 || s > .7) return 0; const u = (s - .12) / .58 * 3 % 1; return u < .72 ? u / .72 : (1 - u) / .28; };
+  const thk = s => Math.max(.001, .014 * (1 - .62 * s));
+  const head = (N, pts) => {
+    const rings = [];
+    for(let i = 0; i <= N; i++){
+      const s = i / N, y = y0 + s * HL, w = wid(s), ze = w, zs = -w * (1 - .36 * saw(s)), t = thk(s);
+      rings.push(pts === 4 ? [[0, y, zs], [t / 2, y, 0], [0, y, ze], [-t / 2, y, 0]]
+        : [[0, y, zs], [t / 2, y, zs * .45], [t / 2, y, ze * .45], [0, y, ze], [-t / 2, y, ze * .45], [-t / 2, y, zs * .45]]);
+    }
+    loft(bl, "tjSteel", rings, true, true);
+  };
+  if(lod === 2){
+    head(3, 4);
+    box(bl, "tjSteel", [0, y0 - .01, 0], [.03, .03, .1]);
+    box(bl, "tjShaft", [0, -g / 2 - .02, 0], [.032, g - .02, .032]);
+    return { blade: bl, sheath: sh, L, g };
+  }
+  head(lod ? 7 : 16, lod ? 4 : 6);
+  // forked side tine: branches off the +z edge, sweeps out and turns back toward the tip
+  const ty = s => y0 + s * HL;
+  const tine = [[0, ty(.2), .028], [0, ty(.27), .052], [0, ty(.36), .07], [0, ty(.5), .078], [0, ty(.66), .07]];
+  taper(bl, "tjSteel", lod ? [tine[0], tine[2], tine[4]] : tine, k => .012 * (1 - k) + .0008, k => .006 * (1 - .8 * k) + .0006);
+  // hooked guard: a crescent hook curling down toward the shaft on the spine side, a short wing on the edge side
+  const hook = [[0, y0 + .004, -.02], [0, y0 + .008, -.052], [0, y0 - .01, -.082], [0, y0 - .042, -.092], [0, y0 - .07, -.078], [0, y0 - .082, -.058]];
+  taper(bl, "tjSteel", lod ? [hook[0], hook[2], hook[3], hook[5]] : hook, k => .013 * (1 - .85 * k) + .0008, k => .008 * (1 - .7 * k) + .0008);
+  taper(bl, "tjSteel", [[0, y0, .02], [0, y0 + .006, .046], [0, y0 - .006, .066]], k => .01 * (1 - k) + .0008, k => .007 * (1 - .7 * k) + .0008);
+  // socket collar
+  lathe(bl, "tjSteel", [[.0, -.075], [.02, -.075], [.023, -.045], [.026, y0 - .006], [.017, y0 + .014], [.0, y0 + .02]], lod ? 6 : 8, [0, 0, 0], 1, Math.PI / 8);
+  if(!lod){
+    // emissive seam along both faces of the +z edge and the outer edge of the tine
+    const N = 14;
+    for(const sd of [-1, 1]) for(let i = 0; i < N; i++){
+      const sa = .06 + i / N * .86, sb = .06 + (i + 1) / N * .86;
+      const P = (s, f) => { const w = wid(s), t = thk(s), z = w - f, x = t / 2 * Math.min(1, f / (w * .55)) + .0007; return [sd * x, ty(s), z]; };
+      const q = [P(sa, .0016), P(sb, .0016), P(sb, .0075), P(sa, .0075)];
+      sd > 0 ? bl.q("tjedge", q[0], q[1], q[2], q[3]) : bl.q("tjedge", q[0], q[3], q[2], q[1]);
+    }
+    for(const sd of [-1, 1]) for(let i = 0; i + 1 < tine.length; i++){
+      const a = tine[i], c = tine[i + 1], k0 = i / (tine.length - 1), k1 = (i + 1) / (tine.length - 1);
+      const x0 = sd * (.006 * (1 - .8 * k0) + .0012), x1 = sd * (.006 * (1 - .8 * k1) + .0012);
+      bl.q("tjedge", [x0, a[1], a[2] + .002], [x1, c[1], c[2] + .002], [x1, c[1] - .004, c[2] - .002], [x0, a[1] - .004, a[2] - .002]);
+    }
+  }
+  // shaft
+  const ss = ell(.0185, .0185, lod ? 6 : 8, Math.PI / 8);
+  loft(bl, "tjShaft", [ringY(ss, -g + .03, 0, 0, .94, .94), ringY(ss, -.07)], false, false);
+  // black cross-wrapped grip between two collars
+  const gA = -g * .86, gB = -g * .42, nb = lod ? 4 : 8;
+  for(let i = 0; i < nb; i++){
+    const y = gA + (i + .5) * (gB - gA) / nb, tl = (i % 2 ? 1 : -1) * .42, ws = ell(.021, .021, lod ? 6 : 8, Math.PI / 8), h = (gB - gA) / nb * .36;
+    loft(bl, "tjSteel", [ringY(ss, y - h, 0, tl), ringY(ws, y - h, 0, tl), ringY(ws, y + h, 0, tl), ringY(ss, y + h, 0, tl)], false, false);
+  }
+  for(const y of [gA - .008, gB + .008]) lathe(bl, "tjSteel", [[.019, y - .009], [.0225, y - .006], [.0225, y + .006], [.019, y + .009]], lod ? 6 : 8, [0, 0, 0], 1, Math.PI / 8);
+  if(!lod) lathe(bl, "tjedge", [[.0186, -g * .3 - .003], [.0196, -g * .3 - .002], [.0196, -g * .3 + .002], [.0186, -g * .3 + .003]], 8, [0, 0, 0], 1, Math.PI / 8);
+  // pommel cap, ring and a short drooping chain
+  lathe(bl, "tjSteel", [[.0, -g + .035], [.021, -g + .035], [.025, -g + .01], [.02, -g - .008], [.0, -g - .016]], lod ? 6 : 8, [0, 0, 0], 1, Math.PI / 8);
+  loop(bl, "tjSteel", [0, -g - .027, 0], [0, 1, 0], [0, 0, 1], .011, .009, .0055, lod ? 6 : 8);
+  const nl = lod ? 3 : 5;
+  for(let i = 0; i < nl; i++){
+    const c = [0, -g - .052 - i * .028, .004 * i * i], A = [0, 1, 0], Bv = i % 2 ? [1, 0, 0] : [0, 0, 1];
+    loop(bl, "tjSteel", c, A, Bv, .016, .008, .0042, lod ? 4 : 8);
+  }
+  // back-mount clasps (stay on the back strap when the spear is drawn)
+  if(!lod) for(const y of [-.33, -.06]) loop(sh, "tjSteel", [0, y, 0], [1, 0, 0], [0, 0, 1], .027, .027, .008, 8);
+  else for(const y of [-.33, -.06]) loop(sh, "tjSteel", [0, y, 0], [1, 0, 0], [0, 0, 1], .027, .027, .008, 6);
+  return { blade: bl, sheath: sh, L, g, chain: .052 + (nl - 1) * .028 + .016 };
+};
+
+/* ---------------------------------------------------------- Hoard Wyrm (up60) */
+// A low-poly crimson worm draped over the shoulders, only on a Toji who keeps the spear inside it.
+// The path is fitted per body at attach time (torso space) and pushed clear of the torso, head and hips boxes.
+function crPath(P, per){
+  const out = [], n = P.length;
+  for(let i = 0; i < n - 1; i++){
+    const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(n - 1, i + 2)];
+    for(let j = 0; j < per; j++){
+      const t = j / per, t2 = t * t, t3 = t2 * t;
+      out.push([0, 1, 2].map(k => .5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)));
+    }
+  }
+  out.push(P[n - 1].slice()); return out;
+}
+export const WYRM_R = .046;
+const wyrmR = u => u > .9 ? WYRM_R * 1.12 * (.86 + .14 * Math.cos((u - .9) / .1 * Math.PI * .5)) : WYRM_R * (.14 + .86 * sstep(u / .3)) * (u > .3 ? 1 : 1);
+function wyrmGeo(lod, path){
+  const b = new GB(), C = crPath(path, lod ? 3 : 6), n = C.length, sides = lod ? 5 : 7, ridge = lod ? 0 : .1;
+  let nrm = null; const rings = [], tan = [];
+  for(let i = 0; i < n; i++){
+    const t = V.norm(V.sub(C[Math.min(i + 1, n - 1)], C[Math.max(i - 1, 0)])); tan.push(t);
+    if(!nrm){ nrm = V.norm(V.cross(t, Math.abs(t[1]) > .9 ? [1, 0, 0] : [0, 1, 0])); }
+    else { nrm = V.norm(V.sub(nrm, V.mul(t, V.dot(nrm, t)))); }
+    const bn = V.cross(nrm, t), u = i / (n - 1), r = wyrmR(u) * (1 + ridge * Math.abs(Math.sin(u * Math.PI * 13)));
+    const R = []; for(let j = 0; j < sides; j++){ const a = j / sides * Math.PI * 2; R.push(V.add(C[i], V.add(V.mul(nrm, Math.cos(a) * r), V.mul(bn, Math.sin(a) * r)))); }
+    rings.push(R);
+  }
+  for(let i = 0; i + 1 < n; i++){
+    const sw = !lod && Math.floor(i / (n - 1) * 13 * 2) % 2 && i < n - 3 ? "tjSteel" : "tjShaft";
+    loft(b, sw, [rings[i], rings[i + 1]], i === 0, false);
+  }
+  // mouth: dark inner lip ring and recessed throat at the head end (last ring)
+  const R = rings[n - 1], c = C[n - 1], tl = tan[n - 1], inner = R.map(p => V.add(c, V.add(V.mul(V.sub(p, c), .58), V.mul(tl, -.012))));
+  loft(b, "tjSteel", [R, inner], false, false);
+  const th = V.add(c, V.mul(tl, -.03)); for(let j = 0; j < sides; j++) b.t("tjSteel", th, inner[j], inner[(j + 1) % sides]);
+  // two small emissive eyes behind the mouth, on the up-facing side
+  if(lod < 2){
+    const k = n - 1 - (lod ? 1 : 3), p = C[k], t = tan[k]; let up = V.norm(V.sub([0, 1, 0], V.mul(t, t[1]))); const sd = V.norm(V.cross(t, up)), r = wyrmR(k / (n - 1));
+    for(const s of [-1, 1]){ const e = V.add(p, V.add(V.mul(up, r * .72), V.mul(sd, s * r * .5))); gem(b, "tjedge", e, .009, .009, .004, .009, 4); }
+  }
+  return b;
+}
+
+B.tj_wyrm = lod => { const r = B.heavenspear(lod); r.sheath = null; return r; }; // the spear as carried inside the wyrm (no back clasps)
+
 /* --------------------------------------------------------------- registry */
 // rarity: design tier; sheath: where the scabbard sits (anchor + placement); hold: grip in the right hand
 export const REG = {
   g3_katana: { rarity: "epic", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .42 },
   g3_short:  { rarity: "rare", sheath: "lowBack", reach: [.55, .35, -1.1], hand: .45 },
   venuzdor:  { rarity: "mythical", sheath: "back", reach: [-2.6, .55, -1.2], hand: .38, fx: 1 },
+  // up60: Toji. heavenspear = equipped (basics + techniques); tj_wyrm = stored in the Hoard Wyrm (techniques only)
+  heavenspear: { rarity: "legendary", spear: 1, hand: .72 },
+  tj_wyrm:     { rarity: "legendary", spear: 1, hand: .72, moveOnly: 1 },
 };
 export const has = id => !!REG[id];
 export const BUDGET = { common: [600, 250, 2], uncommon: [900, 350, 2], rare: [1200, 500, 3], epic: [1800, 700, 3], legendary: [2600, 1000, 4], mythical: [3500, 1300, 4], secret: [3500, 1300, 4] };
@@ -405,9 +548,15 @@ export function get(id, lod = 0){
     const b = r[role]; if(!b) continue;
     parts[role] = Object.keys(b.m).map(sw => ({ sw, geo: toGeo(b.m[sw]), mat: mat(sw), tris: b.m[sw].length / 9 }));
   }
-  e = { parts, L: r.L, g: r.g, refs: 0, idle: 0, tris: Object.values(parts).flat().reduce((a, p) => a + p.tris, 0) };
+  e = { parts, L: r.L, g: r.g, chain: r.chain || 0, refs: 0, idle: 0, tris: Object.values(parts).flat().reduce((a, p) => a + p.tris, 0) };
   stats.built++; cache.set(k, e); return e;
 }
+export function getWorm(lod, w){
+  const k = "wyrm:" + wyrmKey(w) + "|" + lod; let e = cache.get(k); if(e) return e;
+  const b = wyrmGeo(lod, w.pts), parts = { body: Object.keys(b.m).map(sw => ({ sw, geo: toGeo(b.m[sw]), mat: mat(sw), tris: b.m[sw].length / 9 })) };
+  e = { parts, refs: 0, idle: 0, tris: parts.body.reduce((a, p) => a + p.tris, 0) }; stats.built++; cache.set(k, e); return e;
+}
+function releaseKey(k){ const e = cache.get(k); if(e && --e.refs <= 0){ e.refs = 0; e.idle = now(); } }
 function release(id, lod){ const e = cache.get(id + "|" + lod); if(e && --e.refs <= 0){ e.refs = 0; e.idle = now(); } }
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1e3;
 export function gc(maxIdle = 60){ // drop LOD1/LOD2 geometry nobody has used for maxIdle seconds; LOD0 stays
@@ -439,7 +588,7 @@ function extent(bone, y0, y1){
   return r;
 }
 function fitOf(model){
-  const u = model.root.userData, P = model.parts, nm = b => b.children.filter(c => c.isMesh).length, key = (u.g3bodyOn ? "m" : "r") + nm(P.hips) + ":" + nm(P.torso) + ":" + (u.g3ap && u.g3ap.build) + (u.g3ap && u.g3ap.body);
+  const u = model.root.userData, P = model.parts, nm = b => b.children.filter(c => c.isMesh).length, key = (u.g3bodyOn ? "m" : "r") + nm(P.hips) + ":" + nm(P.torso) + ":" + (P.head ? nm(P.head) : 0) + ":" + (u.g3ap && u.g3ap.build) + (u.g3ap && u.g3ap.body);
   if(u.eqfit && u.eqfit.k === key) return u.eqfit;
   const d = C.dims(u.g3ap), hp = extent(P.hips, -.3, .14), tr = extent(P.torso, -.2, .75);
   const f = {
@@ -483,11 +632,12 @@ const GUARD_DIR = [.78, .5, .38], GUARD_EDGE = [-.3, .05, .95]; // block: blade 
 /* ------------------------------------------------------------ instances */
 function meshes(group, e, role, lodTag){
   const L = e.parts[role] || [];
-  for(const p of L){ const m = new T.Mesh(p.geo, p.mat); m.castShadow = true; m.userData.bake = false; m.userData.eqp = lodTag; m.matrixAutoUpdate = true; group.add(m); }
+  for(const p of L){ const m = new T.Mesh(p.geo, p.mat); m.castShadow = true; m.userData.bake = false; m.userData.eqp = lodTag; m.userData.eqsw = p.sw; m.matrixAutoUpdate = true; group.add(m); }
 }
 function setLod(st, lod){
   if(st.lod === lod) return;
   const e = get(st.id, lod);
+  if(st.R.spear){ setLodSpear(st, lod, e); return; }
   for(const G of [st.sheathG, st.bladeG]) for(let i = G.children.length - 1; i >= 0; i--) if(G.children[i].userData.eqp !== undefined) G.remove(G.children[i]);
   st.core = null;
   meshes(st.sheathG, e, "sheath", lod); meshes(st.bladeG, e, "blade", lod);
@@ -505,6 +655,7 @@ export function attach(model, item, id){
   id = id || item.id;
   const R = REG[id]; if(!R || !model || !model.parts) return [];
   if(!model.parts.hips || !model.parts.armR || !model.parts.torso) throw new Error("rig without sword anchors");
+  if(R.spear) return attachSpear(model, id, R, fitOf(model));
   const u = model.root.userData, W = u.eqw || (u.eqw = {});
   if(W[id]) detach(model, id);
   const f = fitOf(model), sp = sheathPose(R.sheath, f), bone = model.parts[sp.bone];
@@ -521,7 +672,10 @@ export function detach(model, id){
   const st = W[id]; st.sheathG.parent && st.sheathG.parent.remove(st.sheathG); st.bladeG.parent && st.bladeG.parent.remove(st.bladeG);
   if(st.lod >= 0) release(id, st.lod);
   if(st.mode !== "sheathed" && st.armHint) st.armHint = 0;
+  if(st.R.spear){ st.wormG && st.wormG.parent && st.wormG.parent.remove(st.wormG); st.wormK && releaseKey(st.wormK); kunaiHide(st, false); dropTrail(st); }
   delete W[id];
+  // the spear leaves the wyrm when the wyrm goes: re-mount the equipped spear on the back
+  if(id === "tj_wyrm" && W.heavenspear && W.heavenspear.mount.kind === "wyrm") attachSpear(model, "heavenspear", REG.heavenspear, fitOf(model));
 }
 export const state = (model, id) => { const W = model && model.root.userData.eqw; return W && W[id] ? W[id].mode : null; };
 
@@ -589,6 +743,7 @@ function guardArm(st){ // block with a sword: hold the guard at chest height, ou
 }
 function blocked(model){ const s = model.userData_sr; return !!(s && s.holder && s.holder.visible); } // Bleach soul reaper holds a zanpakuto
 export function step(st, dt, H){
+  if(st.R.spear){ if(st.inner) stepSpear(st, dt, H); else flareTick(st, dt); return; }
   const s = (H && H.state) || "idle", m = st.model;
   if(st.until !== undefined){ st.until -= dt; if(st.until <= 0 && st.mode === "drawn"){ st.mode = "sheathing"; st.t = 0; st.swap = false; } }
   const summoned = st.until !== undefined && st.until > 0;
@@ -639,11 +794,12 @@ export function scan(models, game, localModel, low){
     if(cam && m !== localModel){ m.root.getWorldPosition(v); d = v.distanceTo(cam); }
     const lod = m === localModel ? 0 : d < 12 ? 0 : d < 30 ? 1 : 2;
     for(const id in W){ const st = W[id]; setLod(st, lod); st.fxOn = !low && d < 15; fxVis(st); }
+    LOW = !!low;
   }
   gc();
 }
 export function pulse(dt){ // slow emissive breathing on FX swatches (shared, so one update for everyone)
-  pulseT += dt; for(const m of fxMats.values()) m.emissiveIntensity = .45 + .25 * (.5 + .5 * Math.sin(pulseT * 1.6));
+  pulseT += dt; for(const m of fxMats.values()) if(!m.userData.noPulse) m.emissiveIntensity = .45 + .25 * (.5 + .5 * Math.sin(pulseT * 1.6));
 }
 // Temporary sword for a technique (Venuzdor): drawn now, sheathed and removed after `secs`.
 export function summon(model, id, secs = 15){
@@ -664,3 +820,323 @@ export function model(id, lod = 0){
   g.add(sg); return g;
 }
 export function init(ctx){ C = ctx; T = ctx.THREE; stats.loads++; }
+
+/* ------------------------------------------- spear: mounts, draw/stow, moves (up60) */
+// Toji techniques and spear basics. Directions are in torso space (+Z forward, +X the right-hand side, +Y up);
+// a, b, c are right shoulder pitch, shoulder roll and elbow pitch. hit marks the strike frame, tr the trail window.
+const K = (t, a, b, c, d, x = {}) => ({ t, a, b, c, d, ...x });
+const REC = t => K(t, -.55, .2, -1.05, [.2, .25, .95]);
+const THRUST = o => [K(o, -.35, .22, -1.5, [.06, .1, 1]), K(o + .14, -.22, .26, -1.75, [.06, .12, 1]), K(o + .24, -1.45, .1, -.15, [0, 0, 1], { hit: 1 }), K(o + .32, -1.4, .1, -.2, [0, 0, 1])];
+const SMASH = o => [K(o, -.8, .6, -.8, [.45, .6, .65]), K(o + .2, -2.0, 1.0, -.5, [.6, .75, .28]), K(o + .32, -.7, .25, -.25, [.08, -.6, .8], { hit: 1 }), K(o + .44, -.55, .25, -.3, [.05, -.65, .76])];
+export const SPEAR_MOVES = {
+  thrust: { dur: .5, tr: [[.18, .36]], keys: [...THRUST(0), REC(.5)] },
+  smash: { dur: .62, tr: [[.22, .4]], keys: [...SMASH(0), REC(.62)] },
+  sweep: { dur: .66, tr: [[.18, .48]], keys: [K(0, -1.0, .8, -.5, [.8, .05, .6], { tw: .45 }), K(.2, -1.15, 1.05, -.35, [.95, .05, .3], { tw: .6 }), K(.36, -1.35, -.3, -.25, [-.7, 0, .72], { tw: -.5, hit: 1 }), K(.48, -1.3, -.4, -.3, [-.8, 0, .6], { tw: -.55 }), { ...REC(.66), tw: 0 }] },
+  triple: { dur: 1.2, tr: [[.16, .34], [.5, .68], [.88, 1.06]], keys: [...THRUST(0), ...THRUST(.34).map(k => ({ ...k, d: [k.d[0] - .12, k.d[1], k.d[2]] })), ...SMASH(.68), REC(1.2)] },
+  lunge: { dur: .76, tr: [[.34, .56]], keys: [K(0, -.45, .15, -1.35, [.05, -.05, 1]), K(.3, -.42, .15, -1.4, [.05, -.05, 1]), K(.42, -1.5, .08, -.1, [0, 0, 1], { hit: 1 }), K(.55, -1.45, .08, -.12, [0, 0, 1]), REC(.76)] },
+  swap: { dur: .56, tr: [[.14, .34]], keys: [K(0, -1.6, .75, -.7, [.6, .55, .58]), K(.15, -1.9, .9, -.5, [.6, .65, .45]), K(.3, -.75, -.25, -.3, [-.35, -.45, .82], { hit: 1 }), K(.4, -.7, -.3, -.3, [-.4, -.5, .76]), REC(.56)] },
+  // spear basics while equipped (keyed to the game's own state timers: light hits at 0.1 s, heavy at 0.32 s)
+  light1: { dur: .34, tr: [[.03, .16]], keys: [K(0, -.4, .22, -1.55, [.06, .1, 1]), K(.09, -1.4, .1, -.2, [0, 0, 1], { hit: 1 }), K(.18, -1.35, .1, -.25, [0, 0, 1]), REC(.34)] },
+  light2: { dur: .34, tr: [[.02, .18]], keys: [K(0, -1.1, .85, -.4, [.85, .05, .5], { tw: .35 }), K(.1, -1.3, -.3, -.25, [-.7, 0, .7], { tw: -.4, hit: 1 }), K(.2, -1.25, -.35, -.3, [-.75, 0, .65], { tw: -.4 }), { ...REC(.34), tw: 0 }] },
+  light3: { dur: .4, tr: [[.04, .2]], keys: [K(0, -.3, .25, -1.8, [.06, .12, 1]), K(.11, -1.55, .06, -.05, [0, .04, 1], { hit: 1 }), K(.24, -1.5, .06, -.1, [0, .04, 1]), REC(.4)] },
+  heavy: { dur: .6, tr: [[.26, .42]], keys: [K(0, -.8, .6, -.8, [.45, .6, .65]), K(.28, -2.0, 1.0, -.5, [.6, .75, .28]), K(.34, -.7, .25, -.25, [.08, -.6, .8], { hit: 1 }), K(.46, -.55, .25, -.3, [.05, -.65, .76]), REC(.6)] },
+  windup: { dur: 9, keys: [K(0, -.9, .7, -.7, [.5, .5, .7]), K(.3, -1.6, .95, -.55, [.6, .68, .4])] },
+};
+// Toji techniques that are weapon/melee moves -> spear motion. Buffs (instinct, zero presence, monster's instinct) are not.
+export const TOJI_SPEAR = { tj_strike: "smash", tj_arsenal: "swap", tj_exec: "triple", tj_pursuit: "lunge", tj_annihil: "sweep" };
+const MOVE_STATES = /^(light[123]|heavy|windup)$/;
+function samplePose(keys, t){
+  let i = 0; while(i + 1 < keys.length && keys[i + 1].t <= t) i++;
+  const A = keys[i], Bk = keys[Math.min(i + 1, keys.length - 1)], k = Bk === A ? 0 : sstep((t - A.t) / (Bk.t - A.t)), L = (x, y) => x + (y - x) * k;
+  return { a: L(A.a, Bk.a), b: L(A.b, Bk.b), c: L(A.c, Bk.c), d: V.norm([L(A.d[0], Bk.d[0]), L(A.d[1], Bk.d[1]), L(A.d[2], Bk.d[2])]), tw: A.tw === undefined && Bk.tw === undefined ? undefined : L(A.tw || 0, Bk.tw || 0), hit: !!(Bk.hit && k > .85) || !!A.hit };
+}
+const inWin = (W, t) => !!W && W.some(([a, b]) => t >= a && t <= b);
+// orient the spear (in the right hand) so it points along torso-space dir d, grip at the hand
+function aimSpear(st, d){
+  const P = st.model.parts, el = P.armR.el, e = st.e;
+  if(st.bladeG.parent !== el) el.add(st.bladeG);
+  const q = basis(d, Math.abs(d[1]) > .8 ? [0, 0, 1] : [0, 1, 0]);
+  const tq = _q1(), eq = _q1(); P.torso.getWorldQuaternion(tq); el.getWorldQuaternion(eq);
+  const local = eq.invert().multiply(tq.multiply(q)), off = new T.Vector3(0, e.g * st.R.hand, 0).applyQuaternion(local);
+  st.bladeG.quaternion.copy(local); st.bladeG.position.set(off.x, st.fit.handY + off.y, off.z);
+  st.bladeG.scale.setScalar(st.fit.k2 * (st.fit.d.hand > 1 ? 1.04 : 1) * (.35 + .65 * (st.grow === undefined ? 1 : st.grow)));
+  st.bladeG.visible = true;
+}
+function armTo(st, p){
+  const a = st.model.parts.armR, l = st.model.parts.armL;
+  if(st.castNow && l){ l.sh.rotation.x = -.55; l.sh.rotation.z = -.28; l.el.rotation.x = -.85; }  // free the left hand from the sign pose a.sh.rotation.x = p.a; a.sh.rotation.z = p.b; a.el.rotation.x = p.c;
+  if(p.tw !== undefined) st.model.parts.torso.rotation.y = p.tw * .6;
+  a.sh.updateWorldMatrix(true, true);
+}
+// solve the right-arm pose (shoulder pitch/roll, elbow pitch) that brings the hand nearest a torso-space point
+function solveReach(model, f, pt){
+  const P = model.parts, a = P.armR, s0 = [a.sh.rotation.x, a.sh.rotation.z, a.el.rotation.x], h = new T.Vector3(), tgt = new T.Vector3(...pt);
+  P.torso.updateWorldMatrix(true, false); P.torso.localToWorld(tgt);
+  let best = [-1.2, .2, -1.2], bd = 1e9;
+  for(let x = -3; x <= .4; x += .2) for(let z = -.5; z <= 1.1; z += .2) for(let e = -2.2; e <= 0; e += .2){
+    a.sh.rotation.x = x; a.sh.rotation.z = z; a.el.rotation.x = e; a.sh.updateWorldMatrix(true, true);
+    h.set(0, f.handY, 0); a.el.localToWorld(h); const dd = h.distanceToSquared(tgt); if(dd < bd){ bd = dd; best = [x, z, e]; }
+  }
+  a.sh.rotation.x = s0[0]; a.sh.rotation.z = s0[1]; a.el.rotation.x = s0[2]; a.sh.updateWorldMatrix(true, true);
+  return { pose: best, err: Math.sqrt(bd) };
+}
+// the box of another bone, expressed in torso space (head is a child of the torso, hips its parent)
+function boxIn(model, k, box){
+  if(!box) return null; const P = model.parts, m = new T.Matrix4();
+  P.torso.updateWorldMatrix(true, false); P[k].updateWorldMatrix(true, false);
+  m.copy(P.torso.matrixWorld).invert().multiply(P[k].matrixWorld);
+  return box.clone().applyMatrix4(m);
+}
+function pushOut(p, boxes, r){
+  for(let it = 0; it < 4; it++){
+    let moved = false;
+    for(const B0 of boxes){
+      if(!B0) continue; const mn = B0.min, mx = B0.max;
+      if(p[0] > mn.x - r && p[0] < mx.x + r && p[1] > mn.y - r && p[1] < mx.y + r && p[2] > mn.z - r && p[2] < mx.z + r){
+        const c = [[mx.x + r - p[0], 0, 1], [p[0] - (mn.x - r), 0, -1], [mx.z + r - p[2], 2, 1], [p[2] - (mn.z - r), 2, -1]].sort((u, v) => u[0] - v[0])[0];
+        p[c[1]] += c[2] * (c[0] + .002); moved = true;
+      }
+    }
+    if(!moved) break;
+  }
+  return p;
+}
+// wyrm path in torso space: tail low on the left chest, over the left shoulder, across the upper back,
+// over the right shoulder, head rearing up on the right chest (mouth = last point)
+function wyrmPath(model, f){
+  const P = model.parts, tb = f.box.torso, hb = boxIn(model, "head", f.box.head), pb = boxIn(model, "hips", f.box.hips);
+  const hx = tb ? Math.max(.14, tb.max.x - .02) : .24, top = tb ? tb.max.y - .02 : f.torsoTop, z0 = tb ? tb.min.z + .02 : f.torsoZ0, z1 = tb ? tb.max.z - .02 : .16;
+  const hbot = hb ? hb.min.y : top + .1, sy = Math.min(top + .02, hbot - WYRM_R * 1.3 - .012);
+  const C = [[-hx * .55, top - .4, z1 + .02], [-hx * .78, top - .16, z1 * .75], [-hx - .01, sy, 0], [-hx * .6, top - .17, z0 - .02], [0, top - .2, z0 - .03],
+    [hx * .6, top - .17, z0 - .02], [hx + .01, sy, 0], [hx * .82, top - .14, z1 * .75], [hx * .66, top - .3, z1 + .02], [hx * .5, top - .2, z1 + .06]];
+  const boxes = [tb, hb, pb], out = crPath(C, 6);
+  out.forEach((p, i) => pushOut(p, boxes, wyrmR(i / (out.length - 1)) * 1.12 + .016));
+  // resample the pushed curve back to control points (every 6th sample) so the tube follows the cleared path
+  const Q = []; for(let i = 0; i < out.length; i += 6) Q.push(out[i]); if(Q[Q.length - 1] !== out[out.length - 1]) Q.push(out[out.length - 1]);
+  return { pts: Q, boxes, mouth: Q[Q.length - 1], dir: V.norm(V.sub(Q[Q.length - 1], Q[Q.length - 2])) };
+}
+function wyrmKey(w){ return w.pts.map(p => p.map(v => Math.round(v * 200)).join(",")).join(";"); }
+
+const SPEAR_T = { draw: .12, stow: .3, idle: 4, idleMove: 1.6, grow: .12 };
+export { SPEAR_T };
+function kunaiHide(st, on){
+  const k = st.model.parts.kunai; if(!k) return;
+  if(on && !st.kh){ st.kh = k.children.map(c => c.visible); for(const c of k.children) c.visible = false; }
+  else if(!on && st.kh){ k.children.forEach((c, i) => { c.visible = st.kh[i] !== undefined ? st.kh[i] : c.visible; }); st.kh = null; }
+}
+function spearStow(st){
+  st.sheathG.add(st.bladeG); const m = st.mount;
+  st.bladeG.position.set(0, 0, 0); st.bladeG.quaternion.identity(); st.bladeG.scale.setScalar(1);
+  st.bladeG.visible = !m.hidden; st.mode = "sheathed"; st.t = 0; st.grow = 1; if(st.inner) kunaiHide(st, false);
+}
+function spearHand(st){
+  st.swap = true; st.grow = st.mount.hidden ? 0 : 1; if(st.inner) kunaiHide(st, true);
+  hook("burst", st);
+}
+function startMove(st, kind, from){
+  const k = SPEAR_MOVES[kind]; if(!k) return false;
+  st.mv = { kind, k, t: 0, from: from || kind, hits: 0 }; st.idle = 0;
+  if(st.mode === "sheathed" || st.mode === "sheathing"){ st.mode = "drawing"; st.t = 0; st.swap = false; }
+  return true;
+}
+function stepSpear(st, dt, H){
+  const s = (H && H.state) || "idle", m = st.model, ent = H && H.ent; st.castNow = s === "cast";
+  // local player: a Toji technique that is a weapon move starts the spear motion as its cast begins
+  if(ent){ const pj = s === "cast" ? ent.pendingJutsu : null; if(pj && TOJI_SPEAR[pj] && (pj !== st.pj || (H.t || 0) < st.pjT)) startMove(st, TOJI_SPEAR[pj], pj); st.pj = pj; st.pjT = H.t || 0; }
+  if(blocked(m)){ if(st.mode !== "sheathed") spearStow(st); st.mv = null; return; }
+  if(st.mv && (s === "dead" || s === "stunned" || s === "block")) st.mv = null;
+  // basic attacks with the equipped spear follow the spear's own motions (keyed to the game's state timer)
+  if(!st.R.moveOnly && MOVE_STATES.test(s) && !(st.mv && !st.mv.basic)) st.mv = { kind: s, k: SPEAR_MOVES[s], t: H.t || 0, basic: true };
+  else if(st.mv && st.mv.basic && !MOVE_STATES.test(s)) st.mv = null;
+  if((s === "cast" || s === "throw") && !st.mv){ if(st.mode !== "sheathed") spearStow(st); st.idle = 0; return; }   // hands free for signs / throws
+  const fight = !!st.mv || (!st.R.moveOnly && (s === "block" || COMBAT.test(s)));
+  if(fight){ st.idle = 0; if(st.mode === "sheathed" || st.mode === "sheathing"){ st.mode = "drawing"; st.t = 0; st.swap = false; } }
+  else st.idle += dt;
+  const mv = st.mv; let pose = null;
+  if(mv){ if(!mv.basic) mv.t += dt; if(mv.t >= mv.k.dur && !mv.basic) st.mv = null; else pose = samplePose(mv.k.keys, Math.min(mv.t, mv.k.dur)); }
+  if(st.grow < 1 && st.swap) st.grow = Math.min(1, st.grow + dt / SPEAR_T.grow);
+  const inHand = () => { if(pose){ armTo(st, pose); aimSpear(st, pose.d); clearHead(st, pose.d); } else if(s === "block"){ guardArm(st); st.model.parts.armR.sh.updateWorldMatrix(true, true); aimSpear(st, SPEAR_GUARD); clearHead(st, SPEAR_GUARD); } else { st.model.parts.armR.sh.updateWorldMatrix(true, true); aimSpear(st, SPEAR_HOLD); clearHead(st, SPEAR_HOLD); } };
+  if(st.mode === "drawing"){
+    st.t += dt; const k = Math.min(1, st.t / SPEAR_T.draw);
+    if(k >= .5 && !st.swap) spearHand(st);
+    if(st.swap){ inHand(); reachW(st, (1 - k) * 2 * .7); avoid(st); } else reachW(st, k * 2);
+    if(k >= 1){ st.mode = "drawn"; st.t = 0; }
+  } else if(st.mode === "drawn"){
+    st.t += dt; inHand(); avoid(st);
+    const lim = st.R.moveOnly ? SPEAR_T.idleMove : SPEAR_T.idle;
+    if(!fight && st.idle > lim && s !== "dodge" && s !== "dead" && s !== "stunned"){ st.mode = "sheathing"; st.t = 0; st.swap = false; }
+  } else if(st.mode === "sheathing"){
+    st.t += dt; const k = Math.min(1, st.t / SPEAR_T.stow);
+    if(k < .55){ inHand(); reachW(st, k * 2); }
+    if(k >= .55 && !st.swap2){ const t = st.t; st.swap2 = true; spearStow(st); st.mode = "sheathing"; st.t = t; }
+    if(k >= .55) reachW(st, (1 - k) * 2);
+    if(k >= 1){ st.mode = "sheathed"; st.t = 0; st.swap2 = false; }
+  }
+  if(st.mode === "sheathed") st.swap2 = false;
+  if(st.mode === "drawn" || (st.mode === "drawing" && st.swap)) hook("frame", st, dt, pose, mv && inWin(mv.k.tr, mv.t));
+  else hook("frame", st, dt, null, false);
+}
+// blend the right arm toward the mount (draw / stow gesture); pose solved per body at attach time
+function reachW(st, w){
+  if(w <= 0) return; const a = st.model.parts.armR, r = st.reachPose, L = (x, y) => x + (y - x) * Math.min(1, w);
+  a.sh.rotation.x = L(a.sh.rotation.x, r[0]); a.sh.rotation.z = L(a.sh.rotation.z, r[1]); a.el.rotation.x = L(a.el.rotation.x, r[2]);
+}
+const SPEAR_HOLD = V.norm([.12, -.18, 1]), SPEAR_GUARD = V.norm([.6, .72, .34]);
+// visual hooks: trails on thrusts, a small burst where the spear leaves its mount. Never required.
+function hook(k, ...a){ try{ (HOOK[k] || (() => 0))(...a); }catch(e){ /* visual only */ } }
+const HOOK = {
+  frame(st, dt, pose, on){ trail(st, dt, on && !LOW && st.lod === 0); flareTick(st, dt); },
+  burst(st){
+    const g = CONN.game; if(!g || !g.fx || LOW || st.lod > 0) return;
+    const p = new T.Vector3(...st.mount.grab); st.model.parts.torso.localToWorld(p);
+    g.fx.emit(p, { n: st.mount.kind === "wyrm" ? 10 : 5, color: 0x8a0c18, color2: 0x151515, speed: 1.6, life: .3, size: .25 });
+  },
+};
+let LOW = false;
+// ribbon trail behind the spear tip (world space, additive dark crimson, a dozen samples)
+const TRN = 12;
+function trail(st, dt, on){
+  let tr = st.trail;
+  if(!tr){
+    if(!on) return; const scene = st.model.root.parent; if(!scene) return;
+    const g = new T.BufferGeometry(), pos = new Float32Array(TRN * 2 * 3), idx = [];
+    for(let i = 0; i + 1 < TRN; i++){ const a = i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+    g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setIndex(idx);
+    const m = C.toon(0x9a0f1e, { unique: true }); m.transparent = true; m.opacity = .55; m.depthWrite = false; m.side = T.DoubleSide; m.blending = 2;
+    m.emissive && m.emissive.setRGB(.7, .04, .08);
+    const mesh = new T.Mesh(g, m); mesh.name = "g3:tj_trail"; mesh.frustumCulled = false; mesh.userData.bake = false; mesh.renderOrder = 3;
+    tr = st.trail = { mesh, pos, pts: [], scene, a: new T.Vector3(), b: new T.Vector3() }; scene.add(mesh); stats.trails = (stats.trails || 0) + 1;
+  }
+  if(on){ st.bladeG.updateWorldMatrix(true, false); tipOf(st, tr.a, tr.b); tr.pts.unshift([tr.a.x, tr.a.y, tr.a.z, tr.b.x, tr.b.y, tr.b.z]); if(tr.pts.length > TRN) tr.pts.length = TRN; }
+  else { tr.pts.pop(); tr.pts.length && tr.pts.pop(); }
+  if(!tr.pts.length){ tr.mesh.parent && tr.mesh.parent.remove(tr.mesh); tr.mesh.geometry.dispose(); tr.mesh.material.dispose(); st.trail = null; return; }
+  const P = tr.pos, last = tr.pts[tr.pts.length - 1];
+  for(let i = 0; i < TRN; i++){ const q = tr.pts[i] || last, k = i / (TRN - 1), mx = (q[0] + q[3]) / 2, my = (q[1] + q[4]) / 2, mz = (q[2] + q[5]) / 2, w = 1 - k * .85;
+    P.set([mx + (q[0] - mx) * w, my + (q[1] - my) * w, mz + (q[2] - mz) * w, mx + (q[3] - mx) * w, my + (q[4] - my) * w, mz + (q[5] - mz) * w], i * 6); }
+  tr.mesh.geometry.attributes.position.needsUpdate = true; tr.mesh.geometry.computeBoundingSphere();
+}
+function dropTrail(st){ if(st.trail){ st.trail.pts.length = 0; trail(st, 0, false); } }
+// game wiring (called by g3d's tick): nullify -> flare on the local spear; remote casts -> spear motion;
+// remote duel nullify -> flare on that player's spear. Everything is optional and wrapped.
+const NUL = /^(Barrier shattered|Technique broken|Form cut|Nullified)$/;
+export const CONN = { game: null, bus: null, juice: null, ck: null, flares: 0, moves: 0 };
+export function connect(game){
+  if(!game) return CONN; CONN.game = game;
+  const lm = () => game.player && game.player.model;
+  try{
+    const rt = game.ck && game.ck.rt, bus = rt && rt.K && rt.K.D && rt.K.D.bus;
+    if(bus && bus !== CONN.bus && typeof bus.on === "function"){
+      CONN.bus = bus;
+      bus.on("dmg", d => { if(d && typeof d.text === "string" && NUL.test(d.text) && lm() && flare(lm())) CONN.flares++; });
+      bus.on("ckev", d => { if(d && d.k === "nul" && lm() && flare(lm())) CONN.flares++; });
+    }
+  }catch(e){}
+  try{
+    const j = game.juice;
+    if(j && j !== CONN.juice && typeof j.rcast === "function"){
+      CONN.juice = j; const o = j.rcast;
+      j.rcast = function(p, id){ const r = o.apply(this, arguments); try{ if(p && p.model && move(p.model, id)) CONN.moves++; }catch(e){} return r; };
+    }
+  }catch(e){}
+  try{
+    const ck = game.ck;
+    if(ck && ck !== CONN.ck && typeof ck.remoteEv === "function"){
+      CONN.ck = ck; const o = ck.remoteEv;
+      ck.remoteEv = function(p, ev){ try{ if(ev && ev.k === "nul" && p && p.model && flare(p.model)) CONN.flares++; }catch(e){} return o.apply(this, arguments); };
+    }
+  }catch(e){}
+  return CONN;
+}
+// play a Toji technique's spear motion on a model (remote players: called from the juice rcast replay)
+export function move(model, id){
+  const st = spearOf(model); if(!st) return false;
+  const kind = TOJI_SPEAR[id] || (SPEAR_MOVES[id] && !MOVE_STATES.test(id) ? id : null); if(!kind) return false;
+  return startMove(st, kind, id);
+}
+export function spearOf(model){
+  const W = model && model.root && model.root.userData.eqw; if(!W) return null;
+  if(W.heavenspear) return W.heavenspear; if(W.tj_wyrm && W.tj_wyrm.inner) return W.tj_wyrm; return null;
+}
+export function spearState(model){ const st = spearOf(model); return st ? { id: st.id, mode: st.mode, move: st.mv ? st.mv.kind : null, mount: st.mount.kind, inHand: st.bladeG.parent === model.parts.armR.el } : null; }
+// emissive edge flare for `secs` (swaps the edge seam to the bright flare swatch on this instance only)
+export function flare(model, secs = .35){
+  const st = spearOf(model); if(!st) return false; st.flareT = secs;
+  for(const c of st.bladeG.children) if(c.isMesh && c.userData.eqsw === "tjedge") c.material = mat("tjflare");
+  return true;
+}
+function flareTick(st, dt){
+  if(!(st.flareT > 0)) return; st.flareT -= dt;
+  if(st.flareT <= 0) for(const c of st.bladeG.children) if(c.isMesh && c.userData.eqsw === "tjedge") c.material = mat("tjedge");
+}
+// spear tip and a point along the blade, world space (trails)
+export function tipOf(st, out0, out1){
+  const e = st.e; out0.set(0, e.L, 0); out1.set(0, e.L * .25, 0); st.bladeG.localToWorld(out0); st.bladeG.localToWorld(out1); return out0;
+}
+
+/* ------------------------------------------------------------- spear attach */
+// mounts: "back" (across the lower back, tip up on the left, grip by the right hip, flat against the body) or
+// "wyrm" (hidden inside the Hoard Wyrm's mouth on the right chest). Both are measured from this body.
+function spearMount(model, f, useW){
+  const k2 = f.k2, tb = f.box.torso;
+  if(useW){
+    const w = f.wyrm || (f.wyrm = wyrmPath(model, f));
+    const pos = V.add(w.mouth, V.mul(w.dir, -.02));
+    return { kind: "wyrm", bone: "torso", pos, q: basis(w.dir, Math.abs(w.dir[1]) > .8 ? [0, 0, 1] : [0, 1, 0]), hidden: true, grab: w.mouth, w };
+  }
+  const hb = boxIn(model, "head", f.box.head), dir = V.norm([-.94, .34, 0]), zh = V.norm([.34, .94, 0]);
+  const top = tb ? tb.max.y : f.torsoTop, back = Math.min(tb ? tb.min.z : f.torsoZ0, f.hipZ0) - .036;
+  const tipY = Math.min(top - .17, (hb ? hb.min.y : top) - .07), L = .36 * k2;
+  const pos = [-.04, tipY - L * dir[1], back];
+  const grab = V.add(pos, V.mul(dir, -.56 * .72 * k2));
+  return { kind: "back", bone: "torso", pos, q: basis(dir, zh), hidden: false, grab };
+}
+function attachSpear(model, id, R, f){
+  const u = model.root.userData, W = u.eqw || (u.eqw = {}), want = (u.g3 && u.g3.want) || [];
+  if(W[id]) detach(model, id);
+  const isW = id === "tj_wyrm", inner = !isW || !want.includes("heavenspear"), useW = isW || want.includes("tj_wyrm") || !!W.tj_wyrm;
+  // the equipped spear moves into the wyrm if the wyrm arrives second
+  if(isW && W.heavenspear && W.heavenspear.mount.kind !== "wyrm"){ const o = W.heavenspear; detach(model, "heavenspear"); attachSpear(model, "heavenspear", REG.heavenspear, f); if(o.groups) o.reattach = 1; }
+  const mount = spearMount(model, f, useW), bone = model.parts[mount.bone];
+  const sheathG = new T.Group(); sheathG.name = "g3:" + id + ":sheath"; sheathG.userData.g3small = false;
+  sheathG.position.set(...mount.pos); sheathG.quaternion.copy(mount.q); sheathG.scale.setScalar(f.k2);
+  const bladeG = new T.Group(); bladeG.name = "g3:" + id;
+  const st = { id, R, sheathG, bladeG, mode: "sheathed", t: 0, idle: 99, lod: -1, model, fit: f, mount, inner, grow: 1, ys: null };
+  if(isW){ st.wormG = new T.Group(); st.wormG.name = "g3:tj_wyrm:body"; st.wormG.userData.g3small = false; bone.add(st.wormG); }
+  st.reachPose = solveReach(model, f, mount.grab).pose;
+  bone.add(sheathG); sheathG.add(bladeG);
+  setLod(st, 0); W[id] = st; wrap(model); spearStow(st);
+  return st.wormG ? [st.wormG, sheathG, bladeG] : [sheathG, bladeG];
+}
+
+// the spear is long behind the grip (shaft, pommel, chain): if any point along it would pass through the head
+// box, open the right shoulder outward and straighten the elbow a little, re-aim, and try again
+const HV = { a: null, b: null, m: null };
+function headHit(st){
+  const P = st.model.parts, B = st.fit.box.head, e = st.e; if(!B) return false;
+  if(!HV.a){ HV.a = new T.Vector3(); HV.m = new T.Matrix4(); }
+  st.bladeG.updateWorldMatrix(true, false); P.head.updateWorldMatrix(true, false);
+  HV.m.copy(P.head.matrixWorld).invert().multiply(st.bladeG.matrixWorld);
+  const y0 = -(e.g + (e.chain || 0)), n = 14;
+  for(let i = 0; i <= n; i++){ HV.a.set(0, y0 + (e.L - y0) * i / n, 0).applyMatrix4(HV.m); if(B.distanceToPoint(HV.a) < .045) return true; }
+  return false;
+}
+function clearHead(st, d){
+  if(st.lod > 0 || !headHit(st)) return 0;
+  const a = st.model.parts.armR; let i = 0;
+  for(; i < 10 && headHit(st); i++){ a.sh.rotation.z += .14; a.el.rotation.x *= .9; a.sh.rotation.x = Math.max(a.sh.rotation.x, -2.2) * (i > 5 ? .92 : 1); a.sh.updateWorldMatrix(true, true); aimSpear(st, d); }
+  return i;
+}
+
+function setLodSpear(st, lod, e){
+  for(const G of [st.sheathG, st.bladeG, st.wormG]) if(G) for(let i = G.children.length - 1; i >= 0; i--) if(G.children[i].userData.eqp !== undefined) G.remove(G.children[i]);
+  if(st.mount.kind === "back") meshes(st.sheathG, e, "sheath", lod);
+  if(st.inner) meshes(st.bladeG, e, "blade", lod);
+  let wt = 0;
+  if(st.wormG){
+    const k = "wyrm:" + wyrmKey(st.mount.w) + "|" + lod, w = getWorm(lod, st.mount.w); w.refs++;
+    meshes(st.wormG, { parts: { body: w.parts.body } }, "body", lod); if(st.wormK) releaseKey(st.wormK); st.wormK = k; wt = w.tris;
+  }
+  e.refs++; if(st.lod !== undefined && st.lod >= 0) release(st.id, st.lod);
+  st.lod = lod; st.e = e; st.tris = (st.inner ? e.parts.blade.reduce((a, p) => a + p.tris, 0) : 0) + (st.mount.kind === "back" && e.parts.sheath ? e.parts.sheath.reduce((a, p) => a + p.tris, 0) : 0) + wt;
+  if(st.flareT > 0) for(const c of st.bladeG.children) if(c.isMesh && c.userData.eqsw === "tjedge") c.material = mat("tjflare");
+}

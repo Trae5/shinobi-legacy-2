@@ -1267,7 +1267,7 @@ export const KG_PASSIVE = [
   "Black Veil: when health falls to 25%, the veil lifts you to 35% and cuts damage taken by a further 50% for 3 s. Recharges in 3 min.",
   "Kurogami Resonance: builds +12 per jutsu, +3 per hit taken, +1.5/s in combat; fades 3/s out of combat. When full, your next jutsu is free and +25% jutsu damage for 1.5 s, then it resets. Full resonance unused for 30 s settles back to 50%."
 ];
-function kgModel(r, prof, m){
+try{ globalThis.__slJN && globalThis.__slJN.mod("marks", { REGISTRY, KG_PASSIVE }); }catch(e){} function kgModel(r, prof, m){
   const t = now(), on = S.activeId === r.id && S.phase !== "idle" && S.phase !== "out";
   return { id: r.id, owner: true, known: true, name: r.fullName, glyph: r.glyph, title: r.title, rarity: r.rarity, desc: r.desc,
     buffs: buffLines(r.id), passive: KG_PASSIVE.slice(), drawbacks: drawbackLines(r.id), equipped: m.eq === r.id, active: on,
