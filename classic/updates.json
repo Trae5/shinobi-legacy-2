@@ -1,6 +1,16 @@
 {
-  "version": "v1.167.0",
+  "version": "v1.168.0",
   "entries": [
+    {
+      "v": "v1.168.0",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Skill Tree overhaul: 313 skills in 15 categories (Taijutsu, Ninjutsu, Genjutsu, Kenjutsu, Bukijutsu, Chakra Control, Mobility, Elemental, Defensive, Medical, Summoning, Sage, Bloodline, Sensory, Ultimate) with ranks and rarities",
+        "Skill Tree: elemental and Yin jutsu are now learned in their branch (3 tiers each, needs the matching affinity); jutsu you already know stay learned for free",
+        "Skill Tree: 5 build slots, 7 presets, search, skill compare, and one free reset",
+        "Existing characters get a one-time Overhaul Grant of skill points; all your current skills and stats are kept"
+      ]
+    },
     {
       "v": "v1.167.0",
       "date": "Nov 30, 2026",
