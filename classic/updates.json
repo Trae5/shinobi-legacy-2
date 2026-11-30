@@ -1,6 +1,14 @@
 {
-  "version": "v1.166.0",
+  "version": "v1.166.1",
   "entries": [
+    {
+      "v": "v1.166.1",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Shinobi Menu: new Marks tile lets you view and equip your Mystic Marks right in the world, no trip to the main menu",
+        "Shinobi Menu: removed the Chakra and Train tiles; the Skill Tree now covers training"
+      ]
+    },
     {
       "v": "v1.166.0",
       "date": "Nov 30, 2026",
