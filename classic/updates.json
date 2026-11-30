@@ -1,6 +1,13 @@
 {
-  "version": "v1.166.1",
+  "version": "v1.166.2",
   "entries": [
+    {
+      "v": "v1.166.2",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Shinobi Menu: removed the leftover Training tab from Forge and the Chakra Mastery tab from the old Summons panel"
+      ]
+    },
     {
       "v": "v1.166.1",
       "date": "Nov 30, 2026",
