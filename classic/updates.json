@@ -1,6 +1,17 @@
 {
-  "version": "v1.170.0",
+  "version": "v1.170.1",
   "entries": [
+    {
+      "v": "v1.170.1",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Skill Tree redesign: back to the classic look, now sharp at every size with a readable starting zoom.",
+        "Every skill now shows what it does: its numbers now and at the next rank, max rank, limits, cost, level and what you still need to unlock it.",
+        "Jutsu skills show the technique's power, chakra cost and cooldown, with and without your skills.",
+        "Hover over any skill or button to see a tooltip.",
+        "Names no longer get cut off, and the phone version has a close button on the skill card."
+      ]
+    },
     {
       "v": "v1.170.0",
       "date": "Nov 30, 2026",

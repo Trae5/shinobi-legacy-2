@@ -1,5 +1,5 @@
 // skilltree.js - Shinobi Legacy: Remastered, up103 "Skill Tree Overhaul" (engine + game hooks; the window is skilltree_ui.js).
-// Loaded from index.html as <script type="module" src="skilltree.js?v=up103h">. Installs globalThis.SLSkills with the same
+// Loaded from index.html as <script type="module" src="skilltree.js?v=up103c">. Installs globalThis.SLSkills with the same
 // API names as up86 / up86b (sync, stat, jutsu, xp, ryo, mxp, buyAttr, statsPanel, key, open ...) plus the up103 hooks:
 //   hit(game, target, hitInfo, dmg)   game.js ot(): the one place every hit passes. Outgoing damage per attack type
 //                                     (taijutsu, kenjutsu, kunai, techniques), incoming damage reduction, evasion,
@@ -734,15 +734,15 @@ export function fxLine(k, v){
 export function fxText(fx, ranks = 1){ return Object.entries(fx || {}).map(([k, v]) => fxLine(k, v * ranks)).join(" · "); }
 
 // ---------------------------------------------------------------- the window (skilltree_ui.js) and the Stats tab card
-import * as UI from "./skilltree_ui.js?v=up103h";
+import * as UI from "./skilltree_ui.js?v=up103c";
 export const tile = String.fromCodePoint(127795);
 const API = { VERSION, DATA: D, RULES, RL, stats, U, sync, stat, jutsu, hit, tick, xp, ryo, mxp, volley, buki, save1, senseR, seeVeil, summonMod, dashMods, installDash, installBlock,
   mod, raw, available, earned, canBuy, buy, buyAttr, respec, respecCost, revert, nodeState, visibility, fxText, fxLine, sageTier, gateOk, active, weaponClass, jclass,
   builds, saveBuild, renameBuild, deleteBuild, switchBuild, canSwitch, checkSet, summarize, compareBuilds, presetNodes, applyPreset, inCombat, setRandom, migrate, after, emit, toast, rankOf, reqMet, tile,
-  canLearn, learn, jutsuOwned, jutsuHow, jutsuSpent, knows,
+  canLearn, learn, jutsuOwned, jutsuHow, jutsuSpent, knows, jutsuDef: (id) => { try { const c = ctx(); return c && c.JUTSU && c.JUTSU[id] || null; } catch (e) { return null; } },
   sageOn, formOn };
 UI.bind(API);
-Object.assign(API, { open: UI.open, close: UI.close, toggle: UI.toggle, key: UI.key, isOpen: UI.isOpen, select: UI.select, claim: UI.claim, statsPanel: UI.statsPanel, _ui: UI._ui });
+Object.assign(API, { open: UI.open, close: UI.close, toggle: UI.toggle, key: UI.key, isOpen: UI.isOpen, select: UI.select, claim: UI.claim, statsPanel: UI.statsPanel, _ui: UI._ui, describe: UI.describeNode, nodeAt: UI.nodeAt, screenOf: UI.screenOf });
 W.SLSkills = API;
 try { const p = profile(); if(p){ sync(p); const pl = W.SL.game && W.SL.game.player; pl && pl.refreshStats && pl.refreshStats(false); } } catch (e) {}
 export const open = UI.open, close = UI.close, key = UI.key, isOpen = UI.isOpen, select = UI.select, statsPanel = UI.statsPanel;
