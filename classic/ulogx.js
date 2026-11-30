@@ -3,12 +3,15 @@
 //   init({ bd, all, filt, tn, key })   bd = shown log (Soul Society items filtered), all = unfiltered log (Cg, the
 //   Bleach world reads it), filt = game's W_ filter, tn = built-in version, key = localStorage key of last seen version.
 // Never blocks loading: the import and the fetch run in the background. Any failure keeps the built-in log.
+// up73: published Reward Codes come from the game server (GET /api/codes/public) and are merged on top as their own
+// entries (one per code, updated in place, newest first, status live). No server or a bad answer keeps the last good list.
 // The file is used only when it is valid and its "version" is not older than the built-in one (a stale file never
 // hides a newer built-in log). Text only: entries become strings; game.js renders them as text nodes.
-export const VERSION = "up71";
+import { validatePublic, merge as mergeCodes } from "./codes_core.js?v=up73";
+export const VERSION = "up73";
 export const LIMITS = { bytes: 600000, entries: 300, items: 80, item: 1000, v: 40, date: 40 };
 const CTRL = /[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g;
-const S = { ctx: null, applied: "", version: "", last: 0, busy: null, timer: 0, source: "builtin", err: "" };
+const S = { ctx: null, applied: "", version: "", last: 0, busy: null, timer: 0, source: "builtin", err: "", base: null, codes: [], codesKey: "", cLast: 0, cBusy: null, cErr: "" };
 
 const str = (x, max) => typeof x === "string" ? x.replace(CTRL, " ").trim().slice(0, max) : null;
 
@@ -51,13 +54,46 @@ export function accept(text, ctx = S.ctx) {
 export function apply(r, ctx = S.ctx) {
   const key = JSON.stringify(r);
   if (key === S.applied) return false;
-  const raw = r.entries.map(e => ({ v: e.v, date: e.date, items: e.items.slice() }));
-  ctx.all.splice(0, ctx.all.length, ...raw);
-  ctx.bd.splice(0, ctx.bd.length, ...(ctx.filt ? ctx.filt(raw) : raw));
+  S.base = r.entries.map(e => ({ v: e.v, date: e.date, items: e.items.slice() }));
   S.applied = key; S.version = r.version; S.source = "file";
   globalThis.SLulV = r.version;
+  compose(ctx, true);
   return true;
 }
+// up73: base entries (file or built-in) + reward-code entries -> the game's arrays, in place. true when they changed.
+export function compose(ctx = S.ctx, force) {
+  if (!ctx) return false;
+  if (!S.base) S.base = ctx.all.filter(e => !e.rc).map(e => ({ v: e.v, date: e.date, items: e.items.slice() }));
+  const now = (ctx.now || Date.now)();
+  const codes = S.codes.map(c => c.status === "ACTIVE" && c.end && now >= c.end ? { ...c, status: "EXPIRED" } : c);
+  let raw; try { raw = mergeCodes(codes, S.base); } catch { raw = S.base.slice(); }
+  const key = JSON.stringify(raw);
+  if (!force && key === S.codesKey) return false;
+  S.codesKey = key;
+  ctx.all.splice(0, ctx.all.length, ...raw);
+  let shown = raw; if (ctx.filt) { try { shown = ctx.filt(raw); } catch { shown = raw; } }
+  ctx.bd.splice(0, ctx.bd.length, ...shown);
+  return true;
+}
+// up73: fetch the published reward codes from the game server. Never rejects; a failure keeps the last good list.
+export function checkCodes(force) {
+  const ctx = S.ctx; if (!ctx) return Promise.resolve(false);
+  const now = (ctx.now || Date.now)();
+  if (S.cBusy) return S.cBusy;
+  if (!force && now - S.cLast < 30000) return Promise.resolve(compose(ctx));
+  S.cLast = now;
+  const f = ctx.fetch || globalThis.fetch; if (typeof f !== "function") return Promise.resolve(false);
+  const ac = typeof AbortController == "function" ? new AbortController() : null;
+  const to = ac ? setTimeout(() => ac.abort(), 6000) : 0;
+  S.cBusy = Promise.resolve().then(() => f(ctx.codesUrl || "/api/codes/public", { cache: "no-store", signal: ac ? ac.signal : undefined }))
+    .then(r => { if (!r || r.ok === false) throw new Error("http " + (r && r.status)); return r.text(); })
+    .then(t => { if (typeof t !== "string" || t.length > 200000) throw new Error("big"); const L = validatePublic(JSON.parse(t)); if (!L) throw new Error("invalid"); S.codes = L; S.cErr = "";
+      const ch = compose(ctx); if (ch) { renderCard(globalThis.document, ctx); try { globalThis.dispatchEvent && globalThis.dispatchEvent(new Event("sl-ulog")); } catch {} } return ch; })
+    .catch(e => { S.cErr = String(e && e.message || e); return false; })
+    .finally(() => { to && clearTimeout(to); S.cBusy = null; });
+  return S.cBusy;
+}
+export const codes = () => S.codes.slice();
 
 export const version = () => S.version || (S.ctx && S.ctx.tn) || "";
 export function unseen(ls = globalThis.localStorage) { try { return ls.getItem(S.ctx.key) !== version(); } catch { return false; } }
@@ -115,10 +151,11 @@ export function init(ctx, { wait = 3500, watch = true } = {}) {
   try {
     if (!ctx || !Array.isArray(ctx.bd) || !Array.isArray(ctx.all)) return Promise.resolve(false);
     S.ctx = ctx;
-    const first = check(true);
+    S.base = null; compose(ctx, true);
+    const first = check(true); checkCodes(true);
     if (watch && !S.timer && typeof setInterval == "function") {
-      S.timer = setInterval(() => { menuOpen() && check(); }, 300000);
-      const re = () => { menuOpen() && check(); };
+      S.timer = setInterval(() => { menuOpen() && (check(), checkCodes()); }, 300000);
+      const re = () => { menuOpen() && (check(), checkCodes()); };
       try { globalThis.addEventListener && globalThis.addEventListener("focus", re); } catch {}
       try { globalThis.document && globalThis.document.addEventListener && globalThis.document.addEventListener("visibilitychange", re); } catch {}
     }
@@ -126,5 +163,5 @@ export function init(ctx, { wait = 3500, watch = true } = {}) {
   } catch { return Promise.resolve(false); }
 }
 
-export const api = { VERSION, LIMITS, cmpV, validate, accept, apply, version, unseen, cardLines, renderCard, check, init, state: S };
+export const api = { VERSION, LIMITS, cmpV, validate, accept, apply, compose, checkCodes, codes, version, unseen, cardLines, renderCard, check, init, state: S };
 try { globalThis.SLul = api; } catch {}
