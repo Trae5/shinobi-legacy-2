@@ -95,6 +95,7 @@ function mods(p){
     iframes: cl(Number(m.iframes) || 0, 0, 0.05),
     window: cl(Number(m.window) || 0, 0, 0.15),
     maxStage: cl(Math.round(Number(m.maxStage) || CFG.maxStages), 1, CFG.maxStages),
+    recov: cl(Number(m.recov) || 1, 0.6, 1),
   };
 }
 
@@ -179,7 +180,7 @@ export function input(p, o, s, l, u, c, e, V){
   if(!S.act){
     p._sdV = 0;
     if(BREAKS.has(p.state) && S.lastStage) { S.broken = true; }
-    if(S.lastStage && now - S.lastEnd > Math.max(CFG.chainReset, S.lastStage >= mods(p).maxStage ? CFG.fullRecovery : 0)) { S.lastStage = 0; S.broken = false; }
+    if(S.lastStage && now - S.lastEnd > Math.max(CFG.chainReset, S.lastStage >= mods(p).maxStage ? CFG.fullRecovery * mods(p).recov : 0)) { S.lastStage = 0; S.broken = false; }
   }
   if(o && o.dodge) S.bufT = now;
   if(now - S.bufT <= CFG.buffer + 0.034 && !S.act){
@@ -195,7 +196,7 @@ function tryStart(p, S, s, l, u, c, V, knocked, stunned){
   if(NO_START.has(st)) return false;
   const M = mods(p), now = S.clock, since = now - S.lastEnd;
   let stage = 1;
-  if(S.lastStage >= M.maxStage){ if(since < CFG.fullRecovery) return false; }
+  if(S.lastStage >= M.maxStage){ if(since < CFG.fullRecovery * M.recov) return false; }
   else if(S.lastStage >= 1 && !S.broken){
     if(since <= CFG.chainWindow + M.window) stage = S.lastStage + 1;   // later than the window: a fresh stage 1
   }

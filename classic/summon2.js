@@ -976,7 +976,7 @@ export function rtOf(id){
   if(up.P1) dmg *= 1.12; if(up.P2) dmg *= 1.15; if(up.P3) dmg *= 1.2;
   if(up.E1) dur += 6; if(up.E2){ dur += 8; cost *= .9; } if(up.E3){ dur += 10; cd *= .85; }
   dur += contractRank(r) * 2;
-  return { ...R, dmg, dur, cost: Math.round(cost), cd, tech: [!!up.T1, !!up.T2, !!up.T3] };
+  const _o = { ...R, dmg, dur, cost: Math.round(cost), cd, tech: [!!up.T1, !!up.T2, !!up.T3] }; return globalThis.SLSkills && globalThis.SLSkills.summonMod ? globalThis.SLSkills.summonMod(_o) : _o;
 }
 
 /* ============================================================

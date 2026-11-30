@@ -1,50 +1,85 @@
-// skilltree.js - Shinobi Legacy: Remastered, up86 "Skill Tree" (replaces the old STR / CHAKRA / AGI / VIT point spending).
-// Loaded from index.html as <script type="module" src="skilltree.js?v=up86b">. Installs globalThis.SLSkills, which a few
-// small, unique hooks in game.js call (each falls back to the old behaviour when this module is missing):
-//   sync(profile)                 end of bs() (the save sanitizer): migration, validation, attributes from the tree
-//   stat(derived, profile)        in Oo() (the stat builder), after gear / clan / eyes / jx, before owner overrides
-//   jutsu(profile, id, res, el)   end of ss() (jutsu cost / cooldown / damage)
-//   xp(profile, n, src)           start of Kt() (XP gain)       mxp(profile, id, base, lvl)   rb() (mastery XP per cast)
-//   ryo(profile, n)               enemy kill ryo and mission ryo
-//   buyAttr(profile, attr, n)     eb() (the old "spend points on an attribute" call) buys along that attribute's ladder
-//   open() / key() / statsPanel() the Skill Tree window, the Stats key (C by default), the Stats tab card
-// Save: profile.skills = { v, nodes:{id:rank}, spent, bank, base, snap, ms, free, rev, at } (additive), plus a one-time
-// backup of the old stat block in profile.statsLegacy. profile.attrs and profile.points keep their meaning (attrs are
-// now derived from the tree, points are the unspent Skill Points), so every formula, the up84 aura, PvP, cloud saves
-// and the server keep working on the same fields.
-import * as D from "./skilltree_data.js?v=up86b";
+// skilltree.js - Shinobi Legacy: Remastered, up103 "Skill Tree Overhaul" (engine + game hooks; the window is skilltree_ui.js).
+// Loaded from index.html as <script type="module" src="skilltree.js?v=up103">. Installs globalThis.SLSkills with the same
+// API names as up86 / up86b (sync, stat, jutsu, xp, ryo, mxp, buyAttr, statsPanel, key, open ...) plus the up103 hooks:
+//   hit(game, target, hitInfo, dmg)   game.js ot(): the one place every hit passes. Outgoing damage per attack type
+//                                     (taijutsu, kenjutsu, kunai, techniques), incoming damage reduction, evasion,
+//                                     knockback / stun given and taken, chakra shield. Returns null = the hit is slipped.
+//   tick(player, dt)                  game.js frame tick (next to dash.js): healing received, out-of-combat regen,
+//                                     emergency heal, last stand, chakra while guarding, perfect-block heals, timers.
+//   volley(profile) / save1(profile)  shuriken throw: count, damage, crit; a chance not to spend the shuriken.
+//   senseR(base) / seeVeil()          minimap enemy range and veiled foes.
+//   summonMod(rt)                     summon2.js rtOf(): cost, cooldown, duration, damage, ability cost and cooldown.
+//   dash mods                         slDash.modFn (speed, chain stamina, chain window, i-frames, full recovery).
+// Effects are summed per key over the owned nodes and capped (EFFECTS in skilltree_data.js; duels use the lower PvP
+// caps and HIT_LIMITS). Save: profile.skills v2 (additive; v1 = up86 migrates, see migrate()).
+import * as D from "./skilltree_data.js?v=up103";
+import * as RL from "./skilltree_rules.js?v=up103";
 export { D as DATA };
-export const VERSION = "sk86.2";   // up86b: the window takes the mouse (pointer-events / pointer lock)
+export const VERSION = "sk103.1";
 const W = globalThis;
-const { TREES, NODES, EFFECTS, ECON, ATTR_LADDER, ATTR_NAMES, parseReq, JUTSU_LIMITS, SAVE_V } = D;
+const { CATS, NODES, ORDER, EFFECTS, ECON, ATTR_LADDER, ATTR_NAMES, parseReq, JUTSU_LIMITS, HIT_LIMITS, SAVE_V, RARITY } = D;
 const ATTRS = ["str", "chk", "agi", "vit"];
-const ORDER = TREES.flatMap(T => T.nodes.map(n => n.id));
-export const stats = { syncs: 0, migrations: 0, validations: 0, absorbed: 0, buys: 0, respecs: 0, errors: 0, lastErr: "" };
+export const RULES = RL.compile(D);
+export const stats = { syncs: 0, migrations: 0, validations: 0, absorbed: 0, buys: 0, respecs: 0, switches: 0, hits: 0, slips: 0, ticks: 0, errors: 0, lastErr: "" };
 
 // ---------------------------------------------------------------- helpers
 const num = (v, d = 0) => { v = Number(v); return Number.isFinite(v) ? v : d; };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const nowS = () => Date.now() / 1000;
+let RNG = Math.random;
+export function setRandom(f){ RNG = typeof f === "function" ? f : Math.random; }
 const capPts = () => { try { const c = W.SL && W.SL.caps && W.SL.caps.points; return c > 0 ? c : ECON.pointsCap; } catch (e) { return ECON.pointsCap; } };
 const capAttr = () => { try { const c = W.SL && W.SL.caps && W.SL.caps.attr; return c > 0 ? c : 999; } catch (e) { return 999; } };
 const ctx = () => { try { return typeof W.__SL2cctx === "function" ? W.__SL2cctx() : null; } catch (e) { return null; } };
-function emit(k, v){ try { const c = ctx(); c && c.bus && c.bus.emit(k, v); } catch (e) {} }
-function toast(text, kind = "good"){ emit("toast", { text, kind }); }
-const costOf = (n, ranks) => (n ? n.cost : 1) * ranks;
-const rankOf = (S, id) => Math.max(0, Math.floor(num(S && S.nodes && S.nodes[id])));
-function reqMet(S, n){ for(const r of n.req){ const q = parseReq(r); if(rankOf(S, q.id) < q.rank) return false; } return true; }
+export function emit(k, v){ try { const c = ctx(); c && c.bus && c.bus.emit(k, v); } catch (e) {} }
+export function toast(text, kind = "good"){ emit("toast", { text, kind }); }
+function err(e){ stats.errors++; stats.lastErr = String(e && e.message || e).slice(0, 200); }
+export const rankOf = (S, id) => NODES[id] && NODES[id].jutsu ? (S && S.jn && S.jn[id] ? 1 : 0) : Math.max(0, Math.floor(num(S && S.nodes && S.nodes[id])));
+const profile = () => W.SL && W.SL.profile;
+const game = () => W.SL && W.SL.game;
 
-// ---------------------------------------------------------------- totals (cached per skills object + rev)
+// ---------------------------------------------------------------- gates
+export function sageTier(p){
+  if(!p) return 0;
+  let t = 0;
+  try { t = Math.max(t, num(p.sanct && p.sanct.tier) | 0); } catch (e) {}
+  try { t = Math.max(t, num(p.sageq && p.sageq.c) | 0); } catch (e) {}
+  try { if(p.powers && p.powers.sage) t = Math.max(t, 1); } catch (e) {}
+  return clamp(t, 0, 6);
+}
+// is the node's gate open for buying
+export function gateOk(p, n){
+  const g = n.gate; if(!g) return true;
+  if(g.sage && sageTier(p) < g.sage) return false;
+  if(g.reb && num(p.reb) < g.reb) return false;
+  if(g.bl && !D.blOk(g, p.clan)) return false;
+  if(g.el && !hasEl(p, g.el)) return false;
+  return true;
+}
+const hasEl = (p, el) => Array.isArray(p && p.elements) && p.elements.includes(el);
+// does an owned node apply now (only bloodline nodes can be dormant: another clan)
+export const active = (p, n) => !(n.gate && n.gate.bl && !D.blOk(n.gate, p && p.clan));
+function rarityOk(p, n){ const R = RARITY[n.rar]; if(!R || !R.reb) return true; return num(p.reb) >= R.reb || num(p.level, 1) >= R.orLvl; }
+export function reqMet(S, n){
+  for(const r of n.req){ const q = parseReq(r); if(rankOf(S, q.id) < q.rank) return false; }
+  if(n.any && n.anyN){ let c = 0; for(const q of n.any) if(rankOf(S, q) >= 1) c++; if(c < n.anyN) return false; }
+  return true;
+}
+function exclTaken(S, n){ if(!n.excl) return null; for(const id of ORDER){ const m = NODES[id]; if(m.excl === n.excl && id !== n.id && rankOf(S, id) > 0) return m; } return null; }
+
+// ---------------------------------------------------------------- totals (cached per skills object + rev + clan)
 const TOT = new WeakMap();
 function totals(p){
-  const S = p && p.skills; if(!S || typeof S !== "object") return {};
-  const c = TOT.get(S); if(c && c.rev === S.rev) return c.t;
+  const S = p && p.skills; if(!S || typeof S !== "object" || !S.nodes) return {};
+  const key = S.rev + "|" + (p.clan || "");
+  const c = TOT.get(S); if(c && c.key === key) return c.t;
   const t = {};
-  for(const id of ORDER){ const r = rankOf(S, id); if(!r) continue; const n = NODES[id]; for(const k in n.fx) t[k] = (t[k] || 0) + n.fx[k] * r; }
-  TOT.set(S, { rev: S.rev, t }); return t;
+  for(const id in S.nodes){ const n = NODES[id]; if(!n || !active(p, n)) continue; const r = rankOf(S, id); if(!r) continue; const f = D.rankFx(n, r); for(const k in f) t[k] = (t[k] || 0) + f[k]; }
+  TOT.set(S, { key, t }); return t;
 }
-export function raw(key, p){ p = p || (W.SL && W.SL.profile); return num(totals(p)[key]); }
-// The one multiplier API: total of an effect key over the profile's unlocked nodes, capped (PvP fairness).
-export function mod(key, p){ const v = raw(key, p), e = EFFECTS[key]; return e ? clamp(v, 0, e.cap) : 0; }
+export function raw(key, p){ p = p || profile(); return num(totals(p)[key]); }
+// the one multiplier API: total of an effect key over the profile's active nodes, capped (pvp: the lower PvP cap)
+export function mod(key, p, pvp){ const v = raw(key, p), e = EFFECTS[key]; return e ? clamp(v, 0, pvp ? e.pvp : e.cap) : 0; }
 function bump(S){ S.rev = (num(S.rev) | 0) + 1; }
 
 // ---------------------------------------------------------------- SP pool (profile.points, overflow above the cap in skills.bank)
@@ -55,23 +90,24 @@ function addSP(p, n){
   p.points = pts + a; if(n > a) S.bank = Math.max(0, Math.floor(num(S.bank))) + (n - a);
 }
 function takeSP(p, n){
-  const S = p.skills; let b = Math.max(0, Math.floor(num(S.bank))); const fromB = Math.min(b, n); S.bank = b - fromB;
+  const S = p.skills; const b = Math.max(0, Math.floor(num(S.bank))), fromB = Math.min(b, n); S.bank = b - fromB;
   p.points = Math.max(0, Math.floor(num(p.points)) - (n - fromB));
 }
 function bankFlow(p){
-  const S = p.skills, b = Math.max(0, Math.floor(num(S.bank))); if(!b) { S.bank = 0; return; }
+  const S = p.skills, b = Math.max(0, Math.floor(num(S.bank))); if(!b){ S.bank = 0; return; }
   const cap = capPts(), pts = Math.max(0, Math.floor(num(p.points))), mv = Math.min(b, Math.max(0, cap - pts));
   if(mv){ p.points = pts + mv; S.bank = b - mv; }
 }
 export const earned = (p) => available(p) + Math.max(0, Math.floor(num(p.skills && p.skills.spent)));
+function log(p, k, x){ const S = p.skills; if(!Array.isArray(S.log)) S.log = []; S.log.push({ t: Date.now(), k, ...x }); if(S.log.length > 40) S.log.splice(0, S.log.length - 40); }
 
-// ---------------------------------------------------------------- attribute ladders
-function ladderAdd(S, k, n){ // add n ranks to attribute k's ladder (I first), ignoring level gates (migration / absorb); returns added
+// ---------------------------------------------------------------- attribute ladders (unchanged from up86)
+function ladderAdd(S, k, n){
   let left = n;
   for(const id of ATTR_LADDER[k]){ if(left <= 0) break; const N = NODES[id], r = rankOf(S, id), room = N.max - r; if(room <= 0) continue; const a = Math.min(room, left); S.nodes[id] = r + a; left -= a; }
   return n - left;
 }
-function ladderRemove(S, k, n){ // take n ranks off the top of attribute k's ladder; returns removed
+function ladderRemove(S, k, n){
   let left = n; const L = ATTR_LADDER[k];
   for(let i = L.length - 1; i >= 0 && left > 0; i--){ const id = L[i], r = rankOf(S, id); if(!r) continue; const a = Math.min(r, left); if(r - a) S.nodes[id] = r - a; else delete S.nodes[id]; left -= a; }
   return n - left;
@@ -81,48 +117,75 @@ function derive(p){
   for(const k of ATTRS){ const v = clamp(Math.round(num(S.base[k], 1) + num(t["attr." + k])), 0, cap); p.attrs[k] = v; S.snap[k] = v; }
 }
 
-// ---------------------------------------------------------------- migration / validation / absorb / milestones
-function migrate(p){
+// ---------------------------------------------------------------- migration: none -> v2, up86 v1 -> v2
+const grantFor = (p) => Math.min(ECON.grantMax, ECON.grantPerLevel * Math.floor(num(p.level, 1)) + ECON.grantPerRebirth * Math.floor(num(p.reb)));
+function fresh(p){
   const a = p.attrs || {}, cap = capAttr();
   if(!p.statsLegacy || typeof p.statsLegacy !== "object")
-    p.statsLegacy = { v: 1, at: Date.now(), attrs: Object.fromEntries(ATTRS.map(k => [k, num(a[k], 1)])), points: Math.floor(num(p.points)), level: Math.floor(num(p.level, 1)), reb: Math.floor(num(p.reb)) };
-  const S = p.skills = { v: SAVE_V, nodes: {}, spent: 0, bank: 0, base: {}, snap: {}, ms: { r: Math.floor(num(p.reb)), l: 0 }, free: 1, rev: 1, at: Date.now(), mig: {} };
+    p.statsLegacy = { v: 1, at: Date.now(), attrs: Object.fromEntries(ATTRS.map((k) => [k, num(a[k], 1)])), points: Math.floor(num(p.points)), level: Math.floor(num(p.level, 1)), reb: Math.floor(num(p.reb)) };
+  const S = p.skills = { v: SAVE_V, nodes: {}, spent: 0, bank: 0, base: {}, snap: {}, ms: { r: Math.floor(num(p.reb)), l: 0 }, free: 1, rev: 1, at: Date.now(), mig: { from: 0 }, log: [], builds: [], act: 0, swAt: 0, rsAt: 0, grant: 0 };
   for(const k of ATTRS){
     const v = clamp(Math.round(num(a[k], 1)), 0, cap), base = Math.min(1, v), rest = v - base;
     S.base[k] = base; const put = ladderAdd(S, k, rest); S.mig[k] = put; S.spent += put;
-    if(put < rest) addSP(p, rest - put);   // never happens with the 998-rank ladders, kept for safety
+    if(put < rest) addSP(p, rest - put);
   }
-  S.migrating = true; stats.migrations++;
   return S;
 }
-function stripCost(S, excess){ // tampered save: take ranks off (capstones first, attribute ladders last) until it fits
-  const ids = ORDER.slice().reverse().sort((x, y) => (NODES[x].attr ? 1 : 0) - (NODES[y].attr ? 1 : 0));
-  for(const id of ids){ if(excess <= 0) break; const n = NODES[id], r = rankOf(S, id); if(!r) continue; const k = Math.min(r, Math.ceil(excess / n.cost)); if(r - k) S.nodes[id] = r - k; else delete S.nodes[id]; excess -= k * n.cost; }
+export function migrate(p){
+  let S = p.skills, from = 0;
+  if(!S || typeof S !== "object" || !(S.v === 1 || S.v === SAVE_V)) S = fresh(p);
+  else if(S.v === 1){ from = 1; S.v = SAVE_V; S.mig = Object.assign({}, S.mig || {}, { from: 1, at: Date.now() }); }
+  else return S;
+  // the Overhaul Grant (once): SP to explore the new trees, on top of everything already owned; plus a free reset
+  if(!S.grant){
+    const g = (from === 1 || Math.floor(num(p.level, 1)) > 1 || num(p.reb) > 0) ? grantFor(p) : 0;
+    S.grant = Math.max(1, g); if(g) addSP(p, g);
+    S.free = Math.max(1, Math.floor(num(S.free)));
+    S.migrating = true; stats.migrations++;
+    log(p, "migrate", { from, sp: g });
+  }
+  if(!Array.isArray(S.log)) S.log = [];
+  if(!Array.isArray(S.builds) || !S.builds.length) S.builds = [{ name: "Build 1", nodes: { ...S.nodes }, at: Date.now() }];
+  S.act = clamp(Math.floor(num(S.act)), 0, S.builds.length - 1);
+  S.swAt = num(S.swAt); S.rsAt = num(S.rsAt);
+  return S;
 }
-function costNow(S){ let c = 0; for(const id of Object.keys(S.nodes)) if(NODES[id]) c += costOf(NODES[id], rankOf(S, id)); return c; }
+
+// ---------------------------------------------------------------- validation (the shared rules) / absorb / milestones
 function validate(p){
   const S = p.skills; stats.validations++;
-  if(!S.nodes || typeof S.nodes !== "object" || Array.isArray(S.nodes)) S.nodes = {};
   for(const k of ["spent", "bank"]) S[k] = Math.max(0, Math.floor(num(S[k])));
   if(!S.base || typeof S.base !== "object") S.base = {}; for(const k of ATTRS) S.base[k] = clamp(Math.round(num(S.base[k], 1)), 0, 1);
   if(!S.snap || typeof S.snap !== "object") S.snap = {};
   S.free = Math.max(0, Math.floor(num(S.free)));
-  for(const id of Object.keys(S.nodes)){                         // unknown ids, bad ranks, ranks above max
-    const n = NODES[id], r = Math.floor(num(S.nodes[id]));
-    if(!n || !(r > 0)) { delete S.nodes[id]; continue; }
-    S.nodes[id] = Math.min(n.max, r);
+  const before = S.spent;
+  // the client only repairs structure (ids, ranks, prerequisites, exclusive groups, sage gates); the SP bound is the server's
+  const issues = [], nodes = RL.checkNodes(RULES, S.nodes, { level: 1000, reb: 1, sage: sageTier(p) }, issues, "");
+  S.nodes = nodes;
+  const c = RL.costOfNodes(RULES, nodes);
+  if(c < before) addSP(p, before - c);          // refund what was dropped
+  else if(c > before){                          // owned ranks cost more than was ever spent: strip from the end
+    let over = c - before;
+    for(const id of ORDER.filter((x) => !NODES[x].jutsu).reverse().sort((x, y) => (NODES[x].attr ? 1 : 0) - (NODES[y].attr ? 1 : 0))){
+      if(over <= 0) break; const n = NODES[id]; while(over > 0 && rankOf(S, id) > 0){ over -= D.costOf(n, rankOf(S, id)); const r = rankOf(S, id) - 1; if(r) S.nodes[id] = r; else delete S.nodes[id]; }
+    }
+    S.nodes = RL.checkNodes(RULES, S.nodes, { level: 1000, reb: 1, sage: sageTier(p) }, issues, "");
+    const c2 = RL.costOfNodes(RULES, S.nodes); if(c2 < before) addSP(p, before - c2);
   }
-  for(let guard = 0; guard < 50; guard++){                         // a node whose prerequisites are gone is refunded
-    let changed = false;
-    for(const id of Object.keys(S.nodes)) if(!reqMet(S, NODES[id])) { delete S.nodes[id]; changed = true; }
-    if(!changed) break;
-  }
-  let c = costNow(S);
-  if(c > S.spent){ stripCost(S, c - S.spent); for(let g = 0; g < 50; g++){ let ch = false; for(const id of Object.keys(S.nodes)) if(!reqMet(S, NODES[id])) { delete S.nodes[id]; ch = true; } if(!ch) break; } c = costNow(S); S.spent = c; }
-  else if(c < S.spent){ addSP(p, S.spent - c); S.spent = c; }   // refund what was dropped
+  S.spent = RL.costOfNodes(RULES, S.nodes);
+  // bought jutsu: drop impossible records (unknown node, trial-only); their SP goes back (a newer build may have moved them)
+  const jb0 = S.jb && typeof S.jb === "object" && !Array.isArray(S.jb) ? S.jb : {}, JB = RL.checkJutsu(RULES, jb0, { level: 1000, reb: 1 }, issues);
+  let back = 0; for(const k in jb0) if(JB.jb[k] == null) back += Math.max(0, Math.floor(num(jb0[k])));
+  S.jb = JB.jb; if(back) addSP(p, back);
+  if(!Array.isArray(S.builds)) S.builds = [];
+  S.builds = S.builds.slice(0, ECON.buildSlots).filter((b) => b && typeof b === "object").map((b, i) => ({ name: String(b.name || "Build " + (i + 1)).slice(0, 24),
+    nodes: RL.checkNodes(RULES, b.nodes, { level: 1000, reb: 1, sage: sageTier(p) }, [], ""), at: num(b.at) }));
+  if(!S.builds.length) S.builds = [{ name: "Build 1", nodes: { ...S.nodes }, at: Date.now() }];
+  S.act = clamp(Math.floor(num(S.act)), 0, S.builds.length - 1);
+  if(issues.length) S.lastIssues = issues.slice(0, 20);
   bump(S);
 }
-function absorb(p){ // attributes raised or lowered outside the tree (an old client's stat UI, the owner panel): keep the tree in step
+function absorb(p){
   const S = p.skills; let ch = false;
   for(const k of ATTRS){
     const snap = S.snap[k]; if(snap == null) continue;
@@ -138,92 +201,273 @@ function milestones(p){
   const S = p.skills, reb = Math.floor(num(p.reb)), lv = Math.floor(num(p.level, 1));
   if(!S.ms || typeof S.ms !== "object" || S.ms.r !== reb) S.ms = { r: reb, l: 0 };
   let got = 0, last = 0;
-  for(const M of ECON.milestones) if(M > num(S.ms.l) && M <= lv) { got += ECON.milestoneSP; last = M; }
+  for(const M of ECON.milestones) if(M > num(S.ms.l) && M <= lv){ got += ECON.milestoneSP; last = M; }
   if(lv > num(S.ms.l)) S.ms.l = lv;
-  if(got){ addSP(p, got); S.msGot = Math.floor(num(S.msGot)) + got; if(!S.migrating) toast(`Level ${last} milestone: +${got} Skill Points`); }
+  if(got){ addSP(p, got); S.msGot = Math.floor(num(S.msGot)) + got; if(!S.migrating){ toast(`Level ${last} milestone: +${got} Skill Points`); log(p, "milestone", { sp: got }); } }
 }
 
-// ---------------------------------------------------------------- the save hook
+// ---------------------------------------------------------------- the save hook (game.js bs())
+const VALID = new WeakSet();
 export function sync(p){
   if(!p || typeof p !== "object") return p;
   try {
     stats.syncs++;
+    let S = p.skills;
+    if(S && typeof S === "object" && num(S.v) > SAVE_V) return p;            // a newer build's save: leave it alone
     if(!p.attrs || typeof p.attrs !== "object") p.attrs = { str: 1, chk: 1, agi: 1, vit: 1 };
     p.points = Math.max(0, Math.floor(num(p.points)));
-    let S = p.skills;
-    if(S && typeof S === "object" && num(S.v) > SAVE_V) return p;          // a newer build's save: leave it alone
-    let fresh = false;
-    if(!S || typeof S !== "object" || S.v !== SAVE_V){ S = migrate(p); fresh = true; }
+    const was = S;
+    S = migrate(p);
     if(!VALID.has(S)){ validate(p); VALID.add(S); }
-    absorb(p); derive(p); milestones(p); bankFlow(p);
-    if(fresh){ delete S.migrating; Object.defineProperty(S, "_fresh", { value: true, enumerable: false, configurable: true }); }
-    installBlock();
-  } catch (e) { stats.errors++; stats.lastErr = String(e && e.message || e); }
+    absorb(p); derive(p); milestones(p); bankFlow(p); jsync(p);
+    if(S.migrating){ delete S.migrating; S.builds[S.act] = { ...S.builds[S.act], nodes: { ...S.nodes } }; }
+    void was;
+    installBlock(); installDash();
+  } catch (e) { err(e); }
   return p;
 }
-const VALID = new WeakSet();
 
-// ---------------------------------------------------------------- buying / respec
+// ---------------------------------------------------------------- learnable jutsu (up103b)
+// One record of known jutsu: profile.unlocked (the game's). A jutsu node is learned when its jutsu is known (or, for the
+// element starters, while you have that affinity). skills.jn mirrors that for the tree (rankOf), skills.jb holds the SP
+// paid for jutsu bought here. Everything the game teaches on its own (element mastery, Forbidden Scroll, the clone trial,
+// owner tools, old saves) simply shows as learned, free. Learned jutsu nodes are permanent: never refunded, never in builds.
+const JIDS = ORDER.filter((id) => NODES[id].jutsu);
+export const knows = (p, jid) => !!(p && Array.isArray(p.unlocked) && p.unlocked.includes(jid));
+const freeByAffinity = (p, n) => n.jel && D.JUTSU_FREE[n.jel] === n.jutsu && hasEl(p, n.jel);
+export function jutsuOwned(p, id){ const n = NODES[id]; return !!(n && n.jutsu && (knows(p, n.jutsu) || freeByAffinity(p, n))); }
+export const jutsuSpent = (p) => { let s = 0; const jb = p && p.skills && p.skills.jb; if(jb) for(const k in jb) s += Math.max(0, Math.floor(num(jb[k]))); return s; };
+// how a learned jutsu node was learned: "bought" (SP), "affinity", "free" (the game taught it)
+export function jutsuHow(p, id){ const S = p.skills, n = NODES[id]; if(!jutsuOwned(p, id)) return null; if(S && S.jb && S.jb[id] != null) return "bought"; return knows(p, n.jutsu) ? "free" : "affinity"; }
+function teach(p, jid, quiet){
+  if(!Array.isArray(p.unlocked)) p.unlocked = [];
+  if(p.unlocked.includes(jid)) return false;
+  p.unlocked.push(jid);
+  if(!quiet){ emit("abilityUnlock", { id: jid }); const c = ctx(), J = c && c.JUTSU && c.JUTSU[jid]; toast(`${J && J.icon ? J.icon + " " : ""}New technique: ${J && J.name || NODES[D.JUTSU_NODE[jid]].name}! Equip it in Jutsu.`); emit("stats"); }
+  return true;
+}
+function jsync(p){
+  const S = p.skills; if(!S.jb || typeof S.jb !== "object" || Array.isArray(S.jb)) S.jb = {};
+  // paid for but no longer known (an owner tool took it, a save edit): it was bought, so it is taught again
+  for(const id in S.jb){ const n = NODES[id]; if(n && n.jutsu && !knows(p, n.jutsu)) teach(p, n.jutsu, true); }
+  const first = !S.jn || typeof S.jn !== "object"; const jn = first ? {} : S.jn; let ch = first;
+  for(const id of JIDS){
+    const own = jutsuOwned(p, id);
+    if(own && !jn[id]){ jn[id] = 1; ch = true; if(!first && S.jb[id] == null) log(p, "jfree", { id }); }
+    else if(!own && jn[id]){ delete jn[id]; ch = true; }    // an affinity starter after an affinity change
+  }
+  if(first){ S.jmig = { at: Date.now(), n: Object.keys(jn).length }; }    // old save: every jutsu it already knew is learned, free
+  S.jn = jn; if(ch) bump(S);
+}
+export function canLearn(p, id){
+  sync(p); const S = p.skills, n = NODES[id];
+  if(!n || !n.jutsu) return { ok: false, why: "Not a technique" };
+  if(S.v !== SAVE_V) return { ok: false, why: "This save belongs to a newer version" };
+  if(jutsuOwned(p, id)) return { ok: false, why: freeByAffinity(p, n) && !knows(p, n.jutsu) ? "You know it through your affinity" : "Already learned" };
+  if(n.grantOnly) return { ok: false, why: `Learned only through ${n.via}` };
+  const c = ctx(); if(c && c.JUTSU && !c.JUTSU[n.jutsu]) return { ok: false, why: "This technique is not in this version of the game" };
+  for(const q of n.req.map(parseReq)) if(rankOf(S, q.id) < q.rank) return { ok: false, why: `Needs ${NODES[q.id] ? NODES[q.id].name : q.id}` };
+  if(n.gate && n.gate.el && !hasEl(p, n.gate.el)) return { ok: false, why: `Needs the ${n.gate.el[0].toUpperCase() + n.gate.el.slice(1)} affinity` };
+  if(num(p.level, 1) < D.lvlOf(n, 1)) return { ok: false, why: `Needs level ${D.lvlOf(n, 1)}` };
+  const cost = D.costOf(n, 1), have = available(p);
+  if(cost > have) return { ok: false, why: `Needs ${cost} Skill Point${cost > 1 ? "s" : ""} (you have ${have})`, cost };
+  return { ok: true, n: 1, cost, rank: 0 };
+}
+export function learn(p, id){
+  const c = canLearn(p, id); if(!c.ok) return c;
+  const S = p.skills, n = NODES[id];
+  takeSP(p, c.cost); S.jb[id] = c.cost; teach(p, n.jutsu); S.jn[id] = 1; bump(S); stats.buys++;
+  log(p, "buy", { id, n: 1, sp: c.cost });
+  return { ok: true, n: 1, cost: c.cost, rank: 1, jutsu: n.jutsu };
+}
+
+// ---------------------------------------------------------------- buying / respec / builds
 export function nodeState(p, id){
   const S = p.skills, n = NODES[id]; if(!n) return "locked";
+  if(n.jutsu) return jutsuOwned(p, id) ? "maxed" : !n.grantOnly && reqMet(S, n) && gateOk(p, n) && num(p.level, 1) >= D.lvlOf(n, 1) ? "available" : "locked";
   const r = rankOf(S, id); if(r >= n.max) return "maxed"; if(r > 0) return "unlocked";
-  return reqMet(S, n) && num(p.level, 1) >= n.lvl ? "available" : "locked";
+  return reqMet(S, n) && num(p.level, 1) >= D.lvlOf(n, 1) && gateOk(p, n) && rarityOk(p, n) && !exclTaken(S, n) ? "available" : "locked";
+}
+// hidden advanced paths: sealed until a prerequisite is owned, revealed when every prerequisite is met
+export function visibility(p, id){
+  const n = NODES[id], S = p.skills; if(!n.hidden || rankOf(S, id) > 0) return "shown";
+  if(n.grantOnly) return "sealed";      // a trial technique: its place shows, sealed, until the trial teaches it
+  if(reqMet(S, n)) return "shown";
+  const ids = [...n.req.map((r) => parseReq(r).id), ...(n.any || [])];
+  return ids.some((q) => rankOf(S, q) > 0) ? "sealed" : "hidden";
 }
 export function canBuy(p, id, want = 1){
+  if(NODES[id] && NODES[id].jutsu) return canLearn(p, id);
   sync(p); const S = p.skills, n = NODES[id];
   if(!n) return { ok: false, why: "Unknown skill" };
   if(S.v !== SAVE_V) return { ok: false, why: "This save belongs to a newer version" };
-  const r = rankOf(S, id); if(r >= n.max) return { ok: false, why: "Already maxed" };
+  const r = rankOf(S, id); if(r >= n.max) return { ok: false, why: "Already at max rank" };
   for(const q of n.req.map(parseReq)) if(rankOf(S, q.id) < q.rank) return { ok: false, why: `Needs ${NODES[q.id] ? NODES[q.id].name : q.id}${q.rank > 1 ? " at rank " + q.rank : ""}` };
-  if(num(p.level, 1) < n.lvl) return { ok: false, why: `Reach level ${n.lvl}` };
-  const have = available(p), k = Math.min(Math.max(1, Math.floor(num(want, 1))), n.max - r, Math.floor(have / n.cost));
-  if(!(k >= 1)) return { ok: false, why: `Needs ${n.cost} Skill Point${n.cost > 1 ? "s" : ""} (you have ${have})`, cost: n.cost };
-  return { ok: true, n: k, cost: k * n.cost, rank: r };
+  if(n.any && n.anyN && !reqMet(S, n)) return { ok: false, why: `Needs any ${n.anyN} of: ${n.any.map((q) => NODES[q].name).join(", ")}` };
+  const ex = exclTaken(S, n); if(ex) return { ok: false, why: `You chose ${ex.name} (only one per row)` };
+  if(n.gate && n.gate.bl && !D.blOk(n.gate, p.clan)) return { ok: false, why: n.gate.bl.includes("*") ? "Only for clans without their own bloodline branch" : `Only for the ${n.gate.bl.map((c) => c[0].toUpperCase() + c.slice(1)).join(" / ")} bloodline` };
+  if(n.gate && n.gate.sage && sageTier(p) < n.gate.sage) return { ok: false, why: `Needs Sage progress ${n.gate.sage} (you have ${sageTier(p)})` };
+  if(n.gate && n.gate.reb && num(p.reb) < n.gate.reb) return { ok: false, why: `Needs rebirth ${n.gate.reb}` };
+  if(!rarityOk(p, n)) return { ok: false, why: `Mythic: needs a rebirth or level ${RARITY.mythic.orLvl}` };
+  const have = available(p); let k = 0, cost = 0;
+  const wantN = Math.min(Math.max(1, Math.floor(num(want, 1))), n.max - r);
+  for(let i = 1; i <= wantN; i++){
+    const rk = r + i, c = D.costOf(n, rk);
+    if(num(p.level, 1) < D.lvlOf(n, rk)) { if(!k) return { ok: false, why: `Rank ${rk} needs level ${D.lvlOf(n, rk)}` }; break; }
+    if(cost + c > have){ if(!k) return { ok: false, why: `Needs ${c} Skill Point${c > 1 ? "s" : ""} (you have ${have})`, cost: c }; break; }
+    k++; cost += c;
+  }
+  return { ok: true, n: k, cost, rank: r };
 }
 export function buy(p, id, want = 1){
+  if(NODES[id] && NODES[id].jutsu) return learn(p, id);
   const c = canBuy(p, id, want); if(!c.ok) return c;
   const S = p.skills; takeSP(p, c.cost); S.nodes[id] = c.rank + c.n; S.spent += c.cost; bump(S); derive(p); stats.buys++;
+  S.builds[S.act] = { ...S.builds[S.act], nodes: { ...S.nodes } };
+  log(p, "buy", { id, n: c.n, sp: c.cost });
   return { ok: true, n: c.n, cost: c.cost, rank: c.rank + c.n };
 }
-export function buyAttr(p, attr, want = 1){ // eb() compatibility: spend along the attribute's ladder (I, II, III)
+export function buyAttr(p, attr, want = 1){
   if(!p || !ATTR_LADDER[attr]) return false;
   let left = Math.max(0, Math.floor(num(want))), any = false;
   for(const id of ATTR_LADDER[attr]){ if(left <= 0) break; const r = buy(p, id, left); if(r.ok){ left -= r.n; any = true; } }
   if(any) after(p);
   return any;
 }
+// combat: any hit dealt or taken in the last ECON.combatLock seconds
+export const U = { lastCombat: -1e9, lastBlock: -1e9, lastDodge: -1e9, lastSwing: -1e9, drawUntil: -1e9, chainUntil: -1e9, lastUntil: -1e9, lastCd: -1e9, emergAt: -1e9,
+  pressT: null, press: 0, pressAt: -1e9, hits: 0, hitAt: -1e9, lastHp: null, parries: 0, lastJ: 1, lastJAt: -1e9 };
+export const inCombat = () => nowS() - U.lastCombat < ECON.combatLock;
 export const respecCost = (p) => (p.skills && p.skills.free > 0) ? 0 : D.respecCost(p.level);
 export function respec(p){
   sync(p); const S = p.skills, cost = respecCost(p);
-  if(cost > 0 && num(p.ryo) < cost) return { ok: false, why: `Respec costs ${cost.toLocaleString()} ryo` };
+  if(inCombat()) return { ok: false, why: "Not during a fight" };
+  const rw = ECON.respecCooldown - (Date.now() - num(S.rsAt)) / 1000;
+  if(cost > 0 && rw > 0) return { ok: false, why: `Next paid reset in ${Math.ceil(rw / 60)} min`, wait: rw };
+  if(cost > 0 && num(p.ryo) < cost) return { ok: false, why: `A reset costs ${cost.toLocaleString()} ryo` };
   if(!S.spent && !Object.keys(S.nodes).length) return { ok: false, why: "Nothing to refund yet" };
   const refund = S.spent; S.nodes = {}; S.spent = 0; if(cost > 0) p.ryo = num(p.ryo) - cost; else S.free = Math.max(0, S.free - 1);
-  addSP(p, refund); bump(S); derive(p); stats.respecs++;
+  addSP(p, refund); bump(S); derive(p); stats.respecs++; S.rsAt = Date.now();
+  S.builds[S.act] = { ...S.builds[S.act], nodes: {} };
+  log(p, "respec", { sp: refund, ryo: cost });
   if(cost > 0) emit("ryo");
   return { ok: true, refund, cost };
 }
-// Owner tool: put the old stat block back (attrs + points, plus any Skill Points earned since), for a rollback.
 export function revert(p){
   const L = p && p.statsLegacy; if(!L || !p.skills) return false;
   const gained = Math.max(0, earned(p) - (num(L.points) + ATTRS.reduce((s, k) => s + Math.max(0, num(L.attrs[k], 1) - 1), 0)));
   p.attrs = { ...L.attrs }; p.points = Math.min(capPts(), Math.floor(num(L.points) + gained)); delete p.skills; return true;
 }
+// ---- builds: save / rename / switch / delete / preview / compare / presets
+export function builds(p){ sync(p); return p.skills.builds.map((b, i) => ({ i, name: b.name, at: b.at, active: i === p.skills.act, spent: RL.costOfNodes(RULES, b.nodes), nodes: b.nodes })); }
+export function saveBuild(p, i, name){
+  sync(p); const S = p.skills; i = Math.floor(num(i, S.builds.length));
+  if(i < 0 || i >= ECON.buildSlots) return { ok: false, why: `Up to ${ECON.buildSlots} builds` };
+  const nm = String(name || (S.builds[i] && S.builds[i].name) || "Build " + (i + 1)).replace(/[<>]/g, "").trim().slice(0, 24) || "Build " + (i + 1);
+  S.builds[i] = { name: nm, nodes: { ...S.nodes }, at: Date.now() };
+  for(let k = 0; k < S.builds.length; k++) if(!S.builds[k]) S.builds[k] = { name: "Build " + (k + 1), nodes: {}, at: Date.now() };
+  S.act = i; bump(S); log(p, "save", { b: i });
+  return { ok: true, i };
+}
+export function renameBuild(p, i, name){ sync(p); const b = p.skills.builds[i]; if(!b) return { ok: false, why: "No such build" }; const nm = String(name || "").replace(/[<>]/g, "").trim().slice(0, 24); if(!nm) return { ok: false, why: "Give it a name" }; b.name = nm; bump(p.skills); return { ok: true }; }
+export function deleteBuild(p, i){ sync(p); const S = p.skills; if(S.builds.length <= 1 || i === S.act || !S.builds[i]) return { ok: false, why: i === S.act ? "That build is in use" : "Keep at least one build" }; S.builds.splice(i, 1); if(S.act > i) S.act--; bump(S); return { ok: true }; }
+// check a node set against everything the character has: prerequisites, levels, gates, exclusive rows, SP
+export function checkSet(p, nodes){
+  sync(p); const S = p.skills, issues = [];
+  const fixed = RL.checkNodes(RULES, nodes, { level: num(p.level, 1), reb: 0, sage: sageTier(p) }, issues, "");
+  for(const id of Object.keys(fixed)) if(NODES[id].gate && NODES[id].gate.bl && !active(p, NODES[id]) && rankOf(S, id) < fixed[id]) issues.push("bloodline:" + id);
+  for(const id of Object.keys(fixed)) if(!rarityOk(p, NODES[id]) && rankOf(S, id) < fixed[id]) issues.push("mythic:" + id);
+  const cost = RL.costOfNodes(RULES, fixed), have = earned(p);
+  if(cost > have) issues.push("sp");
+  return { ok: !issues.length, issues, cost, have, nodes: fixed };
+}
+export function canSwitch(p){
+  sync(p); const S = p.skills, wait = ECON.switchCooldown - (Date.now() - num(S.swAt)) / 1000;
+  if(inCombat()) return { ok: false, why: "Not during a fight (wait a few seconds after the last hit)" };
+  if(wait > 0) return { ok: false, why: `Next build switch in ${Math.ceil(wait)} s`, wait };
+  return { ok: true };
+}
+export function switchBuild(p, i){
+  sync(p); const S = p.skills, b = S.builds[i];
+  if(!b) return { ok: false, why: "No such build" };
+  if(i === S.act) return { ok: false, why: "Already using this build" };
+  const cs = canSwitch(p); if(!cs.ok) return cs;
+  const ck = checkSet(p, b.nodes); if(!ck.ok) return { ok: false, why: ck.issues.includes("sp") ? `That build needs ${ck.cost} SP, you have ${ck.have}` : "That build no longer fits your progress (" + ck.issues[0] + ")", issues: ck.issues };
+  S.builds[S.act] = { ...S.builds[S.act], nodes: { ...S.nodes }, at: Date.now() };
+  const refund = S.spent; addSP(p, refund); S.nodes = {}; S.spent = 0;
+  takeSP(p, ck.cost); S.nodes = { ...ck.nodes }; S.spent = ck.cost;
+  S.act = i; S.swAt = Date.now(); bump(S); derive(p); stats.switches++;
+  log(p, "switch", { b: i, sp: ck.cost });
+  return { ok: true, cost: ck.cost };
+}
+// totals of a node set without touching the profile (preview and compare)
+export function summarize(p, nodes){
+  const q = { level: p.level, reb: p.reb, clan: p.clan, skills: { v: SAVE_V, nodes: nodes || {}, rev: -1 } };
+  const t = {}; for(const k of Object.keys(EFFECTS)){ const v = mod(k, q); if(v) t[k] = v; }
+  const cat = {}; for(const id in q.skills.nodes){ const n = NODES[id]; if(n) cat[n.cat] = (cat[n.cat] || 0) + D.spentOf(n, q.skills.nodes[id]); }
+  return { fx: t, spent: RL.costOfNodes(RULES, q.skills.nodes), perCat: cat, count: Object.keys(q.skills.nodes).length };
+}
+export function compareBuilds(p, a, b){
+  sync(p); const S = p.skills, A = (S.builds[a] || {}).nodes || {}, B = (S.builds[b] || {}).nodes || {};
+  const sa = summarize(p, A), sb = summarize(p, B), keys = [...new Set([...Object.keys(sa.fx), ...Object.keys(sb.fx)])];
+  return { a: sa, b: sb, onlyA: Object.keys(A).filter((k) => !B[k]), onlyB: Object.keys(B).filter((k) => !A[k]),
+    ranks: Object.keys(A).filter((k) => B[k] && B[k] !== A[k]).map((k) => [k, A[k], B[k]]), fx: keys.map((k) => [k, sa.fx[k] || 0, sb.fx[k] || 0]) };
+}
+// a preset as a node set: follow the plan, buy what the character can (level, gates, SP), in order
+export function presetNodes(p, id){
+  sync(p); const P = D.PRESETS.find((x) => x.id === id); if(!P) return null;
+  const S = { nodes: {} }, budget = earned(p); let spent = 0;
+  const lv = num(p.level, 1), sg = sageTier(p);
+  const tryBuy = (nid, upto) => {
+    const n = NODES[nid]; if(!n || n.jutsu) return;
+    if(!reqMet(S, n) || !gateOk(p, n) || !rarityOk(p, n) || exclTaken(S, n)) return;
+    while(rankOf(S, nid) < Math.min(upto, n.max)){
+      const rk = rankOf(S, nid) + 1, c = D.costOf(n, rk);
+      if(lv < D.lvlOf(n, rk) || spent + c > budget) return;
+      S.nodes[nid] = rk; spent += c;
+    }
+  };
+  const order = (cat) => { const ids = D.CAT[cat].nodes.slice(); return ids.sort((x, y) => NODES[x].depth - NODES[y].depth || RARITY[NODES[x].rar].n - RARITY[NODES[y].rar].n); };
+  for(const e of P.plan){
+    if(e.startsWith("attr:")){ const [, k, n] = e.split(":"); let left = +n; for(const lid of ATTR_LADDER[k]){ const before = rankOf(S, lid); tryBuy(lid, before + left); left -= rankOf(S, lid) - before; if(left <= 0) break; } continue; }
+    if(e.startsWith("cat:")){ const ids = order(e.slice(4)); for(let pass = 0; pass < 3; pass++) for(const nid of ids) if(!NODES[nid].attr) tryBuy(nid, NODES[nid].max); continue; }
+    const [nid, n] = e.split(":"); tryBuy(nid, n ? +n : NODES[nid] ? NODES[nid].max : 0);
+  }
+  void sg;
+  return { nodes: S.nodes, spent, preset: P };
+}
+// apply a preset into a build slot (a new slot when there is room) and switch to it
+export function applyPreset(p, id, slot){
+  const r = presetNodes(p, id); if(!r) return { ok: false, why: "No such preset" };
+  const cs = canSwitch(p); if(!cs.ok) return cs;
+  const S = p.skills; let i = slot != null ? slot : S.builds.length < ECON.buildSlots ? S.builds.length : -1;
+  if(i < 0) return { ok: false, why: "All build slots are full: pick one to replace" };
+  if(i === S.act) return { ok: false, why: "Pick a slot other than the build in use" };
+  S.builds[i] = { name: r.preset.name.slice(0, 24), nodes: r.nodes, at: Date.now() };
+  return switchBuild(p, i);
+}
 
-// ---------------------------------------------------------------- game hooks
+// ---------------------------------------------------------------- game hooks: stats (game.js Oo)
 const fin = (v, d) => Number.isFinite(v) ? v : d;
+export function weaponClass(p){
+  try { const w = String(p && p.equipment && p.equipment.weapon || ""); if(!w) return "fist";
+    if(/kunai/i.test(w)) return "kunai";
+    if(/^sw_|katana|short|venuzdor|spear|wyrm|blade|sword/i.test(w)) return "sword";
+    return /kunai|shuriken/.test(w) ? "kunai" : "fist"; } catch (e) { return "fist"; }
+}
 export function stat(r, p){
   try {
     if(!r || !p || !p.skills || p.skills.v !== SAVE_V) return r;
-    const m = (k) => mod(k, p);
+    const m = (k) => mod(k, p), sword = weaponClass(p) === "sword";
     r.meleeMul = fin(r.meleeMul * (1 + m("tai.melee")), r.meleeMul);
     r.crit = fin(r.crit + m("tai.crit"), r.crit);
     r.critMul = 1.75 * (1 + m("tai.critDmg"));
-    r.atkT = fin((r.atkT || 1) * (1 - m("tai.combo")), 1);
+    r.atkT = fin((r.atkT || 1) * (1 - m("tai.combo")) * (sword ? 1 - m("ken.atk") : 1), 1);
     r.heavyMul = 1 + m("tai.heavy"); r.finMul = 1 + m("tai.finisher");
-    r.blockCost = 1 - m("tai.guard"); r.parryMul = 1 + m("tai.parry");
+    r.blockCost = (1 - m("tai.guard")) * (sword ? 1 - m("ken.guard") : 1); r.parryMul = (1 + m("tai.parry")) * (sword ? 1 + m("ken.parry") : 1);
     r.armor = fin(r.armor + m("tai.armor"), r.armor);
     r.maxChakra = fin(Math.round(r.maxChakra * (1 + m("nin.chakra"))), r.maxChakra);
-    r.chakraRegen = fin(r.chakraRegen * (1 + m("nin.regen")), r.chakraRegen);
+    r.chakraRegen = fin(r.chakraRegen * (1 + m("nin.regen")) * (1 + m("sage.regen")), r.chakraRegen);
     r.jutsuMul = fin(r.jutsuMul * (1 + m("nin.jutsu")), r.jutsuMul);
     r.speed = fin(r.speed * (1 + m("shin.speed")), r.speed);
     r.maxStamina = fin(Math.round(r.maxStamina * (1 + m("shin.stamina"))), r.maxStamina);
@@ -233,49 +477,238 @@ export function stat(r, p){
     r.jumpMul = fin((r.jumpMul || 1) * (1 + m("shin.jump")), 1);
     r.dashMul = fin((r.dashMul || 1) * (1 + m("shin.dash")), 1);
     r.maxHp = fin(Math.round(r.maxHp * (1 + m("shin.hp"))), r.maxHp);
-    r.hpRegen = fin((r.hpRegen || 0) + m("shin.hpRegen"), r.hpRegen);
+    r.hpRegen = fin((r.hpRegen || 0) + m("shin.hpRegen") + r.maxHp * m("med.regenPct"), r.hpRegen);
+    r.airCtl = 1 + m("mob.air"); r.throwT = 1 - m("buki.reload");
     r.skills = { sp: available(p), spent: num(p.skills.spent) };
-  } catch (e) { stats.errors++; stats.lastErr = String(e && e.message || e); }
+  } catch (e) { err(e); }
   return r;
 }
+
+// ---------------------------------------------------------------- jutsu (game.js ss) and casts (game.js rb)
+const jdef = (id) => { try { const c = ctx(); return c && c.JUTSU && c.JUTSU[id] || null; } catch (e) { return null; } };
+export function jclass(def, id, el){
+  const s = ((def && (def.name + " " + (def.nature || ""))) || "") + " " + id;
+  return {
+    gen: el === "yin" || (def && def.shape === "bind") || /genjutsu|illusion|tsukuyomi|nightmare|mirage/i.test(s),
+    clone: !!(def && def.shape === "clone") || /clone/i.test(s),
+    heal: !!(def && def.shape === "heal") || /heal|mend|mystic|renew|regenerat/i.test(s),
+    nin: !!(def && (def.type === "Ninjutsu" || def.nature === "Ninjutsu"))
+  };
+}
+const LASTJ = {};
 export function jutsu(p, id, res, el){
   try {
     if(!res || !p || !p.skills || p.skills.v !== SAVE_V) return res;
-    const lvl = Math.max(1, num(res.mastery && res.mastery.lvl, 1)), m = (k) => mod(k, p);
+    const lvl = Math.max(1, num(res.mastery && res.mastery.lvl, 1)), m = (k) => mod(k, p), def = jdef(id), J = jclass(def, id, el);
     let dmg = 1 + m("jr.lvdmg") * (lvl - 1) + (lvl >= 3 ? m("jr.adept") : 0) + (lvl >= 10 ? m("jr.grand") : 0);
-    if(el) dmg += m("nin." + el) + m("nin.elall");
+    if(el) dmg += m("nin." + el) + m("nin.elall") + (lvl >= 7 ? m(`el.${el}.ult`) : 0);
+    if(J.nin) dmg += m("nin.ninjutsu");
+    if(J.gen) dmg += m("gen.dmg");
+    if(J.clone) dmg += m("gen.clone");
+    try { const pl = W.SL && W.SL.game && W.SL.game.player; if(pl && pl.profile === p && pl.maxChakra > 0 && pl.chakra / pl.maxChakra >= .75) dmg += m("cc.surge"); } catch (e) {}
     dmg = Math.min(JUTSU_LIMITS.dmgMax, dmg);
-    const cost = Math.max(JUTSU_LIMITS.costMin, (1 - m("nin.cost")) * (lvl >= 5 ? 1 - m("jr.expert") : 1));
-    const cd = Math.max(JUTSU_LIMITS.cdMin, (1 - m("nin.cd")) * (1 - m("jr.lvcd") * (lvl - 1)) * (lvl >= 7 ? 1 - m("jr.master") : 1));
+    let cost = (1 - m("nin.cost")) * (lvl >= 5 ? 1 - m("jr.expert") : 1) * (J.gen ? 1 - m("gen.cost") : 1) * (J.heal ? 1 - m("med.cost") : 1) * (el ? 1 - m(`el.${el}.cost`) : 1);
+    let cd = (1 - m("nin.cd")) * (1 - m("jr.lvcd") * (lvl - 1)) * (lvl >= 7 ? 1 - m("jr.master") : 1) * (J.gen ? 1 - m("gen.cd") : 1) * (J.heal ? 1 - m("med.cd") : 1) * (el ? 1 - m(`el.${el}.cd`) : 1);
+    cost = Math.max(JUTSU_LIMITS.costMin, cost); cd = Math.max(JUTSU_LIMITS.cdMin, cd);
     if(cost < 1 && res.cost > 0) res.cost = Math.max(1, Math.round(res.cost * cost));
     if(cd < 1 && res.cooldown > 0) res.cooldown = Math.round(res.cooldown * cd * 10) / 10;
     if(dmg > 1){ res.damage = Math.round(num(res.damage) * dmg); res.scale = num(res.scale, 1) * dmg; }
-    res.skill = { dmg, cost, cd };
-  } catch (e) { stats.errors++; stats.lastErr = String(e && e.message || e); }
+    res.skill = { dmg, cost, cd, cls: J };
+    LASTJ[id] = { cost: num(res.cost), el: el || null, dmg };
+  } catch (e) { err(e); }
   return res;
 }
-export function xp(p, n, src){ if(!(n > 0) || /^(admin|code|rcode|owner)$/.test(String(src || ""))) return n; return Math.round(n * (1 + mod("shin.xp", p))); }
+// rb(): once per cast. Mastery XP, chakra refund, instant recast chance.
+export function mxp(p, id, base, lvl){
+  base = num(base);
+  try {
+    const pl = W.SL && W.SL.game && W.SL.game.player, J = LASTJ[id];
+    if(pl && pl.profile === p && J){
+      const ref = mod("nin.refund", p) + (J.el ? mod(`el.${J.el}.refund`, p) : 0);
+      if(ref > 0 && J.cost > 0) pl.chakra = Math.min(num(pl.maxChakra, 0), num(pl.chakra) + J.cost * Math.min(.3, ref));
+      const dbl = mod("nin.double", p);
+      if(dbl > 0 && pl.cool && RNG() < dbl){ pl.cool[id] = 0; toast("Technique ready again", "good"); }
+      U.lastJ = J.dmg; U.lastJAt = nowS();
+    }
+  } catch (e) { err(e); }
+  if(!(base > 0)) return base;
+  return Math.round(base * (1 + mod("jr.mxp", p) + (num(lvl, 1) < 3 ? mod("jr.early", p) : 0)));
+}
+export function xp(p, n, src){
+  if(!(n > 0) || /^(admin|code|rcode|owner|staff)$/.test(String(src || ""))) return n;
+  if(src === "battle") try { const pl = W.SL && W.SL.game && W.SL.game.player, k = mod("med.kill", p); if(pl && pl.profile === p && k > 0 && !pl.dead) pl.hp = Math.min(num(pl.maxHp), num(pl.hp) + num(pl.maxHp) * k); } catch (e) {}
+  return Math.round(n * (1 + mod("shin.xp", p)));
+}
 export function ryo(p, n){ n = num(n); return n > 0 ? Math.round(n * (1 + mod("shin.ryo", p))) : n; }
-export function mxp(p, id, base, lvl){ base = num(base); if(!(base > 0)) return base; return Math.round(base * (1 + mod("jr.mxp", p) + (num(lvl, 1) < 3 ? mod("jr.early", p) : 0))); }
 
-// block.js (up77) reads its parry window and guard cost from one shared CFG; the local player's tree scales them for the
-// duration of that one hit() call only (NPCs and remote players are untouched).
+// ---------------------------------------------------------------- the central hit hook (game.js ot)
+function powers(g){ return g && g.powers || null; }
+export const sageOn = (g) => { const w = powers(g); return !!(w && (num(w.sageT) > 0 || /sage/.test(String(w.form || "")) && w.cloak)); };
+export const formOn = (g) => { const w = powers(g); return !!(w && (w.cloak || num(w.sageT) > 0 || num(w.gate) > 0)); };
+export function hit(g, e, t, r){
+  try {
+    if(!g || !t || !Number.isFinite(r)) return r;
+    const P = g.player, p = P && P.profile; if(!P || !p || !p.skills || p.skills.v !== SAVE_V) return r;
+    const out = t.from === P, inc = e === P; if(!out && !inc) return r;
+    const pvp = !!((out && e && e.isDuel) || (inc && t.from && t.from.isDuel));
+    const m = (k) => mod(k, p, pvp), now = nowS(); stats.hits++;
+    U.lastCombat = now;
+    if(out){
+      let mul = 1; const melee = t.kind === "melee";
+      if(melee){
+        const wc = weaponClass(p), fresh = now - U.lastSwing > 3;
+        if(fresh) U.drawUntil = now + .05; U.lastSwing = now;
+        const counter = now - U.lastBlock < 1, tough = !!(e.blocking || e.isBoss), fin3 = t.knock === 9 && t.launch === 3;
+        if(wc === "sword"){
+          mul *= 1 + m("ken.dmg");
+          if(t.heavy) mul *= 1 + m("ken.heavy");
+          if(fin3) mul *= 1 + m("ken.combo");
+          if(now <= U.drawUntil) mul *= 1 + m("ken.draw");
+          if(counter) mul *= 1 + m("ken.counter");
+          if(tough) mul *= 1 + m("ken.pierce");
+          if(!t.crit && RNG() < m("ken.crit")){ t.crit = true; mul *= num(P.d && P.d.critMul, 1.75); }
+        } else {
+          mul *= 1 + m("tai.fist");
+          if(wc === "kunai") mul *= 1 + m("buki.kunai");
+        }
+        if(!P.grounded) mul *= 1 + m("tai.aerial");
+        if(counter) mul *= 1 + m("tai.counter");
+        if(tough) mul *= 1 + m("tai.breaker");
+        if(U.pressT === e && now - U.pressAt < 2) U.press = Math.min(5, U.press + 1); else U.press = 0;
+        U.pressT = e; U.pressAt = now;
+        mul *= 1 + m("tai.press") * U.press;
+        if(P.maxChakra > 0 && P.chakra / P.maxChakra >= .5) mul *= 1 + m("cc.reinforce");
+        if(sageOn(g)) mul *= 1 + m("sage.str");
+        if(t.launch) t.launch *= 1 + m("tai.launch");
+        if(t.knock) t.knock *= 1 + m("tai.knock");
+      } else {
+        if(t.knock) t.knock *= 1 + m("nin.knock");
+        if(e.isBoss) mul *= 1 + m("nin.boss");
+        if(sageOn(g)) mul *= 1 + m("sage.jutsu");
+        if(RNG() < m("ult.jcrit")){ mul *= 1.5; t.crit = true; }
+      }
+      if(t.stun > 0) t.stun *= 1 + m("gen.stun");
+      if(num(e.stunT) > 0) mul *= 1 + m("gen.vsStun");
+      if(e.isBoss) mul *= 1 + m("sen.boss");
+      if(num(e.maxHp) > 0 && num(e.hp) / e.maxHp < .3) mul *= 1 + m("sen.hurt");
+      if(sageOn(g)) mul *= 1 + m("sage.dmg");
+      if(formOn(g)) mul *= 1 + m("ult.form");
+      if(now - U.hitAt < 3) U.hits++; else U.hits = 1; U.hitAt = now;
+      if(U.hits % 10 === 0) mul *= 1 + m("ult.combo");
+      if(now < U.chainUntil) mul *= 1 + m("ult.chain");
+      if(now < U.lastUntil) mul *= 1 + m("ult.last");
+      mul *= 1 + m("ult.all");
+      if(pvp){
+        // duels: the whole tree (stat-level bonuses already inside the damage + these) stays under the PvP ceiling
+        const statF = melee ? (1 + mod("tai.melee", p)) : (1 + mod("nin.jutsu", p)) * (now - U.lastJAt < 3 ? num(U.lastJ, 1) : 1);
+        mul = Math.min(statF * mul, HIT_LIMITS.pvpOutMax) / statF;
+      } else mul = Math.min(mul, HIT_LIMITS.outMax);
+      r *= mul;
+      const ab = m("sage.absorb"); if(ab > 0 && sageOn(g) && !P.dead) P.hp = Math.min(num(P.maxHp), num(P.hp) + r * ab);
+      return r;
+    }
+    // incoming
+    if(t.kind !== "domain" && !t.ignoreBlock){
+      const ev = Math.min(HIT_LIMITS.evadeMax, m("sen.evade") + (now - U.lastDodge < 1 ? m("gen.mirage") : 0));
+      if(ev > 0 && RNG() < ev){ stats.slips++; return null; }
+    }
+    let keep = 1;
+    keep *= 1 - m("def.dr");
+    if(num(P.maxHp) > 0 && P.hp / P.maxHp < .3) keep *= 1 - m("def.lowDr");
+    if(P.blocking) keep *= 1 - m("def.block");
+    if(sageOn(g)) keep *= 1 - m("sage.dr");
+    if(t.crit || (t.from && t.from.isBoss)) keep *= 1 - m("sen.danger");
+    if(t.kind !== "melee"){ let res = 0; for(const el of D.ELEMENTS) res += m(`el.${el}.res`); keep *= 1 - Math.min(.12, res); }
+    if(now < U.lastUntil) keep *= 1 - m("ult.last");
+    keep *= 1 - m("ult.all");
+    keep = Math.max(1 - (pvp ? HIT_LIMITS.pvpDrMax : HIT_LIMITS.drMax), keep);
+    r *= keep;
+    if(t.knock) t.knock *= 1 - m("def.knock");
+    if(t.stun) t.stun *= (1 - m("gen.res")) * (1 - m("def.stunRes"));
+    const sh = m("nin.shield");
+    if(sh > 0 && r > 0){ const a = r * sh, c = a * 1.5; if(num(P.chakra) >= c){ P.chakra -= c; r -= a; } }
+    return r;
+  } catch (x) { err(x); return r; }
+}
+
+// ---------------------------------------------------------------- frame tick (game.js, next to slDash.tick)
+export function tick(P, dt){
+  try {
+    const g = P && P.game; if(!P || !g || P !== g.player) return;
+    const p = P.profile; if(!p || !p.skills || p.skills.v !== SAVE_V){ U.lastHp = P.hp; return; }
+    stats.ticks++; const now = nowS(), m = (k) => mod(k, p); dt = clamp(num(dt), 0, .25);
+    if(P.blocking) U.lastBlock = now;
+    if(P.state === "dodge") U.lastDodge = now;
+    try { const ch = W.slDash && W.slDash.chainOf && W.slDash.chainOf(P); if(ch && ch.act && ch.stage >= 5 && U.chainUntil < now) U.chainUntil = now + 4; } catch (e) {}
+    if(P.dead){ U.lastHp = P.hp; return; }
+    const maxHp = num(P.maxHp, 0);
+    // healing received: any rise above the frame's regeneration is amplified
+    if(U.lastHp != null && maxHp > 0){
+      const d = num(P.hp) - U.lastHp, exp = num(P.d && P.d.hpRegen) * dt + .5, h = m("med.heal");
+      if(h > 0 && d > exp) P.hp = Math.min(maxHp, num(P.hp) + (d - exp + .5) * h);
+    }
+    if(now - U.lastCombat > 6 && maxHp > 0){ const o = m("med.ooc"); if(o > 0) P.hp = Math.min(maxHp, num(P.hp) + num(P.d && P.d.hpRegen) * o * dt); }
+    if(P.blocking){ const b = m("cc.block"); if(b > 0) P.chakra = Math.min(num(P.maxChakra), num(P.chakra) + num(P.d && P.d.chakraRegen) * b * dt); }
+    if(maxHp > 0){
+      const f = P.hp / maxHp, em = m("med.emerg");
+      if(em > 0 && f < .3 && now >= U.emergAt){ P.hp = Math.min(maxHp, P.hp + maxHp * em); U.emergAt = now + 90; toast("Emergency Recovery", "good"); }
+      const ls = m("ult.last");
+      if(ls > 0 && f < .25 && now >= U.lastCd){ U.lastUntil = now + 8; U.lastCd = now + 60; toast("Last stand", "good"); }
+    }
+    try { const B = W.__slBlk, n = B && B.stats ? num(B.stats.parries) : 0; if(n > U.parries){ const ph = m("ult.parryHeal"); if(ph > 0 && maxHp > 0) P.hp = Math.min(maxHp, P.hp + maxHp * ph); } U.parries = n; } catch (e) {}
+    U.lastHp = num(P.hp);
+  } catch (e) { err(e); }
+}
+
+// ---------------------------------------------------------------- thrown weapons, sensing, summons, dash
+export function volley(p){
+  const n = p && p.skills ? (RNG() < mod("buki.multi", p) ? 3 : 1) : 1, crit = !!(p && p.skills) && RNG() < mod("buki.crit", p);
+  let mul = 1 + (p && p.skills ? mod("buki.dmg", p) : 0); if(crit) mul *= 1.75;
+  return { n, mul, crit };
+}
+export const buki = (p) => 1 + (p && p.skills ? mod("buki.dmg", p) : 0);
+export const save1 = (p) => !!(p && p.skills) && RNG() < mod("buki.save", p);
+export function senseR(base){ try { const p = profile(); if(!p || !p.skills) return base; return base + mod("sen.range", p) + (sageOn(game()) ? mod("sage.sense", p) : 0); } catch (e) { return base; } }
+export function seeVeil(){ try { const p = profile(); return !!(p && p.skills && mod("sen.veil", p) > 0); } catch (e) { return false; } }
+export function summonMod(rt){
+  try {
+    const p = profile(); if(!rt || !p || !p.skills) return rt; const m = (k) => mod(k, p);
+    return { ...rt, cost: Math.max(1, Math.round(num(rt.cost) * (1 - m("sum.cost")))), cd: num(rt.cd) * (1 - m("sum.cd")), dur: num(rt.dur) + m("sum.dur"), dmg: num(rt.dmg) * (1 + m("sum.dmg")),
+      aCost: rt.aCost != null ? Math.max(1, Math.round(num(rt.aCost) * (1 - m("sum.aCost")))) : rt.aCost, aCd: rt.aCd != null ? num(rt.aCd) * (1 - m("sum.aCd")) : rt.aCd };
+  } catch (e) { err(e); return rt; }
+}
+let dashDone = null;
+export function dashMods(p){
+  if(!p || !p.skills) return {};
+  return { speed: 1 + mod("mob.flash", p), stam: 1 - mod("mob.chainCost", p), iframes: mod("mob.dashIf", p), window: mod("mob.chainWin", p), recov: 1 - mod("mob.recov", p) };
+}
+export function installDash(){
+  const A = W.slDash; if(!A || dashDone === A) return; dashDone = A;
+  const prev = typeof A.modFn === "function" ? A.modFn : null;
+  A.modFn = function(pl){
+    let o = {}; try { if(prev) o = prev(pl) || {}; } catch (e) {}
+    try { const p = pl && pl.profile; if(p && p.skills){ const s = dashMods(p); for(const k of ["speed", "stam", "recov"]) o[k] = (num(o[k], 1) || 1) * s[k]; o.iframes = num(o.iframes) + s.iframes; o.window = num(o.window) + s.window; } } catch (e) {}
+    return o;
+  };
+  A.modFn.__sk103 = true;
+}
+// block.js (up77): the local player's parry window and guard cost for the duration of that one hit() call
 let blkDone = null;
 export function installBlock(){
   const B = W.__slBlk; if(!B || typeof B.hit !== "function" || !B.CFG || B.hit.__sk86 || blkDone === B) return !!(B && B.hit && B.hit.__sk86);
   const orig = B.hit;
-  const wrapped = function(n, e, t, r, s){
+  const wrapped = function(n, e){
     const d = e && n && e === n.player && e.d;
     if(!d || ((d.parryMul || 1) === 1 && (d.blockCost || 1) === 1)) return orig.apply(this, arguments);
     const C = B.CFG, pw = C.parryWin, cb = C.costBase, cm = C.costMul;
-    C.parryWin = pw * (d.parryMul || 1); C.costBase = cb * (d.blockCost || 1); C.costMul = cm * (d.blockCost || 1);
+    C.parryWin = pw * Math.min(1.9, d.parryMul || 1); C.costBase = cb * (d.blockCost || 1); C.costMul = cm * (d.blockCost || 1);
     try { return orig.apply(this, arguments); } finally { C.parryWin = pw; C.costBase = cb; C.costMul = cm; }
   };
   wrapped.__sk86 = true; wrapped.orig = orig; B.hit = wrapped; blkDone = B; return true;
 }
 
 // ---------------------------------------------------------------- after a change: stats, HUD, save
-function after(p){
+export function after(p){
   emit("stats");
   try { const SL = W.SL, pl = SL && SL.game && SL.game.player; if(pl && SL.profile === p && pl.refreshStats) pl.refreshStats(false); } catch (e) {}
   try { const SL = W.SL; SL && SL.profile === p && SL.autosave && SL.autosave(); } catch (e) {}
@@ -283,289 +716,34 @@ function after(p){
 
 // ---------------------------------------------------------------- effect text
 const pct = (v) => { const x = Math.round(v * 1000) / 10; return (Number.isInteger(x) ? x : x.toFixed(1)) + "%"; };
-export function fxText(fx, ranks = 1){
-  return Object.entries(fx).map(([k, v]) => {
-    const e = EFFECTS[k] || { kind: "flat", label: k }, t = v * ranks;
-    switch (e.kind){
-      case "attr": return `+${t} ${e.label}`;
-      case "pct": return `+${pct(t)} ${e.label}`;
-      case "neg": return `-${pct(t)} ${e.label}`;
-      case "sec": return `+${Math.round(t * 100) / 100} s ${e.label}`;
-      case "perlvl": return `+${pct(t)} ${e.label}`;
-      default: return `+${Math.round(t * 100) / 100} ${e.label}`;
-    }
-  }).join(" · ");
-}
-
-// ---------------------------------------------------------------- DOM helpers
-const DOC = () => W.document;
-function el(tag, a, ...kids){
-  const e = DOC().createElement(tag);
-  if(a) for(const [k, v] of Object.entries(a)){
-    if(v == null || v === false) continue;
-    if(k === "class") e.className = v; else if(k === "style") Object.assign(e.style, v); else if(k === "html") e.innerHTML = v;
-    else if(k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : String(v));
-  }
-  for(const c of kids.flat()) if(c != null && c !== false) e.append(typeof c === "string" || typeof c === "number" ? String(c) : c);
-  return e;
-}
-// up86b: while the window is open the game counts it as a menu (SL.menuOpen, input off) and the cursor is free.
-// The game's controls refuse to (re)lock the canvas while SL.menuOpen is set, and drop a lock that appears anyway.
-function claim(){
-  if(!isOpen()) return;
-  const SL = W.SL; if(!SL) return;
-  SL.menuOpen = true;
-  try { if(SL.input){ if(SL.input.enabled) SL.input.enabled = false; SL.input.dragging = false; SL.input.wantLock = false; SL.input.releaseLock && SL.input.releaseLock(); } } catch (e) {}
-  try { const d = DOC(); if(d && d.pointerLockElement && d.exitPointerLock) d.exitPointerLock(); } catch (e) {}
-  try { const h = DOC().getElementById("lookHint"); h && h.classList && h.classList.remove("show"); } catch (e) {}
-}
-function onLock(){ if(isOpen()) claim(); }
-const SVGNS = "http://www.w3.org/2000/svg";
-function sv(tag, a){ const e = DOC().createElementNS(SVGNS, tag); for(const [k, v] of Object.entries(a || {})) e.setAttribute(k, String(v)); return e; }
-const isBw = () => { try { const SL = W.SL; return !!(SL && SL.bw && SL.bw.active) || !!(DOC().body && DOC().body.classList && DOC().body.classList.contains("bwOn")); } catch (e) { return false; } };
-const mobileNow = () => { const w = num(W.innerWidth, 1280), h = num(W.innerHeight, 800); return w <= 760 || h <= 500; };
-const reduced = () => { try { return !!(W.matchMedia && W.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; } };
-const later = (fn, ms) => { try { return W.setTimeout(fn, ms); } catch (e) { return 0; } };
-export const tile = String.fromCodePoint(127795);   // the tree emoji used by the game menu tile and the menu wheel
-
-function ensureCss(){
-  const d = DOC(); if(!d || !d.head || d.getElementById("skCss")) return;
-  let href = "skilltree.css?v=up86b"; try { href = new URL("skilltree.css?v=up86b", import.meta.url).href; } catch (e) {}
-  d.head.append(el("link", { id: "skCss", rel: "stylesheet", href }));
-}
-
-// ---------------------------------------------------------------- the window
-let UI = null;
-export const isOpen = () => !!(UI && UI.open);
-function profile(){ return W.SL && W.SL.profile; }
-export function open(cat){
-  const SL = W.SL, p = profile(); if(!SL || !p || !DOC()) return false;
-  if(isBw()){ toast("The Skill Tree opens in the Shinobi world", "warn"); return false; }
-  if(isOpen()){ if(cat) setCat(cat); return true; }
-  try { const gm = DOC().querySelector("#gameMenu"); if(gm && SL.closeMenu){ SL.closeMenu(); gm.remove && gm.remove(); } } catch (e) {}
-  sync(p); ensureCss();
-  UI = { open: true, cat: cat || (UI && UI.cat) || "tai", sel: null, s: 1, tx: 0, ty: 0, ptr: new Map(), confirm: 0 };
-  if(!TREES.some(T => T.id === UI.cat)) UI.cat = "tai";
-  build();
-  claim();
-  for(const t of ["keydown", "keyup", "keypress"]) W.addEventListener(t, onKey, true);
-  W.addEventListener("resize", onResize);
-  DOC().addEventListener("pointerlockchange", onLock);
-  hookBus();
-  return true;
-}
-export function close(){
-  if(!UI || !UI.open) return false;
-  UI.open = false; try { UI.root.remove(); } catch (e) {}
-  for(const t of ["keydown", "keyup", "keypress"]) W.removeEventListener(t, onKey, true);
-  W.removeEventListener("resize", onResize);
-  try { DOC().removeEventListener("pointerlockchange", onLock); } catch (e) {}
-  const SL = W.SL;
-  if(SL){ SL.menuOpen = false; try { if(SL.input && !DOC().querySelector(".modal.show")) SL.input.enabled = true; } catch (e) {} after(SL.profile); }
-  return true;
-}
-export function toggle(cat){ return isOpen() ? close() : open(cat); }
-// The Stats key (C by default) and the Stats menu entries open the tree. Returns true when it handled the key.
-export function key(){
-  if(isOpen()) { close(); return true; }
-  const SL = W.SL; if(!SL || !SL.playing || isBw()) return false;
-  try { for(const m of DOC().querySelectorAll(".modal.show")) if(m.id !== "gameMenu") return false; } catch (e) {}
-  return open();
-}
-function statsKeyCode(){ try { const k = W.SL && W.SL.settings && W.SL.settings.keys; return (k && k.stats) || "KeyC"; } catch (e) { return "KeyC"; } }
-function onKey(ev){
-  if(!isOpen()) return;
-  claim();
-  ev.stopImmediatePropagation && ev.stopImmediatePropagation(); ev.stopPropagation && ev.stopPropagation();
-  if(ev.type !== "keydown") return;
-  const k = ev.key, c = ev.code;
-  if(k === "Escape" || c === "Escape" || (c && c === statsKeyCode())){ ev.preventDefault && ev.preventDefault(); close(); return; }
-  const i = TREES.findIndex(T => T.id === UI.cat);
-  if(k === "q" || k === "Q" || c === "KeyQ") setCat(TREES[(i + TREES.length - 1) % TREES.length].id);
-  else if(k === "e" || k === "E" || c === "KeyE") setCat(TREES[(i + 1) % TREES.length].id);
-  else if(/^[1-9]$/.test(String(k)) && TREES[+k - 1]) setCat(TREES[+k - 1].id);
-}
-function onResize(){ if(!isOpen()) return; const m = mobileNow(); if(m !== UI.mobile){ UI.mobile = m; UI.root.classList.toggle("skMobile", m); fit(); } }
-let busHooked = false;
-function hookBus(){
-  if(busHooked) return; const c = ctx(); if(!c || !c.bus || !c.bus.on) return; busHooked = true;
-  const re = () => { if(isOpen() && !UI.busy) later(() => { if(isOpen()) renderAll(); }, 0); };
-  try { c.bus.on("levelup", re); c.bus.on("rebirth", re); } catch (e) {}
-}
-
-function build(){
-  const T = curTree();
-  const root = el("div", { id: "slSkills", class: "sk" + (reduced() ? " skReduced" : ""), role: "dialog", "aria-modal": "true", "aria-label": "Skill Tree", "data-cat": UI.cat });
-  // up86b: #ui (the HUD layer this mounts in) is pointer-events:none, which every child inherits; set it inline so the
-  // window takes clicks even before skilltree.css has loaded. A press anywhere in it also re-claims the mouse.
-  root.style.pointerEvents = "auto";
-  root.addEventListener("pointerdown", claim, true); root.addEventListener("mousedown", claim, true);
-  UI.mobile = mobileNow(); root.classList.toggle("skMobile", UI.mobile);
-  const fx = el("div", { class: "skFx", "aria-hidden": "true" });
-  if(!reduced()) for(let i = 0; i < 26; i++) fx.append(el("i", { style: { left: ((i * 37 + 11) % 97) + "%", top: ((i * 53 + 7) % 93) + "%", animationDelay: (-(i * .71) % 9).toFixed(2) + "s", animationDuration: (7 + i % 5) + "s" } }));
-  const head = el("header", { class: "skHead" },
-    el("div", { class: "skTitle" }, el("b", {}, "SKILL TREE"), el("span", { class: "skSub" }, "Shinobi progression")),
-    UI.spEl = el("div", { class: "skSPTop", "aria-live": "polite" }),
-    el("button", { class: "skX", "aria-label": "Close skill tree", "data-skclose": "1", onclick: () => close() }, "\u2715"));
-  UI.nav = el("nav", { class: "skNav", "aria-label": "Progression" });
-  UI.wrap = el("div", { class: "skWrap" });
-  UI.stage = el("div", { class: "skStage" });
-  UI.wrap.append(UI.stage);
-  const zoom = el("div", { class: "skZoom" },
-    el("button", { "aria-label": "Zoom in", "data-zoom": "in", onclick: () => zoomBy(1.2) }, "+"),
-    el("button", { "aria-label": "Zoom out", "data-zoom": "out", onclick: () => zoomBy(1 / 1.2) }, "\u2212"),
-    el("button", { "aria-label": "Fit tree", "data-zoom": "fit", onclick: () => fit() }, "\u2922"));
-  UI.view = el("section", { class: "skView", "aria-label": "Skill tree" }, el("div", { class: "skTreeHead" }), UI.wrap, zoom);
-  UI.info = el("aside", { class: "skInfo", "aria-label": "Selected skill", "aria-live": "polite" });
-  UI.cats = el("nav", { class: "skCats", role: "tablist", "aria-label": "Skill categories" });
-  root.append(el("div", { class: "skBg", "aria-hidden": "true" }), fx, head, el("div", { class: "skMain" }, UI.nav, UI.view, UI.info), UI.cats);
-  UI.root = root;
-  panZoom();
-  (DOC().getElementById("ui") || DOC().body).append(root);
-  renderAll(); fit();
-  void T;
-}
-const curTree = () => TREES.find(T => T.id === UI.cat) || TREES[0];
-function setCat(id){
-  if(!isOpen() || !TREES.some(T => T.id === id) || UI.cat === id) return;
-  UI.cat = id; UI.sel = null; UI.root.setAttribute("data-cat", id);
-  UI.stage.classList.remove("skSwap"); void UI.stage.offsetWidth; UI.stage.classList.add("skSwap");
-  later(() => UI && UI.stage && UI.stage.classList.remove("skSwap"), 450);
-  renderAll(); fit();
-}
-export function select(id){
-  if(!isOpen() || !NODES[id]) return;
-  if(NODES[id].tree !== UI.cat) setCat(NODES[id].tree);
-  UI.sel = id; UI.confirm = 0;
-  for(const b of UI.stage.querySelectorAll(".skNode")) b.classList.toggle("skSel", b.getAttribute("data-node") === id);
-  renderInfo(); if(UI.mobile) UI.info.classList.add("open");
-}
-function renderAll(){ if(!isOpen()) return; UI.busy = true; try { renderTop(); renderNav(); renderTree(); renderInfo(); renderCats(); } finally { UI.busy = false; } }
-function renderTop(){
-  const p = profile(); UI.spEl.textContent = "";
-  UI.spEl.append(el("b", {}, String(available(p))), el("span", {}, " Skill Points"));
-}
-function treeProg(p, T){ let u = 0, sp = 0; for(const n of T.nodes){ const r = rankOf(p.skills, n.id); if(r) u++; sp += costOf(n, r); } return { u, n: T.nodes.length, sp }; }
-function renderNav(){
-  const p = profile(), S = p.skills, nav = UI.nav; nav.textContent = "";
-  nav.append(el("div", { class: "skWho" }, el("b", {}, String(p.name || "Shinobi")), el("span", {}, "Level " + Math.floor(num(p.level, 1)) + (num(p.reb) ? " · Rebirth " + Math.floor(num(p.reb)) : ""))));
-  nav.append(el("div", { class: "skPts" }, el("b", { "data-sp": "1" }, String(available(p))), el("span", {}, "Skill Points to spend"), el("small", {}, `Earned ${earned(p)} · Spent ${num(S.spent)}`)));
-  nav.append(el("div", { class: "skAttrs" }, ...ATTRS.map(k => el("div", { class: "skAttr", "data-attr": k }, el("span", {}, ATTR_NAMES[k]), el("b", {}, String(p.attrs[k]))))));
-  const list = el("div", { class: "skCatList" });
-  for(const T of TREES){
-    const g = treeProg(p, T);
-    list.append(el("button", { class: "skCatRow" + (T.id === UI.cat ? " on" : ""), "data-catrow": T.id, style: { "--c": T.color }, onclick: () => setCat(T.id) },
-      el("span", { class: "skCatIc", html: D.iconSvg({ g: T.glyph }) }), el("span", { class: "skCatNm" }, T.name),
-      el("small", {}, `${g.u}/${g.n} · ${g.sp} SP`), el("i", { class: "skBar" }, el("i", { style: { width: Math.round(g.u / g.n * 100) + "%" } }))));
-  }
-  nav.append(list);
-  const cost = respecCost(p);
-  nav.append(el("button", { class: "skRespec" + (UI.confirm === -1 ? " warn" : ""), "data-respec": "1", onclick: onRespec },
-    UI.confirm === -1 ? "Tap again to refund every skill" : cost ? `Respec · ${cost.toLocaleString()} ryo` : `Free respec (${S.free} left)`));
-  if(UI.msg) nav.append(el("div", { class: "skMsg" }, UI.msg));
-}
-function onRespec(){
-  const p = profile();
-  if(UI.confirm !== -1){ UI.confirm = -1; UI.msg = ""; renderNav(); later(() => { if(UI && UI.confirm === -1){ UI.confirm = 0; isOpen() && renderNav(); } }, 4000); return; }
-  UI.confirm = 0; const r = respec(p);
-  UI.msg = r.ok ? `Refunded ${r.refund} Skill Points` : r.why;
-  if(r.ok){ toast(UI.msg + (r.cost ? ` for ${r.cost.toLocaleString()} ryo` : "")); after(p); }
-  renderAll();
-}
-function renderTree(){
-  const p = profile(), S = p.skills, T = curTree(), st = UI.stage; st.textContent = "";
-  UI.view.querySelector(".skTreeHead").textContent = "";
-  UI.view.querySelector(".skTreeHead").append(el("b", {}, T.name), el("span", {}, T.blurb));
-  const svg = sv("svg", { class: "skLines", viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" });
-  for(const n of T.nodes) for(const r of n.req){
-    const q = parseReq(r), a = NODES[q.id]; if(!a || a.tree !== T.id) continue;
-    const on = rankOf(S, q.id) >= q.rank, lit = on && rankOf(S, n.id) > 0, cls = lit ? "on" : on ? "avail" : "off";
-    const my = (a.y + n.y) / 2;
-    svg.append(sv("path", { class: "skLn " + cls, d: `M${a.x} ${a.y} C${a.x} ${my} ${n.x} ${my} ${n.x} ${n.y}`, "data-from": q.id, "data-to": n.id, "vector-effect": "non-scaling-stroke" }));
-  }
-  st.append(svg);
-  for(const n of T.nodes){
-    const s = nodeState(p, n.id), r = rankOf(S, n.id);
-    const b = el("button", { class: `skNode ${s}` + (n.cap ? " skCap" : "") + (n.attr ? " skAttrN" : "") + (UI.sel === n.id ? " skSel" : ""), "data-node": n.id, "data-state": s,
-      "aria-label": `${n.name}, ${s}, rank ${r} of ${n.max}`, style: { left: n.x + "%", top: n.y + "%" }, onclick: (ev) => { ev && ev.stopPropagation && ev.stopPropagation(); select(n.id); } },
-      el("span", { class: "skIc", html: D.iconSvg(n) }), el("span", { class: "skRk" }, n.max > 1 ? `${r}/${n.max}` : r ? "\u2713" : ""), el("span", { class: "skNm" }, n.name));
-    st.append(b);
+export function fxLine(k, v){
+  const e = EFFECTS[k] || { kind: "flat", label: k };
+  switch (e.kind){
+    case "attr": return `+${v} ${e.label}`;
+    case "pct": return `+${pct(v)} ${e.label}`;
+    case "neg": return `-${pct(v)} ${e.label}`;
+    case "chance": return `${pct(v)} ${e.label}`;
+    case "stack": return `+${pct(v)} ${e.label}`;
+    case "sec": return `+${Math.round(v * 100) / 100} s ${e.label}`;
+    case "m": return `+${Math.round(v * 10) / 10} m ${e.label}`;
+    case "perlvl": return `+${pct(v)} ${e.label}`;
+    case "flag": return e.label;
+    default: return `+${Math.round(v * 100) / 100} ${e.label}`;
   }
 }
-function renderInfo(){
-  const p = profile(), S = p.skills, box = UI.info; box.textContent = "";
-  if(UI.mobile) box.append(el("button", { class: "skSheetX", "aria-label": "Close details", "data-sheet-close": "1", onclick: () => box.classList.remove("open") }, "\u2715"));
-  const id = UI.sel;
-  if(!id){ box.classList.remove("open"); box.append(el("div", { class: "skEmpty" }, el("b", {}, curTree().name), el("p", {}, "Select a skill to see what it does, what it needs and to unlock it."), el("p", { class: "skHint" }, "Q / E switch trees · Esc closes"))); return; }
-  const n = NODES[id], T = TREES.find(x => x.id === n.tree), r = rankOf(S, id), s = nodeState(p, id), c = canBuy(p, id, 1);
-  box.append(el("div", { class: "skIHead" }, el("span", { class: "skIIc " + s, html: D.iconSvg(n) }),
-    el("div", {}, el("b", { class: "skIName" }, n.name), el("span", { class: "skITree" }, T.name + (n.cap ? " · Capstone" : n.attr ? " · Attribute" : "")), el("span", { class: "skPill " + s, "data-status": s }, { locked: "Locked", available: "Available", unlocked: "Unlocked", maxed: "Maxed" }[s]))));
-  box.append(el("div", { class: "skRank" }, el("span", {}, `Rank ${r} / ${n.max}`), el("i", { class: "skBar" }, el("i", { style: { width: Math.round(r / n.max * 100) + "%" } }))));
-  box.append(el("p", { class: "skDesc" }, n.desc));
-  if(r) box.append(el("div", { class: "skFxNow" }, el("small", {}, "Now"), fxText(n.fx, r)));
-  if(r < n.max) box.append(el("div", { class: "skFxNext" }, el("small", {}, r ? "Next rank" : "Unlock"), fxText(n.fx, 1) + (n.max > 1 ? ` (max ${fxText(n.fx, n.max)})` : "")));
-  if(n.attr) box.append(el("div", { class: "skFxNow" }, el("small", {}, ATTR_NAMES[n.attr]), `${p.attrs[n.attr]} now`));
-  const req = el("ul", { class: "skReq" });
-  const lvOk = num(p.level, 1) >= n.lvl;
-  req.append(el("li", { class: lvOk ? "ok" : "no", "data-req": "level" }, `Required level ${n.lvl}`, el("span", {}, lvOk ? "\u2713" : `you are ${Math.floor(num(p.level, 1))}`)));
-  for(const q of n.req.map(parseReq)){ const ok = rankOf(S, q.id) >= q.rank; req.append(el("li", { class: ok ? "ok" : "no", "data-req": q.id }, (NODES[q.id] ? NODES[q.id].name : q.id) + (q.rank > 1 ? ` rank ${q.rank}` : ""), el("span", {}, ok ? "\u2713" : `${rankOf(S, q.id)}/${q.rank}`))); }
-  const have = available(p);
-  req.append(el("li", { class: have >= n.cost ? "ok" : "no", "data-req": "sp" }, `Required points: ${n.cost} SP per rank`, el("span", {}, `you have ${have}`)));
-  box.append(el("small", { class: "skReqH" }, "Requirements"), req);
-  const row = el("div", { class: "skBuy" });
-  row.append(el("button", { class: "skUnlock primary", "data-unlock": id, disabled: !c.ok, onclick: () => doBuy(id, 1) }, s === "maxed" ? "Maxed" : r ? `Rank up · ${n.cost} SP` : `Unlock · ${n.cost} SP`));
-  if(n.max > 5 && r < n.max) for(const k of [5, 25, "max"]) row.append(el("button", { class: "skBulk", "data-bulk": String(k), disabled: !c.ok, onclick: () => doBuy(id, k === "max" ? n.max : k) }, k === "max" ? "Max" : "+" + k));
-  box.append(row);
-  if(!c.ok && s !== "maxed") box.append(el("div", { class: "skWhy", "data-why": "1" }, c.why));
-}
-function doBuy(id, k){
-  const p = profile(), res = buy(p, id, k);
-  if(!res.ok){ UI.msg = res.why; renderInfo(); return; }
-  after(p);
-  renderAll();
-  const b = UI.stage.querySelector(`[data-node="${id}"]`);
-  if(b){ b.classList.add("skBurst"); later(() => b.classList && b.classList.remove("skBurst"), 800); }
-  if(UI.mobile) UI.info.classList.add("open");
-  if(res.rank === NODES[id].max && NODES[id].cap) toast(`${NODES[id].name} mastered`);
-}
-function renderCats(){
-  UI.cats.textContent = "";
-  for(const T of TREES) UI.cats.append(el("button", { class: "skCat" + (T.id === UI.cat ? " on" : ""), role: "tab", "aria-selected": String(T.id === UI.cat), "data-cat": T.id, style: { "--c": T.color }, onclick: () => setCat(T.id) },
-    el("span", { class: "skCatIc", html: D.iconSvg({ g: T.glyph }) }), el("span", {}, T.name)));
-}
+export function fxText(fx, ranks = 1){ return Object.entries(fx || {}).map(([k, v]) => fxLine(k, v * ranks)).join(" · "); }
 
-// ---------------------------------------------------------------- pan / zoom (desktop wheel + drag, phones drag + pinch)
-function applyT(){ UI.stage.style.transform = `translate(${UI.tx}px, ${UI.ty}px) scale(${UI.s})`; }
-function fit(){ if(!isOpen()) return; UI.s = 1; UI.tx = 0; UI.ty = 0; if(UI.mobile){ const w = num(UI.wrap.clientWidth, 0) || Math.max(300, num(W.innerWidth, 390) - 16); UI.s = clamp(w / 680, .45, 1); } applyT(); }
-function zoomBy(f, cx = 0, cy = 0){ const s0 = UI.s, s = clamp(s0 * f, .45, 2.6); UI.tx = cx - (cx - UI.tx) * (s / s0); UI.ty = cy - (cy - UI.ty) * (s / s0); UI.s = s; applyT(); }
-function panZoom(){
-  const w = UI.wrap;
-  w.addEventListener("wheel", (e) => { e.preventDefault && e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1, num(e.offsetX), num(e.offsetY)); }, { passive: false });
-  w.addEventListener("pointerdown", (e) => { if(e.target && e.target.closest && e.target.closest(".skNode")) return; UI.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { w.setPointerCapture && w.setPointerCapture(e.pointerId); } catch (x) {} });
-  w.addEventListener("pointermove", (e) => {
-    const P = UI.ptr; if(!P.has(e.pointerId)) return; const o = P.get(e.pointerId), nx = e.clientX, ny = e.clientY;
-    if(P.size === 1){ UI.tx += nx - o.x; UI.ty += ny - o.y; applyT(); }
-    else if(P.size === 2){ const [a, b] = [...P.values()]; const other = a === o ? b : a; const d0 = Math.hypot(o.x - other.x, o.y - other.y) || 1, d1 = Math.hypot(nx - other.x, ny - other.y) || 1; zoomBy(d1 / d0, (nx + other.x) / 2, (ny + other.y) / 2); }
-    P.set(e.pointerId, { x: nx, y: ny });
-  });
-  const up = (e) => UI.ptr.delete(e.pointerId);
-  w.addEventListener("pointerup", up); w.addEventListener("pointercancel", up);
-}
-
-// ---------------------------------------------------------------- the Stats tab card (replaces the old attribute spending rows)
-export function statsPanel(){
-  const p = profile() || {}; try { sync(p); } catch (e) {}
-  const a = p.attrs || {};
-  return el("div", { class: "skCard", id: "skStatsCard" },
-    el("h3", {}, "Skill Tree ", el("span", { class: "pill", style: { background: available(p) ? "#ff7a2f" : "" } }, `${available(p)} Skill Points`)),
-    el("p", { class: "muted" }, "Attributes and skills are trained in the Skill Tree: Taijutsu (STR), Ninjutsu (CHAKRA), Shinobi (AGI, VIT) and Jutsu Ranks."),
-    el("div", { class: "kv" }, ...ATTRS.flatMap(k => [el("b", {}, ATTR_NAMES[k]), String(a[k] ?? "")])),
-    el("button", { class: "btn primary", "data-skopen": "1", onclick: () => open() }, tile + " Open Skill Tree"));
-}
-
-// ---------------------------------------------------------------- install
-const API = { VERSION, DATA: D, stats, claim, sync, stat, jutsu, xp, ryo, mxp, mod, raw, available, earned, canBuy, buy, buyAttr, respec, respecCost, revert, nodeState, fxText,
-  open, close, toggle, key, isOpen, select, statsPanel, installBlock, tile, _ui: () => UI };
+// ---------------------------------------------------------------- the window (skilltree_ui.js) and the Stats tab card
+import * as UI from "./skilltree_ui.js?v=up103";
+export const tile = String.fromCodePoint(127795);
+const API = { VERSION, DATA: D, RULES, RL, stats, U, sync, stat, jutsu, hit, tick, xp, ryo, mxp, volley, buki, save1, senseR, seeVeil, summonMod, dashMods, installDash, installBlock,
+  mod, raw, available, earned, canBuy, buy, buyAttr, respec, respecCost, revert, nodeState, visibility, fxText, fxLine, sageTier, gateOk, active, weaponClass, jclass,
+  builds, saveBuild, renameBuild, deleteBuild, switchBuild, canSwitch, checkSet, summarize, compareBuilds, presetNodes, applyPreset, inCombat, setRandom, migrate, after, emit, toast, rankOf, reqMet, tile,
+  canLearn, learn, jutsuOwned, jutsuHow, jutsuSpent, knows,
+  sageOn, formOn };
+UI.bind(API);
+Object.assign(API, { open: UI.open, close: UI.close, toggle: UI.toggle, key: UI.key, isOpen: UI.isOpen, select: UI.select, claim: UI.claim, statsPanel: UI.statsPanel, _ui: UI._ui });
 W.SLSkills = API;
 try { const p = profile(); if(p){ sync(p); const pl = W.SL.game && W.SL.game.player; pl && pl.refreshStats && pl.refreshStats(false); } } catch (e) {}
+export const open = UI.open, close = UI.close, key = UI.key, isOpen = UI.isOpen, select = UI.select, statsPanel = UI.statsPanel;
 export default API;
