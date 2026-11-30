@@ -36,7 +36,7 @@
 //   while the game still reports speed (movement locked). lastAnim(model) lets mv.js spot a model the game stopped
 //   animating (menus, exam freezes) and settle it to idle on the ground.
 
-export const VERSION = "a2.3";
+export const VERSION = "a2.4";
 const TAU = Math.PI * 2, PI = Math.PI;
 
 /* ------------------------------------------------------------------ channels */
@@ -186,33 +186,33 @@ const DEFS = {
   /* ---- sword (two-handed katana; zanpakuto uses the same set) ---- */
   // 1: kesa-giri, high-right to low-left diagonal
   sA1: { nom: .3, strike: .085, keys: [
-    [0, G(P_SWORD_GUARD)],
-    [.04, { Rsx: -2.45, Rsz: .55, Rex: -1.05, Lsx: -2.1, Lsz: .6, Lex: -1.3, try: .55, trx: -.12, hry: .2, bx: -.04, Rlx: -.32, Rkx: .3, Llx: .22, Lkx: .34, bpy: -.04, hdy: -.15 }],
-    [.1, { Rsx: -.35, Rsz: -.4, Rex: -.25, Lsx: -.55, Lsz: .75, Lex: -.6, try: -.55, trx: .3, hry: -.12, bx: .12, Rlx: -.58, Rkx: .58, Llx: .38, Lkx: .32, bpy: -.11, hdy: .1 }],
-    [.2, { Rsx: .05, Rsz: -.5, Rex: -.3, Lsx: -.3, try: -.7, trx: .26 }],
-    [.42, G(P_SWORD_GUARD)]] },
+    [0, G(P_SWORD_GUARD, { bpz: 0 })],
+    [.04, { bpz: -.05, Rsx: -2.45, Rsz: .55, Rex: -1.05, Lsx: -2.1, Lsz: .6, Lex: -1.3, try: .55, trx: -.12, hry: .2, bx: -.04, Rlx: -.32, Rkx: .3, Llx: .22, Lkx: .34, bpy: -.04, hdy: -.15 }],
+    [.1, { bpz: .16, Rsx: -.35, Rsz: -.4, Rex: -.25, Lsx: -.55, Lsz: .75, Lex: -.6, try: -.55, trx: .3, hry: -.12, bx: .12, Rlx: -.58, Rkx: .58, Llx: .38, Lkx: .32, bpy: -.11, hdy: .1 }],
+    [.2, { bpz: .2, Rsx: .05, Rsz: -.5, Rex: -.3, Lsx: -.3, try: -.7, trx: .26 }],
+    [.42, G(P_SWORD_GUARD, { bpz: 0 })]] },
   // 2: gyaku-kesa, rising backhand from where 1 ended
   sA2: { nom: .3, strike: .085, keys: [
     [0, { Rsx: .05, Rsz: -.5, Rex: -.3, Lsx: -.35, Lsz: .7, Lex: -.6, try: -.65, trx: .24, bx: .1 }],
     [.045, { Rsx: .25, Rsz: -.62, Rex: -.35, Lsx: -.2, try: -.8, trx: .3, bpy: -.1, Rlx: -.45, Rkx: .6, Llx: .3, Lkx: .45 }],
-    [.1, { Rsx: -2.15, Rsz: .7, Rex: -.55, Lsx: -1.9, Lsz: .55, Lex: -.9, try: .55, trx: -.16, bx: -.06, bpy: -.02, Rlx: -.2, Rkx: .3, Llx: .2, Lkx: .25, hdy: -.1 }],
-    [.2, { Rsx: -2.6, Rsz: .9, Rex: -.7, Lsx: -2.3, try: .7, trx: -.2 }],
-    [.42, G(P_SWORD_GUARD)]] },
+    [.1, { bpz: .16, Rsx: -2.15, Rsz: .7, Rex: -.55, Lsx: -1.9, Lsz: .55, Lex: -.9, try: .55, trx: -.16, bx: -.06, bpy: -.02, Rlx: -.2, Rkx: .3, Llx: .2, Lkx: .25, hdy: -.1 }],
+    [.2, { bpz: .2, Rsx: -2.6, Rsz: .9, Rex: -.7, Lsx: -2.3, try: .7, trx: -.2 }],
+    [.42, G(P_SWORD_GUARD, { bpz: 0 })]] },
   // 3: wide stepping horizontal sweep (the game's 3rd hit knocks back and launches)
   sA3: { nom: .45, strike: .095, keys: [
     [0, { Rsx: -2.2, Rsz: .7, Rex: -.6, Lsx: -1.8, try: .6 }],
     [.05, { Rsx: -1.45, Rsz: 1.25, Rex: -.4, Lsx: -1.2, Lsz: .9, Lex: -1.1, try: 1.05, hry: .35, trx: .05, bpy: -.13, Rlx: -.25, Rkx: .55, Llx: .3, Lkx: .6, hdy: -.25 }],
-    [.11, { Rsx: -1.55, Rsz: -.55, Rex: -.15, Lsx: -1.5, Lsz: .4, Lex: -.4, try: -1.0, hry: -.4, trx: .18, bx: .1, bpy: -.15, Rlx: -.75, Rkx: .7, Llx: .45, Lkx: .25, hdy: .3 }],
+    [.11, { bpz: .2, Rsx: -1.55, Rsz: -.55, Rex: -.15, Lsx: -1.5, Lsz: .4, Lex: -.4, try: -1.0, hry: -.4, trx: .18, bx: .1, bpy: -.15, Rlx: -.75, Rkx: .7, Llx: .45, Lkx: .25, hdy: .3 }],
     [.24, { Rsx: -1.35, Rsz: -.85, Rex: -.25, try: -1.25, hry: -.5, bx: .15 }],
     [.45, { Rsx: -1.0, Rsz: -.4, Rex: -.6, try: -.6, hry: -.2, bx: .05 }],
-    [.62, G(P_SWORD_GUARD)]] },
+    [.62, G(P_SWORD_GUARD, { bpz: 0 })]] },
   // 4: thrust lunge (second cycle, first hit)
   sA4: { nom: .3, strike: .085, keys: [
     [0, { Rsx: -1.0, Rsz: -.3, Rex: -.7, Lsx: -1.0, Lsz: .5, Lex: -1.0, try: -.3 }],
     [.045, { Rsx: -1.25, Rsz: .25, Rex: -1.95, Lsx: -1.2, Lsz: .55, Lex: -1.6, try: .45, trx: -.05, bx: -.06, Rlx: -.2, Rkx: .3, Llx: .3, Lkx: .55, bpy: -.06 }],
-    [.1, { Rsx: -1.62, Rsz: -.05, Rex: -.02, Lsx: -1.5, Lsz: .35, Lex: -.25, try: -.28, trx: .22, bx: .22, Rlx: -.85, Rkx: .7, Llx: .55, Lkx: .12, bpy: -.16, hdx: .08 }],
-    [.22, { Rsx: -1.58, Rex: -.05, Lsx: -1.45, bx: .2 }],
-    [.42, G(P_SWORD_GUARD)]] },
+    [.1, { bpz: .3, Rsx: -1.62, Rsz: -.05, Rex: -.02, Lsx: -1.5, Lsz: .35, Lex: -.25, try: -.28, trx: .22, bx: .22, Rlx: -.85, Rkx: .7, Llx: .55, Lkx: .12, bpy: -.16, hdx: .08 }],
+    [.22, { bpz: .32, Rsx: -1.58, Rex: -.05, Lsx: -1.45, bx: .2 }],
+    [.42, G(P_SWORD_GUARD, { bpz: 0 })]] },
   // 5: crescent spin cut (the body turns a full circle; the blade crosses the front on the hit frame)
   sA5: { nom: .3, strike: .09, lower: .9, keys: [
     [0, { Rsx: -1.4, Rsz: .3, Rex: -.4, Lsx: -1.3, Lsz: .45, Lex: -.8, by: 0, try: .1 }],
@@ -249,13 +249,13 @@ const DEFS = {
     [.42, { Rsx: -1.0, Rsz: -.2, Rex: -.7, Lsx: -1.0, Lsz: .5, Lex: -1.0, try: 0, trx: .05, bx: .05 }]] },
   // charged overhead (jodan) heavy: rises to t .28, falls on the .32 hit, lunges with the game's .30-.42 step
   sHeavy: { nom: .6, fix: .6, strike: .3, fin: .08, rec: .26, keys: [
-    [0, G(P_SWORD_GUARD)],
-    [.12, { Rsx: -2.7, Rsz: .2, Rex: -.8, Lsx: -2.6, Lsz: .4, Lex: -.9, trx: -.22, bx: -.08, hry: .2, try: .25, bpy: -.08, Rlx: -.15, Rkx: .45, Llx: .35, Lkx: .6 }],
+    [0, G(P_SWORD_GUARD, { bpz: 0 })],
+    [.12, { bpz: -.08, Rsx: -2.7, Rsz: .2, Rex: -.8, Lsx: -2.6, Lsz: .4, Lex: -.9, trx: -.22, bx: -.08, hry: .2, try: .25, bpy: -.08, Rlx: -.15, Rkx: .45, Llx: .35, Lkx: .6 }],
     [.26, { Rsx: -3.05, Rsz: .15, Rex: -.95, Lsx: -2.95, Lsz: .38, Lex: -1.0, trx: -.32, bx: -.14, hry: .3, try: .3, bpy: -.12, Rlx: -.1, Rkx: .55, Llx: .45, Lkx: .7, hdx: -.12 }],
-    [.33, { Rsx: -.1, Rsz: -.05, Rex: -.08, Lsx: -.25, Lsz: .5, Lex: -.2, trx: .62, bx: .36, hry: -.15, try: -.15, bpy: -.24, Rlx: -.95, Rkx: .85, Llx: .55, Lkx: .35, hdx: .15 }],
+    [.33, { bpz: .3, Rsx: -.1, Rsz: -.05, Rex: -.08, Lsx: -.25, Lsz: .5, Lex: -.2, trx: .62, bx: .36, hry: -.15, try: -.15, bpy: -.24, Rlx: -.95, Rkx: .85, Llx: .55, Lkx: .35, hdx: .15 }],
     [.46, { Rsx: .1, Lsx: -.1, trx: .55, bx: .3, bpy: -.22 }],
     [.6, { Rsx: -.4, Rex: -.4, Lsx: -.5, trx: .3, bx: .15, bpy: -.14 }],
-    [.86, G(P_SWORD_GUARD)]] },
+    [.86, G(P_SWORD_GUARD, { bpz: 0 })]] },
   // combo finisher heavy: coiled spinning cleave, the blade crosses the front on the .32 hit
   sFin: { nom: .6, fix: .6, strike: .31, fin: .06, rec: .26, lower: .95, keys: [
     [0, { Rsx: -1.3, Rsz: .3, Rex: -.5, Lsx: -1.1, Lsz: .5, Lex: -.9, by: 0 }],
@@ -793,6 +793,17 @@ function locomotion(S, o, dt, st, grounded, swordOut){
       [C.Lex, -.35], [C.Rex, lerp(-.35, -.7, u)], [C.bx, lerp(-.05, .12, u)], [C.hdx, lerp(-.1, .05, u)]];
     for(const [c, v] of tgt) o[c] = lerp(o[c], v + (c === C.Lsx || c === C.Rsx ? Math.sin(t * 9) * .25 * lf : 0), aw);
     if(swordOut){ o[C.Rsx] = lerp(o[C.Rsx], .6, aw * .7); o[C.Rsz] = lerp(o[C.Rsz], .3, aw * .7); }
+    if(globalThis.__slFeel !== false && S.flipT >= .45){ // a2.4 feel pass: launch stretch -> apex tuck -> reaching fall
+      const lw = (1 - sm(.03, .2, S.air)) * aw, ah = (1 - cl(Math.abs(vy) / 3.2, 0, 1)) * sm(.12, .3, S.air), fr = sm(2, 9, -vy) * sm(.25, .6, S.air) * tuck;
+      const L = (c, v, w) => { o[c] = lerp(o[c], v, cl(w, 0, 1)); };
+      // launch: arms thrown up, legs driving out straight, body stretched
+      L(C.Lsx, -2.25, lw); L(C.Rsx, -2.05, lw); L(C.Lsz, -.3, lw); L(C.Rsz, .3, lw); L(C.Lex, -.3, lw); L(C.Rex, -.3, lw);
+      L(C.Llx, .08, lw); L(C.Lkx, .2, lw); L(C.Rlx, .3, lw); L(C.Rkx, .25, lw); L(C.bx, -.03, lw); o[C.bsy] += .05 * lw;
+      // apex: knees pull up, arms open for balance, body compresses a touch
+      o[C.Lkx] += .3 * ah; o[C.Rkx] += .4 * ah; o[C.Llx] += -.2 * ah; o[C.Rlx] += -.15 * ah; o[C.Lsz] -= .35 * ah; o[C.Rsz] += .35 * ah; o[C.bsy] -= .03 * ah;
+      // fall: legs reach down for the ground, arms rise
+      L(C.Llx, -.22, fr * .8); L(C.Lkx, .18, fr * .8); L(C.Rlx, .12, fr * .8); L(C.Rkx, .24, fr * .8); o[C.bsy] += .025 * fr;
+    }
     if(S.flipT < .45){ // front flip on the second jump, tucked, about the hips
       const k = S.flipT / .45, e = ease(k), tw = Math.sin(k * PI);
       o[C.bx] = lerpA(o[C.bx], TAU * e, 1); o[C.pvh] = .75 * Math.min(1, tw * 3);
