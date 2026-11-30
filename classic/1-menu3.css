@@ -1,0 +1,134 @@
+/* menu3.css (up65): main menu look from menu3/mockup.jpg. Paint only: positions and sizes come from menu3.js as
+   inline styles (left/top/width/height) and the --m3s / --m3b / --m3p / --m3g variables on #mainMenu.m3. */
+#mainMenu.m3{--m3pan:rgba(8,14,32,.72);--m3line:#3b82ff;--m3glow:rgba(59,130,255,.45);--m3hi:#a8d4ff;--m3txt:#f2f6ff;--m3s:1;--m3b:44px;--m3p:62px;--m3g:8px;--m3cut:10px}
+#mainMenu.m3 #slStoryCard{display:none!important}
+/* ---------- shared glass panel */
+#mainMenu.m3 .mm3Card,#mainMenu.m3 .mm3News,#mainMenu.m3 .m3W,#mainMenu.m3 .mm3Bar,#mainMenu.m3 .mm3Foot,#mainMenu.m3 #mpStatus,#mainMenu.m3 #btnLogChip{box-sizing:border-box;background:linear-gradient(160deg,rgba(14,24,54,.80),var(--m3pan) 55%,rgba(6,10,24,.78))!important;border:1px solid var(--m3line)!important;border-radius:3px!important;box-shadow:0 0 0 1px rgba(59,130,255,.10) inset,0 0 14px var(--m3glow),0 8px 26px rgba(0,0,0,.55)!important;color:var(--m3txt);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);clip-path:polygon(var(--m3cut) 0,100% 0,100% calc(100% - var(--m3cut)),calc(100% - var(--m3cut)) 100%,0 100%,0 var(--m3cut));overflow:hidden;z-index:4}
+/* ---------- player card */
+#mainMenu.m3 .mm3Card{display:flex!important;align-items:center;gap:calc(10px * var(--m3s));padding:calc(8px * var(--m3s)) calc(10px * var(--m3s))!important}
+#mainMenu.m3 .mm3Av{width:calc(62px * var(--m3s))!important;height:calc(62px * var(--m3s))!important;min-width:0;border-radius:4px!important;border:1px solid var(--m3hi)!important;box-shadow:0 0 12px var(--m3glow)!important;background-color:#16244a}
+#mainMenu.m3 .mm3Who{gap:calc(2px * var(--m3s))!important}
+#mainMenu.m3 .mm3Name{font:italic 900 calc(17px * var(--m3s))/1.1 "Trebuchet MS","Segoe UI",system-ui,sans-serif!important;color:#fff}
+#mainMenu.m3 .mm3Lv{color:#fff!important;font-size:calc(12.5px * var(--m3s))!important;font-weight:800}
+#mainMenu.m3 .mm3Rank{color:#58a6ff!important;font-size:calc(12px * var(--m3s))!important;font-weight:800}
+#mainMenu.m3 .mm3Xp{height:calc(5px * var(--m3s))!important;margin-top:calc(4px * var(--m3s))!important;background:rgba(120,160,255,.18)!important;border-radius:2px!important}
+#mainMenu.m3 .mm3Xp i{background:linear-gradient(90deg,#1e5fd6,#58a6ff,#bfe3ff)!important;box-shadow:0 0 8px #58a6ff!important}
+#mainMenu.m3 .mm3Who small{font-size:calc(10.5px * var(--m3s))!important;color:#c9d6f5!important;text-align:center}
+#mainMenu.m3 .m3CardBtns{display:flex;flex-direction:column;gap:calc(5px * var(--m3s));flex:none;align-self:stretch;justify-content:center}
+#mainMenu.m3 .m3Mini{position:relative;display:inline-flex!important;align-items:center;justify-content:center;gap:.3em;width:auto!important;height:calc(26px * var(--m3s))!important;min-height:20px;min-width:calc(62px * var(--m3s));padding:0 .7em!important;margin:0!important;border:1px solid rgba(59,130,255,.7)!important;border-radius:2px!important;background:rgba(10,22,52,.85)!important;color:#dfeaff!important;font:italic 900 calc(10.5px * var(--m3s))/1 "Trebuchet MS","Segoe UI",system-ui,sans-serif!important;letter-spacing:.08em!important;text-transform:uppercase;box-shadow:none!important;clip-path:polygon(5px 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%,0 5px)!important;transform:none!important;cursor:pointer}
+#mainMenu.m3 .m3Mini .mm2I{width:1.25em!important;height:1.25em!important}
+#mainMenu.m3 .m3Mini .mm2I svg{width:100%;height:100%;fill:var(--m3hi)!important}
+#mainMenu.m3 .m3Mini .mm3L{font-size:inherit!important;letter-spacing:inherit}
+#mainMenu.m3 .m3Mini:hover,#mainMenu.m3 .m3Mini:focus-visible{border-color:var(--m3hi)!important;box-shadow:0 0 10px var(--m3glow)!important;outline:none}
+/* ---------- left column */
+#mainMenu.m3 .mm3Nav{display:flex!important;flex-direction:column;gap:var(--m3g)!important;z-index:4}
+#mainMenu.m3 .mm3Nav .mm3B,#mainMenu.m3 .mm3CatRow{flex:none;height:var(--m3b)!important;min-height:0!important}
+#mainMenu.m3 .mm3B{box-sizing:border-box;padding:0 calc(14px * var(--m3s))!important;gap:calc(10px * var(--m3s))!important;border:1px solid rgba(59,130,255,.75)!important;border-left:3px solid var(--m3line)!important;border-radius:2px!important;background:linear-gradient(90deg,rgba(18,34,78,.86),var(--m3pan) 60%,rgba(8,14,32,.62))!important;color:var(--m3txt)!important;font:italic 900 calc(15px * var(--m3s))/1 "Trebuchet MS","Segoe UI",system-ui,sans-serif!important;letter-spacing:.07em!important;text-transform:uppercase;box-shadow:0 0 10px rgba(59,130,255,.22),0 4px 14px rgba(0,0,0,.45)!important;clip-path:polygon(var(--m3cut) 0,100% 0,100% calc(100% - var(--m3cut)),calc(100% - var(--m3cut)) 100%,0 100%,0 var(--m3cut))!important;transition:transform .14s,box-shadow .14s,border-color .14s,background .14s}
+#mainMenu.m3 .mm3B .mm2I{flex:none;width:calc(22px * var(--m3s))!important;height:calc(22px * var(--m3s))!important;display:inline-flex;align-items:center;justify-content:center;font-size:calc(17px * var(--m3s));font-style:normal;color:var(--m3hi)}
+#mainMenu.m3 .mm3B .mm2I svg{width:100%;height:100%;fill:var(--m3hi)}
+#mainMenu.m3 .mm3B .m3I svg{fill:none!important;stroke:var(--m3hi)}
+#mainMenu.m3 .mm3B .mm3L{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#mainMenu.m3 .mm3B:hover,#mainMenu.m3 .mm3B:focus-visible{transform:translateX(5px)!important;border-color:var(--m3hi)!important;background:linear-gradient(90deg,rgba(32,64,140,.92),rgba(12,22,52,.82) 65%)!important;box-shadow:0 0 18px rgba(59,130,255,.6),0 4px 14px rgba(0,0,0,.45)!important;outline:none}
+#mainMenu.m3 .mm3B:focus-visible{outline:2px solid #bfe3ff!important;outline-offset:-4px}
+#mainMenu.m3 .mm3B:active{transform:translateX(2px) scale(.985)!important}
+#mainMenu.m3 .mm3Cont{position:static!important;margin-left:auto;max-width:55%;font:700 calc(10.5px * var(--m3s))/1.1 "Segoe UI",system-ui,sans-serif!important;font-style:normal!important;letter-spacing:.02em!important;text-transform:none;color:#c9d6f5!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* PLAY */
+#mainMenu.m3 .mm3Nav #btnPlay.mm3B.play{height:var(--m3p)!important;position:relative;align-items:center;font-size:calc(24px * var(--m3s))!important;letter-spacing:.06em!important;color:#fff!important;border:1px solid #9fd0ff!important;border-left:3px solid #e6f4ff!important;background:linear-gradient(100deg,#2f7bff,#1756d8 55%,#0d3fae)!important;box-shadow:0 0 22px rgba(59,130,255,.75),inset 0 1px 0 rgba(255,255,255,.45)!important;text-shadow:0 2px 6px rgba(0,20,80,.6)}
+#mainMenu.m3 #btnPlay.mm3B.play .mm2I svg{fill:#fff!important}
+#mainMenu.m3 #btnPlay.mm3B.play:hover,#mainMenu.m3 #btnPlay.mm3B.play:focus-visible{background:linear-gradient(100deg,#4a8dff,#2266ea 55%,#1249bf)!important;box-shadow:0 0 30px rgba(110,170,255,.9),inset 0 1px 0 rgba(255,255,255,.55)!important}
+#mainMenu.m3 #btnPlay .mm3Cont{position:absolute!important;right:calc(12px * var(--m3s));bottom:calc(6px * var(--m3s));color:#dcebff!important;font-size:calc(10.5px * var(--m3s))!important}
+/* STORY MODE */
+#mainMenu.m3 #btnStory.locked{color:#aab3c8!important;border-color:rgba(150,165,200,.45)!important;border-left-color:rgba(170,185,215,.7)!important;background:linear-gradient(90deg,rgba(54,60,78,.8),rgba(26,30,44,.74))!important;box-shadow:0 4px 14px rgba(0,0,0,.45)!important}
+#mainMenu.m3 #btnStory.locked .m3I svg{stroke:#c8cfdf!important}
+#mainMenu.m3 #btnStory.locked .mm3L{font-style:italic;opacity:.9}
+#mainMenu.m3 #btnStory .m3Soon{margin-left:auto;font:italic 900 calc(17px * var(--m3s))/1 "Brush Script MT","Segoe Script","Trebuchet MS",cursive;letter-spacing:.04em;color:#3b9bff;text-shadow:0 0 10px rgba(59,155,255,.8),0 0 2px #fff;transform:rotate(-6deg)}
+#mainMenu.m3 #btnStory .m3Soon.off{display:none}
+#mainMenu.m3 #btnStory:not(.locked){border-color:#9fd0ff!important;box-shadow:0 0 14px rgba(59,130,255,.55)!important}
+/* WORLD badge */
+#mainMenu.m3 #btnWorld .mm3Cont{display:none}
+#mainMenu.m3 .m3New{margin-left:auto;display:inline-flex;align-items:center;gap:.4em;font:700 calc(10.5px * var(--m3s))/1 "Segoe UI",system-ui,sans-serif;font-style:normal;letter-spacing:.02em;text-transform:none;color:#ffd0d0}
+#mainMenu.m3 .m3New i{width:.65em;height:.65em;border-radius:50%;background:#ff3347;box-shadow:0 0 6px #ff3347}
+/* catalog split row */
+#mainMenu.m3 .mm3CatRow{display:flex!important;gap:0!important;border:1px solid rgba(59,130,255,.75);border-left:3px solid var(--m3line);background:linear-gradient(90deg,rgba(18,34,78,.86),var(--m3pan) 60%,rgba(8,14,32,.62));box-shadow:0 0 10px rgba(59,130,255,.22),0 4px 14px rgba(0,0,0,.45);clip-path:polygon(var(--m3cut) 0,100% 0,100% calc(100% - var(--m3cut)),calc(100% - var(--m3cut)) 100%,0 100%,0 var(--m3cut))}
+#mainMenu.m3 .mm3CatRow .mm3B{height:100%!important;border:0!important;background:transparent!important;box-shadow:none!important;clip-path:none!important;padding:0 calc(10px * var(--m3s))!important;gap:calc(7px * var(--m3s))!important}
+#mainMenu.m3 .mm3CatRow .mm3B+.mm3B{border-left:1px solid rgba(59,130,255,.5)!important}
+#mainMenu.m3 .mm3CatRow .mm3B .mm3L{font-size:calc(11.5px * var(--m3s))!important}
+#mainMenu.m3 .mm3CatRow .mm3B:hover,#mainMenu.m3 .mm3CatRow .mm3B:focus-visible{transform:none!important;background:rgba(40,80,170,.45)!important}
+/* STORE (gold) */
+#mainMenu.m3 #btnStore.mm3B{border-color:rgba(255,200,70,.85)!important;border-left-color:#ffd25a!important;background:linear-gradient(90deg,rgba(70,50,10,.86),rgba(22,18,10,.8) 60%,rgba(10,10,18,.7))!important;color:#ffd25a!important;box-shadow:0 0 12px rgba(255,190,60,.35),0 4px 14px rgba(0,0,0,.45)!important}
+#mainMenu.m3 #btnStore .mm2I{color:#ffd25a}
+#mainMenu.m3 #btnStore .mm3Cont{color:#ffd25a!important}
+#mainMenu.m3 #btnStore:hover,#mainMenu.m3 #btnStore:focus-visible{box-shadow:0 0 20px rgba(255,200,70,.65)!important;border-color:#ffe39a!important}
+/* ---------- Update Log */
+#mainMenu.m3 .mm3News{display:flex!important;flex-direction:column;padding:calc(10px * var(--m3s)) calc(12px * var(--m3s)) 0!important;max-height:none!important}
+#mainMenu.m3 .mm3News h3{font:italic 900 calc(19px * var(--m3s))/1.1 "Trebuchet MS","Segoe UI",system-ui,sans-serif!important;color:#fff!important;letter-spacing:.02em!important;text-shadow:0 0 10px rgba(59,130,255,.6)!important}
+#mainMenu.m3 .mm3NewsV{color:#58a6ff!important;font-size:calc(12.5px * var(--m3s))!important;margin:calc(3px * var(--m3s)) 0 calc(6px * var(--m3s))!important}
+#mainMenu.m3 .mm3News ul{flex:1 1 auto;min-height:0;max-height:none!important;overflow-y:auto!important;gap:calc(5px * var(--m3s))!important;margin:0!important;padding:0 4px 4px 0!important;scrollbar-width:thin}
+#mainMenu.m3 .mm3News li{font-size:calc(11.5px * var(--m3s))!important;color:#dfe8ff}
+#mainMenu.m3 .mm3News li:before{content:"•"!important;color:#58a6ff!important;font-size:1em!important;top:0!important}
+#mainMenu.m3 .mm3More{flex:none;position:relative;display:flex!important;align-items:center;justify-content:center;width:calc(100% + calc(24px * var(--m3s)));margin:calc(8px * var(--m3s)) calc(-12px * var(--m3s)) 0!important;padding:calc(8px * var(--m3s)) 1em!important;border:0!important;border-top:1px solid rgba(59,130,255,.5)!important;border-radius:0!important;background:rgba(20,40,90,.55)!important;color:#fff!important;font:700 calc(12px * var(--m3s))/1 "Segoe UI",system-ui,sans-serif!important;font-style:normal!important}
+#mainMenu.m3 .mm3More:hover,#mainMenu.m3 .mm3More:focus-visible{background:rgba(40,80,170,.6)!important;outline:none}
+#mainMenu.m3 .m3Chev{position:absolute;right:calc(12px * var(--m3s));top:50%;transform:translateY(-55%);font-style:normal;font-size:1.6em;color:#58a6ff}
+/* ---------- Story widget */
+#mainMenu.m3 .m3W{display:flex;align-items:center;gap:calc(8px * var(--m3s));padding:calc(6px * var(--m3s)) calc(10px * var(--m3s));cursor:pointer;transition:box-shadow .15s,transform .15s}
+#mainMenu.m3 .m3W:hover,#mainMenu.m3 .m3W:focus-visible{box-shadow:0 0 0 1px rgba(59,130,255,.25) inset,0 0 24px rgba(59,130,255,.7),0 8px 26px rgba(0,0,0,.55)!important;outline:none;transform:translateX(-3px)}
+#mainMenu.m3 .m3W:focus-visible{outline:2px solid #bfe3ff!important;outline-offset:-4px}
+#mainMenu.m3 .m3WEm{flex:none;width:calc(52px * var(--m3s));height:calc(52px * var(--m3s));filter:drop-shadow(0 0 8px rgba(59,130,255,.8))}
+#mainMenu.m3 .m3WEm svg{width:100%;height:100%;display:block}
+#mainMenu.m3 .m3WTx{display:flex;flex-direction:column;gap:calc(3px * var(--m3s));min-width:0}
+#mainMenu.m3 .m3WTx b{font:italic 900 calc(14px * var(--m3s))/1.05 "Trebuchet MS","Segoe UI",system-ui,sans-serif;letter-spacing:.04em;color:#fff;white-space:nowrap}
+#mainMenu.m3 .m3WLine{font:700 calc(11.5px * var(--m3s))/1.1 "Segoe UI",system-ui,sans-serif;color:#58a6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mainMenu.m3 .m3W.live .m3WLine{color:#7dffa0}
+#mainMenu.m3 .m3WPeek{align-self:flex-start;margin-top:calc(1px * var(--m3s));padding:calc(3px * var(--m3s)) calc(7px * var(--m3s));border:1px solid rgba(59,130,255,.7);border-radius:2px;background:rgba(14,30,70,.8);color:#dfeaff;font:800 calc(9.5px * var(--m3s))/1 "Segoe UI",system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;white-space:nowrap}
+#mainMenu.m3 .m3WPeek:hover,#mainMenu.m3 .m3WPeek:focus-visible{border-color:#bfe3ff;box-shadow:0 0 10px rgba(59,130,255,.6);outline:none}
+#mainMenu.m3.m3Tiny .m3WPeek{display:none}
+/* ---------- bottom bar */
+#mainMenu.m3 .mm3Bar{display:flex!important;align-items:center;justify-content:center;gap:calc(4px * var(--m3s))!important;padding:0 calc(10px * var(--m3s))!important;border-radius:999px!important;clip-path:none!important}
+#mainMenu.m3 .mm3Bar .mm3S{display:inline-flex;align-items:center;gap:.4em;height:78%!important;padding:0 calc(12px * var(--m3s))!important;border:0!important;border-radius:999px!important;background:transparent!important;color:#fff!important;font:700 calc(13px * var(--m3s))/1 "Segoe UI",system-ui,sans-serif!important;white-space:nowrap}
+#mainMenu.m3 .mm3Bar .mm3S+.mm3S{border-left:0!important}
+#mainMenu.m3 .mm3Bar .mm3S .mm2I{width:1.3em!important;height:1.3em!important;display:inline-flex}
+#mainMenu.m3 .mm3Bar .mm3S .mm2I svg{width:100%;height:100%;fill:var(--m3hi)}
+#mainMenu.m3 .mm3Bar .mm3S .m3I svg{fill:none!important;stroke:var(--m3hi)}
+#mainMenu.m3 .mm3Bar .mm3S:hover,#mainMenu.m3 .mm3Bar .mm3S:focus-visible{background:rgba(59,130,255,.25)!important;box-shadow:0 0 10px rgba(59,130,255,.5)!important;outline:none}
+/* ---------- brand plate + chip + owner */
+#mainMenu.m3 .mm3Foot.m3Plate{display:flex!important;flex-direction:column;justify-content:center;align-items:flex-start;gap:calc(2px * var(--m3s));padding:0 calc(14px * var(--m3s))!important;font-size:calc(10px * var(--m3s))!important;color:#c9d6f5}
+#mainMenu.m3 .m3PlateT{display:flex;flex-direction:column;gap:calc(2px * var(--m3s));min-width:0;max-width:100%}
+#mainMenu.m3 .m3PlateT b{font:italic 900 calc(15px * var(--m3s))/1.1 "Trebuchet MS","Segoe UI",system-ui,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mainMenu.m3 .m3PlateT small{font:italic 700 calc(11px * var(--m3s))/1.1 "Segoe UI",system-ui,sans-serif;color:#58a6ff}
+#mainMenu.m3 .mm3Foot.m3Plate #gameVersion{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#mainMenu.m3 .mm3Foot .mm2Build,#mainMenu.m3 .mm3Foot .mm2By{display:inline!important;font-size:calc(9px * var(--m3s));color:#8fa3cf;white-space:nowrap}
+#mainMenu.m3 .mm3Foot .mm2By{display:none!important}
+#mainMenu.m3.m3Tight .mm3Foot .mm2Build{display:none!important}
+#mainMenu.m3[data-m3=portrait] .mm3Foot .mm2Build{display:none!important}
+#mainMenu.m3[data-m3=portrait] .mm3Foot.m3Plate{align-items:center}
+#mainMenu.m3 #mpStatus{display:flex!important;align-items:center;gap:.45em;padding:0 calc(10px * var(--m3s))!important;border-radius:999px!important;clip-path:none!important;font:700 calc(11px * var(--m3s))/1 "Segoe UI",system-ui,sans-serif!important;white-space:nowrap}
+#mainMenu.m3 #mpStatus .mm2I{width:1.2em!important;height:1.2em!important}
+#mainMenu.m3 #btnOwner.ownBtn{display:flex;align-items:center;justify-content:center;padding:0;border-radius:3px!important;border:1px solid rgba(59,130,255,.5)!important;background:rgba(8,14,32,.6)!important;font-size:calc(15px * var(--m3s))!important}
+#mainMenu.m3 #btnLogChip.mm3LogChip{display:flex!important;align-items:center;justify-content:center;padding:0 .6em!important;font:800 calc(11px * var(--m3s))/1 "Segoe UI",system-ui,sans-serif!important;border-radius:999px!important;clip-path:none!important}
+/* ---------- decoration */
+#mainMenu.m3 .m3Deco{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+#mainMenu.m3 .m3Sw{position:absolute;display:block;width:clamp(160px,26vw,420px);height:clamp(80px,13vw,210px);opacity:.75;filter:drop-shadow(0 0 10px rgba(59,130,255,.6))}
+#mainMenu.m3 .m3Sw svg{width:100%;height:100%;display:block}
+#mainMenu.m3 .m3Sw.tl{left:-4%;top:28%;transform:scaleY(-1) rotate(-8deg);opacity:.35}
+#mainMenu.m3 .m3Sw.br{right:-3%;bottom:-2%;transform:scaleX(-1)}
+#mainMenu.m3 .m3Star{position:absolute;display:block;width:clamp(26px,3.6vw,48px);height:clamp(26px,3.6vw,48px);color:#7fb8ff;opacity:.8;filter:drop-shadow(0 0 8px rgba(59,130,255,.9))}
+#mainMenu.m3 .m3Star svg{width:100%;height:100%;display:block}
+#mainMenu.m3 .m3Star.s1{left:1.5%;top:72%;transform:rotate(18deg)}
+#mainMenu.m3 .m3Star.s2{right:2%;bottom:12%;transform:rotate(-12deg);opacity:.55}
+#mainMenu.m3[data-m3=portrait] .m3Star.s1,#mainMenu.m3[data-m3=portrait] .m3Sw.tl{display:none}
+/* ---------- small screens */
+#mainMenu.m3.m3Tight .mm3Who small,#mainMenu.m3.m3Tight .mm3Rank{display:none!important}
+#mainMenu.m3.m3Tiny #btnShop .mm3Cont,#mainMenu.m3.m3Tiny #btnStore .mm3Cont,#mainMenu.m3.m3Tiny .m3New{font-size:9px!important}
+#mainMenu.m3.m3Tiny .m3PlateT small{display:none}
+#mainMenu.m3[data-m3=portrait] .mm3Nav .mm3Cont{display:none!important}
+#mainMenu.m3[data-m3=portrait] #btnPlay .mm3Cont{display:none!important}
+#mainMenu.m3[data-m3=portrait] .mm3CatRow .mm3B .mm3L{font-size:calc(9.5px * var(--m3s))!important}
+#mainMenu.m3[data-m3=portrait] .mm3Who small{display:none!important}
+#mainMenu.m3[data-m3=portrait] .m3CardBtns{flex-direction:row;align-self:center}
+#mainMenu.m3[data-m3=portrait] .mm3Av{width:calc(44px * var(--m3s))!important;height:calc(44px * var(--m3s))!important}
+#mainMenu.m3[data-m3=portrait] .mm3CatRow .mm2I{display:none!important}
+#mainMenu.m3.m3Tight .m3Mini{min-height:20px}
+#mainMenu.m3[data-m3=portrait] .m3WEm{width:calc(40px * var(--m3s));height:calc(40px * var(--m3s))}
+#mainMenu.m3[data-m3=portrait] .mm3Bar .mm3S{padding:0 calc(8px * var(--m3s))!important;font-size:calc(12px * var(--m3s))!important}
+@media(prefers-reduced-motion:reduce){#mainMenu.m3 .mm3B,#mainMenu.m3 .m3W{transition:none}#mainMenu.m3 .mm3B:hover,#mainMenu.m3 .mm3B:focus-visible,#mainMenu.m3 .m3W:hover{transform:none!important}}
+.m3ShopNote{margin:0 0 .6rem;padding:.5rem .7rem;border:1px solid rgba(59,130,255,.55);border-radius:4px;background:rgba(14,30,70,.55);color:#dfeaff;font-size:.8rem;line-height:1.35}
