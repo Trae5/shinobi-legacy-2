@@ -18,7 +18,7 @@ export const SUBS = {
   items: [["spawn", "Item spawner"]],
   world: [["world", "Time, teleport & spawns"]],
   powers: [["eyes", "Eyes & bloodlines"], ["rin", "Rin Clan"], ["beasts", "Tailed Beasts"], ["marks", "Marks"], ["clans", "Clan tools"]],
-  server: [["status", "Status & server code"], ["control", "Game control"], ["clans", "Clans & tournaments"], ["mp", "Multiplayer"], ["events", "Events"], ["keshav", "Keshav"], ["luck", "Luck"], ["testers", "Testers"]],
+  server: [["status", "Status & server code"], ["launch", "Story Launch"], ["control", "Game control"], ["clans", "Clans & tournaments"], ["mp", "Multiplayer"], ["events", "Events"], ["keshav", "Keshav"], ["luck", "Luck"], ["testers", "Testers"]],
   debug: [["console", "Console"], ["log", "Action log"], ["saves", "Saves"], ["security", "Security"]]
 };
 const NEED_PLAYER = new Set(["player", "items", "world", "powers"]);
@@ -209,11 +209,11 @@ export function create(SL, ops, I, shim){
       const fill = () => {
         clear(list); const f = jFilter.trim().toLowerCase(); let n = 0, shown = 0;
         for(const [id, j] of Object.entries(x.JUTSU)){
-          if(f && !(String(j.name).toLowerCase().includes(f) || id.includes(f) || String(j.nature || "").toLowerCase().includes(f))) continue;
+          if(f && !(String(j.name).toLowerCase().includes(f) || String((globalThis.__slJN && globalThis.__slJN.oldOf(id)) || "").toLowerCase().includes(f) || id.includes(f) || String(j.nature || "").toLowerCase().includes(f))) continue;
           n++; if(shown >= 40) continue; shown++;
           const s = x.jstat(L, id), have = known.has(id);
           list.append(el("div", { class: "adJ" + (have ? "" : " off"), "data-jutsu": id },
-            el("div", { class: "t" }, el("span", { class: "ic" }, j.icon), el("b", {}, j.name), el("small", { class: "muted" }, `${j.nature} · ${j.type}`),
+            el("div", { class: "t" }, el("span", { class: "ic" }, globalThis.__slJN ? globalThis.__slJN.ic(j, j.icon) : j.icon), el("b", {}, j.name), el("small", { class: "muted" }, `${j.nature} · ${j.type}`),
               j.custom ? el("button", { class: "btn small danger", onclick: () => confirmBox(`Delete custom jutsu ${j.name}?`, () => ops.deleteCustom(id)) }, "Delete") : null),
             el("div", { class: "adGrid3" }, num("Damage", s.damage, v => ops.setJutsuMod(id, "damage", v), { id: `adJd_${id}`, step: "any" }),
               num("Chakra cost", s.cost, v => ops.setJutsuMod(id, "cost", v), { id: `adJc_${id}`, step: "any" }), num("Cooldown s", s.cooldown, v => ops.setJutsuMod(id, "cooldown", v), { id: `adJk_${id}`, step: "any" })),
@@ -452,9 +452,9 @@ export function create(SL, ops, I, shim){
       const r = await fetch(url, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store", signal: ac && ac.signal } : { cache: "no-store", signal: ac && ac.signal });
       let j; try{ j = await r.json(); }catch(e){ j = { error: r.ok ? "the answer was not JSON" : "server error " + r.status, notJson: true }; }
       if(!j || typeof j !== "object") j = { value: j };
-      j.status = r.status; if(!r.ok && !j.error) j.error = "server error " + r.status;
+      j.http = r.status; if(!j.status || typeof j.status !== "object") j.status = r.status; if(!r.ok && !j.error) j.error = "server error " + r.status; /* up69 */
       return j;
-    }catch(e){ return { error: "No connection to the server", status: 0, offline: true }; }
+    }catch(e){ return { error: "No connection to the server", status: 0, http: 0, offline: true }; }
     finally{ to && clearTimeout(to); }
   }
   async function probe(force){
@@ -463,13 +463,14 @@ export function create(SL, ops, I, shim){
     net.api = !a.error && !a.notJson && ("epoch" in a || "shutdown" in a || "mobileLock" in a); net.apiData = net.api ? a : a;
     net.mp = !m.error || !st.error; net.mpData = { root: m, stats: st };
   }
-  const apiErr = j => j.error === "locked" ? `The server says: too many tries, wait ${j.wait}s.` : j.error === "wrong code" ? `The server did not accept the server owner code${j.left != null ? ` (${j.left} tries left)` : ""}.` : j.error || "The server did not answer";
+  const ctlState = s => !s || typeof s !== "object" ? "Now: unknown (server not reached)" : "Now: " + (s.shutdown ? "⛔ shut down" + (s.until ? " until " + new Date(s.until + Date.now() - (s.now || Date.now())).toLocaleTimeString() : " until you reopen it") + (s.message ? ` · \"${s.message}\"` : "") : "✅ open") + " · you " + (s.ownerPlay === false ? "are blocked too" : "can still play during a shutdown") + " · mobile " + (s.mobileLock === true ? "🔒 locked" : "open"); /* up69 */
+  const apiErr = j => j.error === "unknown action" || j.error === "Unknown admin action" ? "The live server is an older version that does not know this button yet. Deploy up63/srv/worker.js (or newer), then try again." : j.error === "token required" ? "The server now wants a sign-in token: type the server owner code again in Server → Status & server code." : j.expired ? "Your server sign-in expired: type the server owner code again in Server → Status & server code." : j.error === "locked" ? `The server says: too many tries, wait ${j.wait}s.` : j.error === "wrong code" ? `The server did not accept the server owner code${j.left != null ? ` (${j.left} tries left)` : ""}.` : j.error || "The server did not answer";
   async function apiAdmin(action, extra = {}){
     const code = serverCode();
     if(!code) return { error: "Set the server owner code first (Server → Status & server code)." };
     const a = auth(), body = a ? a.withAuth({ code, action, ...extra }, action) : { code, action, ...extra };
     const j = await fetchJson("/api/admin", body);
-    if(j.notJson || j.status === 404) j.error = "needs server: this copy of the game is not on the Tab site, so /api/admin does not exist here";
+    if(j.notJson || j.http === 404) j.error = "needs server: this copy of the game is not on the Tab site, so /api/admin does not exist here";
     return j;
   }
   const serverDep = (name, fn) => safe(name, () => { const box = el("div", {}, muted("Loading…")); Promise.resolve().then(fn).then(n => { clear(box); n && box.append(n); }).catch(e => { clear(box).append(el("p", { class: "ownErr" }, name + " could not load: " + (e && e.message || e))); }); return box; });
@@ -499,14 +500,18 @@ export function create(SL, ops, I, shim){
     }));
     return out;
   };
+  V.server_launch = () => { const L = W.SLStoryLaunch; if (L && L.ownerCards) { try { return L.ownerCards({ apiCard, el, row, muted, confirmBox, apiAdmin, apiErr, numIn, stop, ops, kv, card }); } catch (e) { return [card("Story Launch", muted("Story Launch could not load: " + (e && e.message || e)))]; } } return [card("Story Launch", muted("story_launch.js is not loaded on this page."))]; };
   V.server_control = () => [
     apiCard("Every player (site API)", (c, on) => {
       const msg = el("div", { class: "adMsg", id: "adCtlMsg" }), mins = numIn({ id: "ownMins", min: "0", placeholder: "minutes (blank = until I reopen)" }), txt = el("input", { type: "text", id: "ownText", maxlength: "140", placeholder: "message players see (optional)" });
       txt.addEventListener("keydown", stop);
-      const run = async (action, extra, ok) => { msg.textContent = "Working…"; const j = await apiAdmin(action, extra); msg.textContent = j.ok ? ok(j) : apiErr(j); j.ok && ops.log && ops.log(action, Object.values(extra || {})); };
-      c.append(row(mins, txt),
+      const st = el("p", { class: "muted", id: "adCtlState" }, ctlState(net.apiData)); /* up69 */
+      const run = async (action, extra, ok) => { msg.textContent = "Working…"; const j = await apiAdmin(action, extra); msg.textContent = j.ok ? ok(j) : apiErr(j); if(j.ok && j.status && typeof j.status === "object"){ net.apiData = j.status; st.textContent = ctlState(j.status); } j.ok && ops.log && ops.log(action, Object.values(extra || {})); };
+      c.append(st, row(mins, txt),
         row(el("button", { class: "btn small danger", id: "ownDown", disabled: !on, onclick: () => confirmBox(Number(mins.value) > 0 ? `Shut the game down for everyone for ${Number(mins.value)} min?` : "Shut the game down for everyone until you reopen it?", () => { run("shutdown", { minutes: Number(mins.value) > 0 ? Number(mins.value) : 0, message: txt.value }, () => "⛔ Game is shut down for everyone."); return ""; }) }, "⛔ Shut down"),
           el("button", { class: "btn small primary", id: "ownOpen", disabled: !on, onclick: () => run("open", {}, () => "✅ Game is open again.") }, "✅ Reopen now")),
+        row(el("button", { class: "btn small", id: "adOwnPlayOn", disabled: !on, onclick: () => run("owner_play", { on: true }, () => "👑 You can keep playing while the game is shut down.") }, "👑 Let me play during a shutdown"),
+          el("button", { class: "btn small", id: "adOwnPlayOff", disabled: !on, onclick: () => run("owner_play", { on: false }, () => "🔒 A shutdown now blocks your multiplayer too (full lock).") }, "🔒 Block me too")), /* up69 */
         row(el("button", { class: "btn small danger", id: "adMobLock", disabled: !on, onclick: () => run("mobile_lock", {}, () => "🔒 Phones and tablets now see the \"mobile unavailable\" screen. Your panel password still gets you in.") }, "🔒 Lock mobile"),
           el("button", { class: "btn small primary", id: "adMobUnlock", disabled: !on, onclick: () => run("mobile_unlock", {}, () => "🔓 Mobile players can play again.") }, "🔓 Unlock mobile")),
         row(el("button", { class: "btn small danger", id: "adResetAll", disabled: !on, onclick: () => confirmBox("Reset EVERY player's save slots? Everyone starts fresh. This cannot be undone.", () => {
@@ -542,14 +547,27 @@ export function create(SL, ops, I, shim){
           el("button", { class: "btn small", id: "adTnHof", disabled: !on, onclick: () => confirmBox("Clear the hall of champions?", () => { run("t_hof_clear"); return ""; }) }, "Clear hall of champions")), msg);
     })
   ];
+  const banCard = () => safe("Bans", () => { /* up69: /mp/admin ban + unban had no button */
+    const msg = el("div", { class: "adMsg", id: "adBanMsg" }), list = el("div", { id: "adBanList" }), mins = numIn({ id: "adBanMins", min: "0", placeholder: "minutes (blank = forever)" }), why = el("input", { type: "text", id: "adBanWhy", maxlength: "80", placeholder: "reason (optional)" });
+    why.addEventListener("keydown", stop);
+    const call = async (op, extra = {}) => { const code = serverCode(); if(!code) return { error: "Set the server owner code first (Server → Status & server code)." }; return fetchJson(mpUrl() + "/mp/admin", { ownerCode: code, op, ...extra }); };
+    const go = async (op, extra, ok) => { msg.textContent = "Working…"; const j = await call(op, extra); if(!j.ok){ msg.textContent = apiErr(j); return; } ops.log && ops.log(op, Object.values(extra)); msg.textContent = ok; draw(); };
+    const draw = async () => { clear(list).append(muted("Loading…")); const j = await call("online"); clear(list); if(!j.ok){ list.append(muted(apiErr(j))); return; }
+      const ps = (j.players || []).filter(p => !p.owner), bans = j.bans || {};
+      list.append(el("b", {}, "Online players")); if(!ps.length) list.append(muted("Nobody else is online."));
+      for(const p of ps) list.append(row(el("span", {}, `${p.name} · ${p.village || "?"} · Lv ${p.lvl}`), el("button", { class: "btn small danger", "data-ban": p.id, onclick: () => confirmBox(`Ban ${p.name}${Number(mins.value) > 0 ? " for " + Number(mins.value) + " min" : ""}?`, () => { go("ban", { target: p.id, minutes: Number(mins.value) > 0 ? Number(mins.value) : 0, reason: why.value }, `⛔ ${p.name} is banned.`); return ""; }) }, "Ban")));
+      list.append(el("b", {}, "Banned")); const keys = Object.keys(bans); if(!keys.length) list.append(muted("No bans."));
+      for(const k of keys){ const b = bans[k] || {}; list.append(row(el("span", {}, `${b.name || k} · ${b.until ? "until " + new Date(b.until).toLocaleString() : "forever"}${b.reason ? " · " + b.reason : ""}`), el("button", { class: "btn small", "data-unban": k, onclick: () => go("unban", { key: k }, `✅ ${b.name || k} is unbanned.`) }, "Unban"))); } };
+    draw();
+    return card("⛔ Ban / unban players", muted("A ban stops that device's moves, chat and leaderboard entry on the multiplayer server. Owners are not listed."), row(mins, why, btn("↻ Refresh", () => { draw(); return "Refreshing…"; }, "", { id: "adBanRefresh" })), list, msg); });
   const codeHint = () => serverCode() ? null : el("p", { class: "ownErr" }, "Set the server owner code first (Server → Status & server code).");
   V.server_mp = () => [serverDep("Multiplayer", async () => { const box = el("div", { id: "adMpBox" }); const hint = codeHint(); hint && box.append(hint);
-    try{ const m = await X().mp(); m.adminView(box, serverCode); }catch(e){ box.append(card("Multiplayer", muted("The multiplayer tools could not load. Check the connection."))); } return box; })];
+    try{ const m = await X().mp(); m.adminView(box, serverCode); }catch(e){ box.append(card("Multiplayer", muted("The multiplayer tools could not load. Check the connection."))); } return box; }), banCard()]; /* up69 */
   V.server_events = () => [safe("Events", () => { const box = el("div", { id: "adEvBox" }); const hint = codeHint(); hint && box.append(hint); X().events(SL, box, serverCode); return box; })];
   V.server_keshav = () => [serverDep("Keshav", async () => { await probe(); const c = card("KESHAV · LIMITED ADMIN"); if(net.api === false){ c.querySelector("h3").append(need()); c.append(muted("Keshav's permissions live on the site API (/api), which only exists on the Tab site.")); return c; }
     const hint = codeHint(); if(hint){ c.append(hint); return c; }
     const md = await X().md(); c.append(muted("Keshav opens Menu → Staff and types his own code. Everything here is saved on the game's server."), md.kaOwnerBox(serverCode)); return c; })];
-  V.server_luck = () => [serverDep("Luck", async () => { const box = el("div", { id: "adLuck" }); try{ const L = await X().luck(); L.view(box, { card, chips, btn, say, render, F: X().LUCKF }); }catch(e){ box.append(card("🍀 Luck", muted("The luck tools could not load (offline)."))); } return box; })];
+  V.server_luck = () => [serverDep("Luck", async () => { const box = el("div", { id: "adLuck" }); try{ const L = await X().luck(); L.view(box, { card, chips, btn, say, render, apiAdmin, apiErr, ops, F: X().LUCKF }); /* up69 */ }catch(e){ box.append(card("🍀 Luck", muted("The luck tools could not load (offline)."))); } return box; })];
   V.server_testers = () => {
     const x = X(), cur = W.SL_BLEACH_OPEN;
     return [safe("Testers", () => card("Bleach world (Soul Society) lock", muted(`index.html sets SL_BLEACH_OPEN = ${JSON.stringify(cur)}. "testers" opens it for the owner (unlocked panel) and test servers. The chips below change it for this browser tab only, for testing; reload puts the index.html value back. The real switch for everyone is SL_BLEACH_OPEN in index.html.`),

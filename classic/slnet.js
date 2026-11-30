@@ -73,6 +73,7 @@
     me.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m && m.t === "P") { fastRx(m); return; }
+      if (m && m.t === "teaser") { try { W.__slTeaserPush && W.__slTeaserPush(m); } catch (e) {} return; }
       var p = m && pend[m.i]; if (!p) return;
       delete pend[m.i]; clearTimeout(p.to);
       if (p.sync) { rttAdd("ws", NOW() - p.at); if (m.b && m.b.fast === 1) ST.fastSrv = true; }

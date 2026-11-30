@@ -96,7 +96,7 @@ export const ABILITIES = [
   { id: "dash",   name: "Sage Dash",             tier: 4, desc: "Cross the field in a breath." },
   { id: "art",    name: "Grand Sage Art",        tier: 5, desc: "The Grand Sage's ultimate." }
 ];
-export function reqs(prof, pl){
+try{ globalThis.__slJN && globalThis.__slJN.mod("sage", { TIERS, ABILITIES }); }catch(e){} export function reqs(prof, pl){
   const R = CFG.req, p = prof || {};
   const mx = (pl && (pl.maxChakra || (pl.d && pl.d.maxChakra))) || 0;
   return [
