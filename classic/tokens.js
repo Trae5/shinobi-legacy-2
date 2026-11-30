@@ -9,8 +9,8 @@
      - keeps the last wallet it saw so the shop can show your balance offline (read-only: buying needs the server).
    window.SLEco is the API the shop UI (shop2.js) and the looks layer (cos.js) use.
    localStorage keys: sl_eco_w (device wallet id + secret), sl_eco_view (last wallet seen). Save field: profile.eco.ack (applied purchases). */
-import { ECO } from "./shop_core.js?v=up70";
-import { CATALOG } from "./catalog.js?v=up70";
+import { ECO } from "./shop_core.js?v=up75";
+import { CATALOG } from "./catalog.js?v=up75";
 export const VERSION = "eco70.1";
 const W = typeof window !== "undefined" ? window : globalThis;
 const LS_W = "sl_eco_w", LS_V = "sl_eco_view";

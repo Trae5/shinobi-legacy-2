@@ -4,7 +4,7 @@
 // Visual code only: never reads or writes saves, inventories or equipment.
 let T = null, C = null;          // THREE, context from g3d (matFor, toon, dims)
 export const VERSION = "eq1.1";
-export const IDS = ["g3_katana", "g3_short", "venuzdor", "heavenspear", "tj_wyrm", "sw_kurogane", "sw_shinkai"];
+export const IDS = ["g3_katana", "g3_short", "venuzdor", "heavenspear", "tj_wyrm", "sw_kurogane", "sw_shinkai", "sw_ashreed", "sw_tidecut", "sw_emberfang", "sw_moonveil", "sw_stormwake", "sw_hollowcrown"];
 
 /* ------------------------------------------------------------------ palette */
 // One shared swatch table: g3d.matFor() caches by colour, so every item that uses a swatch shares one material.
@@ -650,6 +650,89 @@ B.sw_shinkai = lod => {
   return { blade: bl, sheath: sh, core: lod ? null : co, L, g };
 };
 
+/* ---------------------------------------------------------- up75: shop swords */
+// Six original shop swords from one parametric builder: blade (curve, width, fuller, edge inlay), habaki, tsuba
+// (round / square / flower / crescent / crown), wrapped grip with fuchi + kashira (+ ring), lacquered saya with bands.
+Object.assign(PAL, {
+  uxAsh: [.66, .67, .70, .85], uxBlk: [.07, .07, .08, 0], uxTeal: [.10, .36, .40, 0], uxSilv: [.84, .86, .90, .9], uxPale: [.80, .76, .68, 0],
+  uxEmber: [.86, .34, .08, .3], uxBrass: [.72, .54, .26, .8], uxStorm: [.34, .36, .44, .85], uxNavy: [.07, .09, .20, 0], uxIvory: [.88, .84, .74, .3],
+  uxCrim: [.42, .06, .06, 0], uxGrey: [.30, .30, .33, 0], uxBlkSt: [.10, .10, .12, .75], uxGold: [.90, .70, .30, .9],
+});
+const UX75 = {
+  sw_ashreed:   { q: .25, L: .70, g: .25, sori: 0,    w: .046, t: .015, bl: "uxAsh",   fit: "steel",  wrap: "uxBlk",  ray: "uxGrey",  saya: "uxBlk",   tsuba: "square", bands: 1 },
+  sw_tidecut:   { q: .5, L: .74, g: .26, sori: .035, w: .05,  t: .016, bl: "steel",   fit: "uxBrass", wrap: "uxTeal", ray: "uxPale", saya: "uxNavy",  tsuba: "wave", bands: 2 },
+  sw_emberfang: { q: .8, L: .74, g: .26, sori: .05,  w: .062, t: .017, bl: "uxStorm", fit: "uxBrass", wrap: "uxCrim", ray: "uxBlk", saya: "uxCrim", tsuba: "flower", bands: 2, inlay: "uxEmber" },
+  sw_moonveil:  { q: .8, L: .84, g: .28, sori: .055, w: .044, t: .014, bl: "uxSilv",  fit: "uxSilv", wrap: "uxPale", ray: "uxSilv", saya: "uxNavy", tsuba: "crescent", bands: 3, fuller: 1 },
+  sw_stormwake: { L: .86, g: .29, sori: .045, w: .052, t: .016, bl: "uxStorm", fit: "uxGold", wrap: "uxNavy", ray: "uxSilv", saya: "uxNavy", tsuba: "round", bands: 3, inlay: "uxGold", fuller: 1 },
+  sw_hollowcrown: { L: .82, g: .29, sori: .04, w: .056, t: .017, bl: "uxBlkSt", fit: "uxGold", wrap: "uxBlk", ray: "uxIvory", saya: "uxIvory", tsuba: "crown", bands: 4, inlay: "uxGold", ring: 1 },
+};
+function uxTsuba(kind, n){
+  const P = [];
+  for(let i = 0; i < n; i++){
+    const a = i / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    let r = 1;
+    if(kind === "square"){ r = 1 / Math.max(Math.abs(c), Math.abs(s)) * .86; r = Math.min(r, 1.18); }
+    else if(kind === "flower") r = .9 + .14 * Math.cos(a * 5);
+    else if(kind === "wave") r = .95 + .06 * Math.sin(a * 8);
+    else if(kind === "crescent") r = .95 + (s < 0 ? .22 * -s : 0);
+    else if(kind === "crown") r = .92 + .16 * Math.pow(Math.max(0, Math.cos(a * 4)), 3);
+    P.push([c * .06 * r, s * .072 * r]);
+  }
+  return P;
+}
+function uxSword(lod, S){
+  const L = S.L, g = S.g, bl = new GB(), sh = new GB(), q = S.q || 1, sori = S.sori;
+  const N = lod ? (q < 1 ? 4 : 6) : Math.round(8 + 8 * q), TS = lod ? (q < 1 ? 8 : 10) : Math.round(12 + 12 * q), GS = lod || q < 1 ? 6 : 8;
+  const curve = s => -sori * s * s;
+  const sec = s => {
+    const w = S.w - S.w * .22 * s, t = S.t - S.t * .25 * s; let ze = w / 2, zs = -w / 2;
+    if(s > .86){ const u = (s - .86) / .14; ze = w / 2 - (w * .98) * Math.pow(u, 1.7); zs = -w / 2 + w * .02 * u; }
+    return { ze: s >= 1 ? zs + .0005 : ze, zs, t: s >= 1 ? .0008 : t, dz: curve(s), sh: .6, fl: S.fuller ? 1 : 0 };
+  };
+  if(lod === 2){
+    blade(bl, S.bl, L, 3, s => ({ ze: S.w * .45 * (1 - s), zs: -S.w * .47, t: .012, dz: curve(s) }), 4);
+    box(bl, S.fit, [0, 0, 0], [.07, .012, .09]); box(bl, S.wrap, [0, -g / 2, 0], [.04, g, .05]);
+    blade(sh, S.saya, L + .03, 3, s => ({ ze: .035, zs: -.035, t: .03, dz: curve(s) }), 4);
+    return { blade: bl, sheath: sh, L, g };
+  }
+  blade(bl, S.bl, L, N, sec, S.fuller && !lod ? 8 : (lod && q < 1 ? 4 : 6));
+  if(S.inlay && !lod){
+    for(const sd of [-1, 1]) for(let i = 1; i < 11; i++){
+      const s0 = .06 + (i - 1) / 10 * .74, s1 = .06 + i / 10 * .74, P = s => { const q = sec(s); const z = q.zs + (q.ze - q.zs) * .8 + q.dz; return [sd * (q.t * .22 + .0016), s * L, z]; };
+      const a = P(s0), c = P(s1), o = [0, 0, .0032];
+      sd > 0 ? bl.q(S.inlay, a, c, V.add(c, o), V.add(a, o)) : bl.q(S.inlay, a, V.add(a, o), V.add(c, o), c);
+    }
+  }
+  lathe(bl, S.fit, [[0, .002], [.019, .002], [.019, .034], [0, .034]], lod ? 4 : 6, [0, 0, 0], 1.75, Math.PI / 6);
+  plate(bl, S.fit, uxTsuba(S.tsuba, TS), -.009, .009, lod || q < 1 ? 0 : .003);
+  if(!lod && q >= 1) for(const y of [[.009, .0115], [-.0115, -.009]]) plate(bl, S.wrap, uxTsuba(S.tsuba, 16).map(([x, z]) => [x * .74, z * .74]), y[0], y[1]);
+  const gs = ell(.0185, .025, GS, Math.PI / 8);
+  loft(bl, S.ray, [ringY(gs, -.012), ringY(gs, -g + .02, 0, 0, .96, .96)], false, false);
+  const lite = lod && q < .6;   // common / uncommon far LOD: boxes for the fittings, no wrap bands
+  if(lite){ box(bl, S.fit, [0, -.02, 0], [.044, .02, .056]); box(bl, S.fit, [0, -g + .01, 0], [.044, .022, .056]); }
+  else {
+    lathe(bl, S.fit, [[0, -.01], [.021, -.01], [.022, -.03], [0, -.03]], GS, [0, 0, 0], 1.3, Math.PI / 8);
+    lathe(bl, S.fit, [[.022, -g + .03], [.023, -g + .012], [.017, -g], [0, -g - .006]], GS, [0, 0, 0], 1.25, Math.PI / 8);
+  }
+  const n = lite ? 0 : lod ? (q < 1 ? 2 : 3) : Math.round(5 + 4 * q);
+  for(let i = 0; i < n; i++){
+    const y = -.042 - i * (g - .08) / (n - 1), tl = (i % 2 ? 1 : -1) * .42, ws = ell(.0205, .0275, GS, Math.PI / 8);
+    loft(bl, S.wrap, lod || q < 1 ? [ringY(ws, y - .008, 0, tl), ringY(ws, y + .008, 0, tl)] : [ringY(gs, y - .007, 0, tl), ringY(ws, y - .007, 0, tl), ringY(ws, y + .007, 0, tl), ringY(gs, y + .007, 0, tl)], !!lod || q < 1, !!lod || q < 1);
+  }
+  if(S.ring && !lod){ const rp = []; for(let i = 0; i <= 10; i++){ const a = i / 10 * Math.PI * 2; rp.push([0, -g - .02 + Math.sin(a) * .013, Math.cos(a) * .013]); } sweep(bl, S.fit, rp, .004, .004, false, false, [1, 0, 0]); }
+  const NS = lod ? (q < 1 ? 4 : 6) : Math.round(6 + 8 * q), Ls = L + .035;
+  const ssec = s => { const qq = sec(Math.min(s * Ls / L, .985)); const w2 = S.w * .7 - .006 * s; return { c: qq.dz + (qq.ze + qq.zs) / 2 * .3, w: w2, t: .0175 - .002 * s }; };
+  const sring = (s, k = 1) => { const qs = ssec(s); return ell(qs.t * k, qs.w * k, lod || q < 1 ? 6 : 8).map(([x, z]) => [x, s * Ls + .02, z + qs.c]); };
+  const R = []; for(let i = 0; i <= NS; i++) R.push(sring(i / NS));
+  loft(sh, S.saya, R, true, false);
+  const tipC = cen(R[NS]); for(let j = 0; j < R[NS].length; j++) sh.t(S.fit, V.add(tipC, [0, .012, 0]), R[NS][j], R[NS][(j + 1) % R[NS].length]);
+  const band = (s, h, k = 1.12) => loft(sh, S.fit, [sring(s, k), sring(Math.min(1, s + h / Ls), k)], false, false);
+  band(0, .028); band(.94, .05, 1.08);
+  if(!lod && q >= 1) for(let i = 0; i < S.bands; i++) band(.22 + i * .18, .012, 1.1);
+  return { blade: bl, sheath: sh, L, g };
+}
+for(const id of Object.keys(UX75)) B[id] = lod => uxSword(lod, UX75[id]);
+
 /* --------------------------------------------------------------- registry */
 // rarity: design tier; sheath: where the scabbard sits (anchor + placement); hold: grip in the right hand
 export const REG = {
@@ -662,6 +745,13 @@ export const REG = {
   // up72: Mythic Collection swords (katana sheath on the left hip, own motion set, cosmetic Resonance)
   sw_kurogane: { rarity: "mythical", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .42, myth: "ruin" },
   sw_shinkai:  { rarity: "mythical", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .44, myth: "void" },
+  // up75: shop swords
+  sw_ashreed: { rarity: "common", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .42 },
+  sw_tidecut: { rarity: "uncommon", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .42 },
+  sw_emberfang: { rarity: "rare", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .42 },
+  sw_moonveil: { rarity: "rare", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .42 },
+  sw_stormwake: { rarity: "epic", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .42 },
+  sw_hollowcrown: { rarity: "legendary", sheath: "hipL", reach: [-.55, .95, -1.25], hand: .42 },
 };
 export const has = id => !!REG[id];
 export const BUDGET = { common: [600, 250, 2], uncommon: [900, 350, 2], rare: [1200, 500, 3], epic: [1800, 700, 3], legendary: [2600, 1000, 4], mythical: [3500, 1300, 4], secret: [3500, 1300, 4] };

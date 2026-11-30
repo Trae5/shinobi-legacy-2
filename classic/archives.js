@@ -4,8 +4,8 @@
    (window.SLMythic) when it is loaded; otherwise the built-in text below is used, so the shop works on its own.
    SLMythic hooks used when present: packs (array or {id: pack}), preview(itemId, el) -> {dispose()} | dispose fn,
    icon(itemId) -> svg string | url, setOwned(ids), setEquipped({sword, aura, title, elim, awaken}). */
-import { ECO } from "./shop_core.js?v=up70";
-import * as E from "./tokens.js?v=up70";
+import { ECO } from "./shop_core.js?v=up75";
+import * as E from "./tokens.js?v=up75";
 const W = typeof window !== "undefined" ? window : globalThis;
 const D = () => W.document;
 const fmt = (n) => Math.max(0, Math.floor(+n || 0)).toLocaleString("en-US");

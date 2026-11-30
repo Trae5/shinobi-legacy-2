@@ -9,11 +9,11 @@
    - Owner panel: Server > Story Launch gets an "Item Shop" card below the Story Launch card (wraps SLStoryLaunch.ownerCards,
      so owner.js is untouched).
    No game.js edits: the STORE click is taken in the capture phase, the subtitle is rewritten by a MutationObserver. */
-import { ECO } from "./shop_core.js?v=up70";
-import { CATALOG } from "./catalog.js?v=up70";
-import * as E from "./tokens.js?v=up70";
-import * as COS from "./cos.js?v=up70";
-import * as AR from "./archives.js?v=up70";
+import { ECO } from "./shop_core.js?v=up75";
+import { CATALOG } from "./catalog.js?v=up75";
+import * as E from "./tokens.js?v=up75";
+import * as COS from "./cos.js?v=up75";
+import * as AR from "./archives.js?v=up75";
 export const VERSION = "shop70.1";
 const W = typeof window !== "undefined" ? window : globalThis;
 const D = () => W.document;
@@ -45,6 +45,7 @@ export function art(it) {
     case "title": return s(`<path d="M10 22h44v20H10Z" fill="#1b181d" stroke="#d8b46a" stroke-width="2"/><path d="M18 32h28" stroke="#d8b46a" stroke-width="3" stroke-linecap="round"/><path d="M6 32l4-4v8ZM58 32l-4-4v8Z" fill="#d8b46a"/>`);
     case "emote": return s(`<circle cx="32" cy="18" r="7" fill="${a}"/><path d="M32 26v16M22 34l10-6 10 6M26 56l6-14 6 14" stroke="${a}" stroke-width="4" fill="none" stroke-linecap="round"/>`);
     case "transform": return s(`<path d="M32 6l6 14 14 2-10 10 3 16-13-8-13 8 3-16-10-10 14-2Z" fill="${a}" opacity=".9"/><circle cx="32" cy="30" r="6" fill="${b}"/>`);
+    case "sword": return s(`<path d="M50 6 22 40l4 4L54 10Z" fill="${a}"/><path d="M14 40l10 10" stroke="${b}" stroke-width="5" stroke-linecap="round"/><path d="M20 46l-8 8" stroke="#2a2a30" stroke-width="6" stroke-linecap="round"/>`);
     case "wskin": case "wtrail": case "weffect": return s(`<path d="M46 8 20 40l4 4L52 14Z" fill="${a}"/><path d="M18 42l-6 10 4 4 10-6Z" fill="${b}"/><path d="M14 38l12 12" stroke="${b}" stroke-width="3"/>${it.type === "wtrail" ? `<path d="M10 20c8 14 22 22 38 26" stroke="${b}" stroke-width="2" fill="none" opacity=".7"/>` : ""}${it.type === "weffect" ? `<circle cx="50" cy="12" r="3" fill="${b}"/><circle cx="44" cy="6" r="2" fill="${b}"/>` : ""}`);
     case "display": return s(`<path d="M14 54 50 10" stroke="${a}" stroke-width="6" stroke-linecap="round"/><path d="M40 16l8 8" stroke="${b}" stroke-width="4"/>`);
     case "hair": return s(`<path d="M14 36c0-16 8-24 18-24s18 8 18 24c-4-6-8-8-10-14-4 6-12 8-26 14Z" fill="${a === "#999" ? "#3a3036" : "#3a3036"}"/><path d="M32 12c2-6 8-8 10-6" stroke="#3a3036" stroke-width="4" fill="none"/>`);
@@ -474,7 +475,7 @@ export function boot() {
   E.boot();
   const api = { VERSION, openShop, closeShop, openRewards, ownerCards, art, Looks, TOKEN_SVG };
   W.SLShop = api;
-  const css = D().createElement("link"); css.rel = "stylesheet"; css.href = new URL("shop2.css?v=up70", import.meta.url).href; D().head.append(css);
+  const css = D().createElement("link"); css.rel = "stylesheet"; css.href = new URL("shop2.css?v=up75", import.meta.url).href; D().head.append(css);
   menuHook();
   hookStatus(); setInterval(hookStatus, 3000);
   const ho = () => { if (!hookOwner()) setTimeout(ho, 1500); }; ho();
