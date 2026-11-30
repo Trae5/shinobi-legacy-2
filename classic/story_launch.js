@@ -509,7 +509,7 @@ export function playTeaser(why = "button", onDone) {
     const c = cv.getContext && cv.getContext("2d");
     if (c && c.setTransform) { try { drawFrame(c, cv.width, cv.height, t, { img: bgImg || null, live: T.live }); } catch (e) {} }
     const L = lineAt(t);
-    if (L !== T.line) { T.line = L; if (L) { sub.textContent = ""; if (L[2]) sub.append(el("em", { text: L[2] })); sub.append(L[3]); sub.classList.add("on"); speak(L); } else sub.classList.remove("on"); }
+    if (L !== T.line) { T.line = L; if (L) { sub.textContent = ""; if (L[2]) sub.append(el("em", { text: L[2] })); sub.append(L[3]); sub.classList.add("on"); } else sub.classList.remove("on"); }
     T.raf = requestAnimationFrame(frame);
   };
   T.raf = requestAnimationFrame(frame);
