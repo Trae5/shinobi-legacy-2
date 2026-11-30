@@ -1,6 +1,16 @@
 {
-  "version": "v1.168.1",
+  "version": "v1.169.0",
   "entries": [
+    {
+      "v": "v1.169.0",
+      "date": "Nov 30, 2026",
+      "items": [
+        "New clan bosses: Varek, Lord of the Hollow Gate (Shadow Monarch path), Shuraen the Ancestral Warlord, the Vermilion Regent (after the Azure Sovereign) and Seryth the Pale Archon",
+        "New enemies: Crimson Band Ronin, Ember-Tail Skirmisher, Galehilt Drifter, Nightveil Sentinel, Blackcoat Duelist and Rimefang beasts, plus rare elites: Crimson Thornknight, Hellhorn Brute and Graveseam Hulk",
+        "Rare legendary beast: Elder Rimefang, the Frozen Maw, can appear in the far north at night",
+        "Boss drops: each boss can drop its own armor or weapon (Hollowgate Coat, Hollowfang Twin Daggers, Ashen Warlord Armor, Ashenbrand, Vermilion Regent Suit, Vermilion Demon Coat, Pale Archon Plate, Azure Sovereign Coat, Thornknight Plate), plus the Solmourn Crescent and Hollowhorn Edge"
+      ]
+    },
     {
       "v": "v1.168.1",
       "date": "Nov 30, 2026",
