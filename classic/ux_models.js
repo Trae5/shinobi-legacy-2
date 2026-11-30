@@ -158,7 +158,7 @@ export function buildMask(look, d) {
 
 /* ---------------------------------------------------------------- cloaks and coats */
 // pattern colour at (s, v): s = arc distance from the back centre (world units), v = 0 top .. 1 hem
-function patCol(L, s, v, u) {
+export function patCol(L, s, v, u) {
   const c1 = hexN(L.c1), c2 = hexN(L.c2), c3 = hexN(L.c3 != null ? L.c3 : mix(L.c2, 0xffffff, 0.35)), fold = frac(u * (L.folds || 9)) < 0.5 ? 1 : 0.9;
   const base = shade(c1, fold), as = Math.abs(s), edge = u < 0.035 || u > 0.965;
   if (edge && L.trim !== false) return L.trimCol != null ? hexN(L.trimCol) : c2;

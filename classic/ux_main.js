@@ -11,6 +11,7 @@
    and nothing shows in the Soul Society world (body.bwOn). */
 import { ctxOf, hexN, mix, lowFx, piece } from "./ux_geo.js?v=up75";
 import * as M from "./ux_models.js?v=up75";
+import * as FIT from "./ux_fit.js?v=up83";
 import { SWORDS, ITEMS as UX_ITEMS } from "./ux_items.js?v=up75";
 
 const W = typeof window !== "undefined" ? window : globalThis;
@@ -42,6 +43,7 @@ const T3 = () => { const c = ctxOf(); return c && c.T3; };
 function group(T, parent, x = 0, y = 0, z = 0) { const g = new T.Group(); g.userData.cos = 1; g.position.set(x, y, z); parent.add(g); return g; }
 // put a cloak (yoke + swaying skirt + sleeves) on a model; returns a handle with remove()
 export function wearCloak(model, look, d, opt = {}) {
+  if (!opt.old) { try { const h = FIT.fitCloak(model, look, opt); if (h) return h; } catch (x) { FIT.report(x); } }
   const T = T3(), P = model.parts || {}; if (!T || !P.torso) return null; const c = M.buildCloak(look, d); if (!c) return null;
   const root = group(T, P.torso), objs = [root]; root.name = opt.name || "uxCloak";
   if (c.yoke) root.add(c.yoke);
@@ -64,7 +66,8 @@ export function wearHair(model, style, mat, d) {
   const T = T3(), P = model.parts || {}; if (!T || !P.head) return null; const H = M.buildHair(style, mat, d); if (!H) return null;
   const out = [H.main]; P.head.add(H.main);
   if (H.tail) { const piv = group(T, P.head, 0, style === "braid" ? 0.05 : 0.12, style === "braid" ? -0.27 : -0.05); piv.add(H.tail); out.push(piv); addSway(model, piv, { owner: piv, base: 0.12, amp: 0.7, f: 4, w: 0.06 }); }
-  return { objs: out, remove() { for (const o of out) o.parent && o.parent.remove(o); } };
+  let unwarp = null; try { unwarp = FIT.warpHair(model, out); } catch (x) { FIT.report(x); }
+  return { objs: out, remove() { for (const o of out) o.parent && o.parent.remove(o); try { unwarp && unwarp(); } catch (x) {} } };
 }
 // a kunai look on the model's kunai holder (hides whatever was there); returns undo
 export function wearKunai(model, look) {
@@ -76,7 +79,7 @@ export function wearKunai(model, look) {
 export function charHook(n, e, inner) {
   n = n || {}; const app = { ...n }, strip = { ...n };
   const myMask = CR_MASK.has(n.mask) && !(e && e.mask), myCloak = CR_CLOAK.has(n.cloak), myHair = CR_HAIR.has(n.hairstyle) && M.HAIR[n.hairstyle].creator;
-  if (myMask) strip.mask = "none"; if (myCloak) strip.cloak = "none"; if (myHair) strip.hairstyle = "short"; if (CR_ACC.has(n.acc)) strip.acc = "none";
+  if (myMask) strip.mask = "none"; if (myCloak) strip.cloak = "none"; if (myHair) strip.hairstyle = (n.style || "blocky") === "blocky" ? "none" : "short"; if (CR_ACC.has(n.acc)) strip.acc = "none";
   const model = inner(strip, e || {}); if (!model || !model.root) return model;
   try { decorate(model, app, e || {}); } catch (x) { if (W.SL_DEBUG) console.warn("ux75 decorate", x); }
   return model;
@@ -84,20 +87,25 @@ export function charHook(n, e, inner) {
 function decorate(model, n, e) {
   const ctx = ctxOf(), T = ctx && ctx.T3, P = model.parts || {}; if (!T) return;
   const style = (e.npc ? "blocky" : n.style) || "blocky", d = M.dimsOf({ ...n, style }, model), U = (model.root.userData.ux75 = { d });
-  if (CR_MASK.has(n.mask) && !e.mask && P.head) { const g = M.buildMask({ ...M.MASKS[n.mask], rogue: !!n.rogue }, d); if (g) { P.head.add(g); U.mask = g; } }
+  /* up83: the creator mask is fitted at the end (after the hair) */
   if (e.mask && P.head) { /* NPC forced cloth mask: left to the base game */ }
   const ck = CR_CLOAK.has(n.cloak) ? n.cloak : null;
-  if (ck) { U.cloak = wearCloak(model, ck, d); if (P.cloak) P.cloak.visible = false; }
+  if (ck) { U.cloak = FIT.tagCloak(model, wearCloak(model, ck, d, { app: n })); if (P.cloak) P.cloak.visible = false; }
   if (CR_HAIR.has(n.hairstyle) && M.HAIR[n.hairstyle].creator && ctx.toon) U.hair = wearHair(model, n.hairstyle, ctx.toon(n.hair != null ? n.hair : 0x222222), d);
   if (CR_ACC.has(n.acc)) U.acc = wearAcc(model, M.buildAcc({ kind: n.acc, c1: n.acc === "wraps" ? 0xe8e0d0 : 0x3a2a20, c2: 0x9aa0a8 }, d));
   if (P.kunai) U.kunaiUndo = wearKunai(model, {});
+  try { if (!U.hair) U.snug = FIT.snugBaseHair(model, { app: n });
+    if (CR_MASK.has(n.mask) && !e.mask && P.head) { const mh = FIT.fitMask(model, { ...M.MASKS[n.mask], rogue: !!n.rogue }, { app: n }); if (mh) { U.maskH = mh; U.mask = mh.root; } }
+    FIT.refitBands(model);
+    FIT.setRedo(model, () => { try { U.cloak && U.cloak.remove(); U.maskH && U.maskH.remove(); U.hair && U.hair.remove(); U.snug && U.snug(); U.acc && U.acc.remove(); U.kunaiUndo && U.kunaiUndo(); } catch (x) {} FIT.cacheClear(); decorate(model, n, e); });
+  } catch (x) { FIT.report(x); }
 }
 // sage cloak + mode coats (game.js g4 calls this first; returning null falls back to the old boxes)
 export function coatHook(model, kind) {
   if (!model || !model.parts || !M.COATS[kind]) return null;
   const u = model.root.userData || {}, d = (u.ux75 && u.ux75.d) || M.dimsOf(u.g3ap || {}, model);
   const h = wearCloak(model, M.COATS[kind], d, { name: kind === "sage" ? "sageCoat" : "formCoat" }); if (!h) return null;
-  h.root.userData.kind = kind; return h.objs;
+  h.root.userData.kind = kind; return h.ret || h.objs;
 }
 
 /* ================================================================ shop items (cos.js delegates here) */
@@ -108,15 +116,15 @@ export function cosBuild(it, L, K) {
   const hide = (o) => { if (o && o.visible !== false) { o.visible = false; H.undo.push(() => { o.visible = true; }); } };
   const own = (objs) => H.undo.push(() => { for (const o of objs) o && o.parent && o.parent.remove(o); });
   switch (it.type) {
-    case "mask": { if (!P.head) return false; hide(U.mask); const g = M.buildMask(L, d); if (!g) return false; P.head.add(g); own([g]);
+    case "mask": { if (!P.head) return false; const mh = FIT.fitMask(model, L, { app }); if (mh) { H.undo.push(() => mh.remove()); return true; } hide(U.mask); const g = M.buildMask(L, d); if (!g) return false; P.head.add(g); own([g]);
       // base-game masks are baked into the head: cover only (shop masks are full shells or lower-face wraps)
       return true; }
-    case "cloak": { hide(P.cloak); if (U.cloak) for (const o of U.cloak.objs) hide(o); const h = wearCloak(model, L, d); if (!h) return false; own(h.objs); return true; }
+    case "cloak": { hide(P.cloak); if (U.cloak) for (const o of U.cloak.objs) hide(o); const h = FIT.tagCloak(model, wearCloak(model, L, d, { app })); if (!h) return false; H.undo.push(() => h.remove ? h.remove() : null); own(h.objs); return true; }
     case "hair": { if (!MY_HAIR_SHOP.has(L.style)) return false; const toon = K.ctx && K.ctx.toon, hairM = app.hair != null && toon ? toon(app.hair) : null;
       if (P.head) P.head.traverse((o) => { if (o.isMesh && !o.userData.cos && hairM && o.material === hairM) hide(o); }); hide(P.hairTail); hide(P.hairPhys); if (U.hair) for (const o of U.hair.objs) hide(o);
       const h = wearHair(model, L.style, hairM || (toon ? toon(0x2a2a30) : null), d); if (!h) return false; own(h.objs); return true; }
     case "acc": { if (!["hoops", "longscarf", "toolbelt", "oyoroi"].includes(L.kind)) return false; const h = wearAcc(model, M.buildAcc(L, d)); own(h.objs); return true; }
-    case "headband": { if (L.style !== "ux") return false; const h = wearAcc(model, M.buildHeadband({ ...L, style: L.kind }, d)); own(h.objs); return true; }
+    case "headband": { const hb = FIT.fitHeadband(model, L.style === "ux" ? L : { ...L, kind: "plain" }); if (hb) { H.undo.push(() => hb.remove()); return true; } if (L.style !== "ux") return false; const h = wearAcc(model, M.buildHeadband({ ...L, style: L.kind }, d)); own(h.objs); return true; }
     case "wskin": { const u = wearKunai(model, L); if (!u) return false; H.undo.push(u); return true; }
     case "sword": { // shop preview: the real eqm model, sheathed on the hip
       const id = L.sword || it.id; try { const G = W.SLgear; if (G && G.eqm) G.eqm().then((E) => { if (H.disposed || !E.has(id)) return; E.attach(model, { id, slot: "weapon", eqm: 1 }, id); H.undo.push(() => { try { E.detach(model, id); } catch (e) {} }); }).catch(() => {}); } catch (e) {}
@@ -275,7 +283,7 @@ function onKey(e) {
 let booted = false, last = 0;
 export function boot() {
   if (booted) return; booted = true;
-  W.__ux75char = charHook; W.__ux75coat = coatHook; W.__ux75 = { VERSION, CK, toggle, openPicker, setColour, colourOf, cosBuild, M };
+  W.__ux75char = charHook; W.__ux75coat = coatHook; W.__ux83 = FIT; try { FIT.bootTransform(); } catch (x) {} W.__ux75 = { VERSION, CK, toggle, openPicker, setColour, colourOf, cosBuild, M };
   loadCat();
   if (W.addEventListener) W.addEventListener("keydown", onKey);
   const ecoT = () => { const E = W.SLEco; if (E && E.ECO && E.ECO.TYPE_NAME && !E.ECO.TYPE_NAME.sword) E.ECO.TYPE_NAME.sword = "Sword"; };
