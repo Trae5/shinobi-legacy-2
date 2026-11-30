@@ -13,6 +13,7 @@ import { ctxOf, hexN, mix, lowFx, piece } from "./ux_geo.js?v=up75";
 import * as M from "./ux_models.js?v=up99";
 import * as X99 from "./ux99.js?v=up99c";
 import * as X99C from "./ux99c.js?v=up99c";
+import * as X107 from "./ux107.js?v=up107";
 import * as FIT from "./ux_fit.js?v=up99c";
 import { SWORDS, ITEMS as UX_ITEMS } from "./ux_items.js?v=up75";
 
@@ -117,6 +118,7 @@ export function cosBuild(it, L, K) {
   const { model, H, app } = K, P = model.parts || {}, U = model.root.userData.ux75 || {}, d = U.d || M.dimsOf(app, model);
   const hide = (o) => { if (o && o.visible !== false) { o.visible = false; H.undo.push(() => { o.visible = true; }); } };
   const own = (objs) => H.undo.push(() => { for (const o of objs) o && o.parent && o.parent.remove(o); });
+  { const x = X107.cosBuild(it, L, K, { d, hide, own, U, wearCloak, wearAcc, FIT, app }); if (x != null) return x; }   // up107 boss gear
   { const x = X99C.cosBuild(it, L, K, { d, hide, own, U, wearCloak, wearAcc, FIT, app }); if (x != null) return x; }   // up99c
   { const x = X99.cosBuild(it, L, K, { d, hide, own, U, wearCloak: (m, l, dd, o) => FIT.tagCloak(m, wearCloak(m, l, dd, o)), wearAcc }); if (x != null) return x; }   // up99
   switch (it.type) {
@@ -158,7 +160,7 @@ export function chakraColours(cat) {
   return L;
 }
 const catalogItems = () => { try { return (W.SLEco && W.SLEco.catalog && W.SLEco.catalog().items) || null; } catch (e) { return null; } };
-let CAT = null; async function loadCat() { if (CAT) return CAT; try { const m = await import("./catalog.js?v=up99c"); CAT = m.CATALOG.items; } catch (e) { CAT = UX_ITEMS; } return CAT; }
+let CAT = null; async function loadCat() { if (CAT) return CAT; try { const m = await import("./catalog.js?v=up107"); CAT = m.CATALOG.items; } catch (e) { CAT = UX_ITEMS; } return CAT; }
 export const CK = { on: false, ck: "", key: "BracketRight", t: 0, h: null, model: null, remote: new Map() };
 export function pickable(id, owned) { return !id || !!(owned && owned(id)); }
 export function setColour(p, id, owned) { if (!pickable(id, owned)) return false; p.ux75 = p.ux75 && typeof p.ux75 === "object" ? p.ux75 : {}; p.ux75.ck = id || ""; CK.ck = id || ""; if (CK.h) CK.h.recolour(colourOf(id)); return true; }

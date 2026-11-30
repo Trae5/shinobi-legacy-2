@@ -1070,6 +1070,8 @@ export const REG = {
   dw_gravehook: { rarity: "legendary", sheath: "twinX", reach: [-2.6, .55, -1.2], hand: .5, twin: 1 },
 };
 export const has = id => !!REG[id];
+// up107: runtime weapons from other modules (builder in the B(lod) shape, its REG entry, extra swatches)
+export function ext(id, build, reg, pal){ if(B[id] && !(REG[id] && REG[id].ext)) return false; B[id] = build; REG[id] = Object.assign({ ext: 1 }, reg); if(pal) for(const k in pal) if(!PAL[k]) PAL[k] = pal[k]; if(!IDS.includes(id)) IDS.push(id); return true; }
 export const BUDGET = { common: [600, 250, 2], uncommon: [900, 350, 2], rare: [1200, 500, 3], epic: [1800, 700, 3], legendary: [2600, 1000, 4], mythical: [3500, 1300, 4], secret: [3500, 1300, 4] };
 
 /* ------------------------------------------------------------ cache + GC */

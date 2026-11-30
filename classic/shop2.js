@@ -10,10 +10,10 @@
      so owner.js is untouched).
    No game.js edits: the STORE click is taken in the capture phase, the subtitle is rewritten by a MutationObserver. */
 import { ECO } from "./shop_core.js?v=up75";
-import { CATALOG } from "./catalog.js?v=up99c";
-import * as E from "./tokens.js?v=up99c";
-import * as COS from "./cos.js?v=up99c";
-import * as AR from "./archives.js?v=up99c";
+import { CATALOG } from "./catalog.js?v=up107";
+import * as E from "./tokens.js?v=up107";
+import * as COS from "./cos.js?v=up107";
+import * as AR from "./archives.js?v=up107";
 export const VERSION = "shop70.1";
 const W = typeof window !== "undefined" ? window : globalThis;
 const D = () => W.document;
@@ -114,7 +114,7 @@ function viewCollection(body) {
     const inShop = r.ids.includes(it.id), have = own[it.id] > 0, slot = ECO.SLOT_OF[it.type];
     return h("div", { class: "stCol r-" + it.rarity + (have ? "" : " missing") },
       h("div", { class: "stArt sm", html: art(it) }),
-      h("div", { class: "stColT" }, h("b", {}, it.name), h("small", {}, ECO.RAR_NAME[it.rarity] + " · " + (ECO.TYPE_NAME[it.type] || it.type) + (have && it.stack ? " · ×" + own[it.id] : "") + (!have ? (inShop ? " · in the shop now" : " · not in the shop today") : ""))),
+      h("div", { class: "stColT" }, h("b", {}, it.name), h("small", {}, ECO.RAR_NAME[it.rarity] + " · " + (ECO.TYPE_NAME[it.type] || it.type) + (have && it.stack ? " · ×" + own[it.id] : "") + (!have ? (inShop ? " · in the shop now" : it.rot === "drop" ? " · boss drop" + (it.drop ? ": " + it.drop : "") : " · not in the shop today") : ""))),
       h("div", { class: "stColB" },
         have && slot ? h("button", { class: "stBtnS" + (isEq(it) ? " on" : ""), onclick: () => toggleEquip(it) }, isEq(it) ? "Unequip" : "Equip") : null,
         have && ECO.USABLE[it.type] ? h("button", { class: "stBtnS", onclick: () => useLook(it.id) }, "Use") : null,

@@ -10,7 +10,7 @@
    window.SLEco is the API the shop UI (shop2.js) and the looks layer (cos.js) use.
    localStorage keys: sl_eco_w (device wallet id + secret), sl_eco_view (last wallet seen). Save field: profile.eco.ack (applied purchases). */
 import { ECO } from "./shop_core.js?v=up75";
-import { CATALOG } from "./catalog.js?v=up99c";
+import { CATALOG } from "./catalog.js?v=up107";
 export const VERSION = "eco70.1";
 const W = typeof window !== "undefined" ? window : globalThis;
 const LS_W = "sl_eco_w", LS_V = "sl_eco_view";
@@ -65,6 +65,8 @@ function take(r) {
 }
 async function call(op, extra) { const c = await creds(); if (!c) { S.online = false; S.err = "No connection to the game server"; emit(); return { s: 0, j: { error: S.err } }; } const t = ownerTok(); return take(await post(op, { ...c, ...(t ? { ownerTok: t } : {}), ...(extra || {}) })); }
 export function refresh(withProf = true) { const p = withProf ? prof() : null; return call("state", p ? { prof: p } : {}); }
+// up107: the boss gear drop report (boss107.js). Only this op; the server rolls and grants.
+export function op(name, extra) { return name === "bdrop" ? call(name, extra || {}) : Promise.resolve({ s: 400, j: { error: "Unknown op" } }); }
 export async function claim(kind, id) { const r = await call("claim", { kind, id: String(id), idem: rid() }); return r; }
 const pendBuy = new Map();
 export async function buy(id, price, preview) {
@@ -228,7 +230,7 @@ export function reloadPush(m) {
 }
 export function boot() {
   if (W.SLEco && W.SLEco.VERSION) return W.SLEco;
-  const api = { VERSION, S, now, on, refresh, claim, buy, buyPack, packsOwned, drops, packItemsOwned, syncMythic, equip, use, owned, count, equipped, rotation, item, ov, catalog, shopLive, rewardsLive, isOwner, prof, flush, applyStatus, reloadPush, ECO };
+  const api = { VERSION, S, now, on, refresh, claim, op, buy, buyPack, packsOwned, drops, packItemsOwned, syncMythic, equip, use, owned, count, equipped, rotation, item, ov, catalog, shopLive, rewardsLive, isOwner, prof, flush, applyStatus, reloadPush, ECO };
   W.SLEco = api;
   const prev = W.__slReloadPush; W.__slReloadPush = (m) => { try { prev && prev(m); } catch (e) {} reloadPush(m); };
   const tryHook = () => { if (!hook()) setTimeout(tryHook, 2000); }; tryHook();

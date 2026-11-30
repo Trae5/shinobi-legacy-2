@@ -437,7 +437,7 @@ export function setLibs(ux, bx) { if (ux) S.ux = ux; if (bx) S.bx = bx; }
 export const api = { VER, CFG, get meditating() { return !!S.med; }, get awakening() { return !!S.aw; }, skip: trySkip, stats: S.stats };
 export function boot() {
   if (S.booted) return; S.booted = true; hooks();
-  try { import(new URL("./ux_main.js?v=up99c", import.meta.url).href).then((m) => { S.ux = m; }).catch(() => {}); } catch (e) {}
+  try { import(new URL("./ux_main.js?v=up107", import.meta.url).href).then((m) => { S.ux = m; }).catch(() => {}); } catch (e) {}
   try { import(new URL("./beast.js?v=up76", import.meta.url).href).then((m) => { S.bx = m; }).catch(() => {}); } catch (e) {}
   try { W.addEventListener && W.addEventListener("keydown", onKey, true); } catch (e) {}
 }
