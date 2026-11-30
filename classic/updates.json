@@ -1,6 +1,15 @@
 {
-  "version": "v1.161.1",
+  "version": "v1.162.0",
   "entries": [
+    {
+      "v": "v1.162.0",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Jutsu VFX: every jutsu now has real effects: a charge-up in your hands, a glowing core with trails and particles while it travels, and a flash, shockwave and ground marks on impact",
+        "Jutsu VFX: each element has its own look (fire, lightning, water, wind, earth, shadow, void and more), tinted with your chakra colour, and other players' jutsu look the same",
+        "Jutsu VFX: effects scale down on phones and Low graphics. Turn them off with localStorage.slJfx = \"0\" if needed"
+      ]
+    },
     {
       "v": "v1.161.1",
       "date": "Nov 30, 2026",
