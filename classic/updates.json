@@ -1,6 +1,20 @@
 {
-  "version": "v1.159.2",
+  "version": "v1.160.0",
   "entries": [
+    {
+      "v": "v1.160.0",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Skill Tree: replaces the old stat points. Press C to open it: Taijutsu, Ninjutsu, Shinobi and Jutsu Ranks trees, each with a capstone",
+        "Skill Points: your old stat points were converted automatically, so your character keeps the same power, plus one free respec",
+        "Six Paths Chakra: the orbs no longer attack on their own. They now guard you, blocking hits from the front and sides, then recharge",
+        "Animations: jumps now have a launch stretch, a tuck at the top and legs reaching for the ground on landing (New movement style)",
+        "Sword attacks: your body now drives forward into each cut and thrust, with a wind-up before heavy attacks",
+        "Combat: stronger hit-pause when your attacks land, extra on crits",
+        "Fixed jutsu icons sometimes not showing until you reloaded the game",
+        "Fixed cooldown numbers overlapping the chakra cost on Shift slots, and the training dummy showing Reset twice"
+      ]
+    },
     {
       "v": "v1.159.2",
       "date": "Nov 30, 2026",
