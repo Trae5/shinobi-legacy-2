@@ -10,8 +10,10 @@
    Everything is additive: profile.ux75 = { ck: <colour id>, key: <code> }. Nothing here changes stats or damage,
    and nothing shows in the Soul Society world (body.bwOn). */
 import { ctxOf, hexN, mix, lowFx, piece } from "./ux_geo.js?v=up75";
-import * as M from "./ux_models.js?v=up75";
-import * as FIT from "./ux_fit.js?v=up83";
+import * as M from "./ux_models.js?v=up99";
+import * as X99 from "./ux99.js?v=up99c";
+import * as X99C from "./ux99c.js?v=up99c";
+import * as FIT from "./ux_fit.js?v=up99c";
 import { SWORDS, ITEMS as UX_ITEMS } from "./ux_items.js?v=up75";
 
 const W = typeof window !== "undefined" ? window : globalThis;
@@ -115,6 +117,8 @@ export function cosBuild(it, L, K) {
   const { model, H, app } = K, P = model.parts || {}, U = model.root.userData.ux75 || {}, d = U.d || M.dimsOf(app, model);
   const hide = (o) => { if (o && o.visible !== false) { o.visible = false; H.undo.push(() => { o.visible = true; }); } };
   const own = (objs) => H.undo.push(() => { for (const o of objs) o && o.parent && o.parent.remove(o); });
+  { const x = X99C.cosBuild(it, L, K, { d, hide, own, U, wearCloak, wearAcc, FIT, app }); if (x != null) return x; }   // up99c
+  { const x = X99.cosBuild(it, L, K, { d, hide, own, U, wearCloak: (m, l, dd, o) => FIT.tagCloak(m, wearCloak(m, l, dd, o)), wearAcc }); if (x != null) return x; }   // up99
   switch (it.type) {
     case "mask": { if (!P.head) return false; const mh = FIT.fitMask(model, L, { app }); if (mh) { H.undo.push(() => mh.remove()); return true; } hide(U.mask); const g = M.buildMask(L, d); if (!g) return false; P.head.add(g); own([g]);
       // base-game masks are baked into the head: cover only (shop masks are full shells or lower-face wraps)
@@ -136,14 +140,14 @@ export function cosBuild(it, L, K) {
 /* ================================================================ swords: game items + inventory */
 const RAR_GAME = { common: "common", uncommon: "uncommon", rare: "rare", epic: "epic", legendary: "legendary" };
 export function swordItem(ITEMS, id) {
-  const base = ITEMS && (ITEMS.g3_katana || ITEMS.g3_short), s = SWORDS[id]; if (!base || !s) return null;
+  const base = ITEMS && (ITEMS.g3_katana || ITEMS.g3_short), s = SWORDS[id] || X99.SWORDS99[id]; if (!base || !s) return null;
   const o = { ...base, id, name: s.name, rarity: RAR_GAME[s.rarity] || "rare", price: 0, sell: 0, icon: s.icon, desc: s.desc, bonus: { ...s.bonus }, ux75: 1 };
   if (s.crit) o.crit = s.crit; else delete o.crit; delete o.g3; return o;
 }
-export function registerSwords(ctx) { const I = ctx && ctx.ITEMS; if (!I || !(I.g3_katana || I.g3_short)) return false; for (const id in SWORDS) if (!I[id] || !I[id].ux75) { const o = swordItem(I, id); if (o) I[id] = o; } return true; }
+export function registerSwords(ctx) { const I = ctx && ctx.ITEMS; if (!I || !(I.g3_katana || I.g3_short)) return false; for (const id in X99.allSwords()) if (!I[id] || !I[id].ux75) { const o = swordItem(I, id); if (o) I[id] = o; } return true; }
 export function syncSwords(p, eco) {
   if (!p || !eco || !eco.owned) return 0; p.inventory = p.inventory || {}; const ux = (p.ux75 = p.ux75 && typeof p.ux75 === "object" ? p.ux75 : {}); ux.sw = ux.sw && typeof ux.sw === "object" ? ux.sw : {}; let n = 0;
-  for (const id in SWORDS) if (eco.owned(id) && !ux.sw[id]) { if (!(p.inventory[id] > 0) && (p.equipment || {}).weapon !== id) p.inventory[id] = 1; ux.sw[id] = 1; n++; }
+  for (const id in X99.allSwords()) if (eco.owned(id) && !ux.sw[id]) { if (!(p.inventory[id] > 0) && (p.equipment || {}).weapon !== id) p.inventory[id] = 1; ux.sw[id] = 1; n++; }
   return n;
 }
 
@@ -154,7 +158,7 @@ export function chakraColours(cat) {
   return L;
 }
 const catalogItems = () => { try { return (W.SLEco && W.SLEco.catalog && W.SLEco.catalog().items) || null; } catch (e) { return null; } };
-let CAT = null; async function loadCat() { if (CAT) return CAT; try { const m = await import("./catalog.js?v=up75"); CAT = m.CATALOG.items; } catch (e) { CAT = UX_ITEMS; } return CAT; }
+let CAT = null; async function loadCat() { if (CAT) return CAT; try { const m = await import("./catalog.js?v=up99c"); CAT = m.CATALOG.items; } catch (e) { CAT = UX_ITEMS; } return CAT; }
 export const CK = { on: false, ck: "", key: "BracketRight", t: 0, h: null, model: null, remote: new Map() };
 export function pickable(id, owned) { return !id || !!(owned && owned(id)); }
 export function setColour(p, id, owned) { if (!pickable(id, owned)) return false; p.ux75 = p.ux75 && typeof p.ux75 === "object" ? p.ux75 : {}; p.ux75.ck = id || ""; CK.ck = id || ""; if (CK.h) CK.h.recolour(colourOf(id)); return true; }

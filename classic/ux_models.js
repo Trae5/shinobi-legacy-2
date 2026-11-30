@@ -8,6 +8,7 @@ const PI = Math.PI, frac = (x) => x - Math.floor(x), clamp = (x, a, b) => Math.m
 const lowK = () => (lowFx() ? 1 : 0);
 
 /* ---------------------------------------------------------------- body dims */
+export const PATX = {}, XTRA = {};   // up99: extra cloak patterns / extra pieces keyed by look
 const BUILD = { slim: [0.86, 0.9, 0.86], broad: [1.14, 1.08, 1.12], heavy: [1.22, 1.3, 1.2] };
 export function dimsOf(app = {}, model = null) {
   const blocky = app.style === "blocky", fem = app.body === "female", r = BUILD[app.build] || [1, 1, 1];
@@ -181,6 +182,7 @@ export function patCol(L, s, v, u) {
     case "rings": { if (v > 0.68) { const a = Math.hypot(frac(s / 0.12) - 0.5, (frac((v - 0.68) / 0.13) - 0.5) * 0.9); return a < 0.3 && a > 0.2 ? c2 : base; } return base; }
     case "tongues": { const h = 0.08 + 0.1 * Math.pow(0.5 + 0.5 * Math.cos(s * 26), 3); return v > 1 - h ? c2 : base; }
   }
+  if (PATX[L.pat]) return PATX[L.pat](L, s, v, u, base, c1, c2, c3);
   return base;
 }
 
@@ -206,12 +208,12 @@ export function buildCloak(look, d, opt = {}) {
   const L = typeof look === "string" ? (CLOAKS[look] || COATS[look]) : look; if (!L) return null;
   const lo = lowK(), len = 0.98 * (L.len || 1), robe = !!L.robe, A = robe ? PI * 0.97 : PI * 0.8;
   const rx0 = d.tw / 2 + 0.07, rz0 = d.td / 2 + 0.065, flare = L.flare != null ? L.flare : (robe ? 0.13 : 0.16), top = d.top;
-  const pivY = top - 0.1, key = "cloak|" + JSON.stringify([L.c1, L.c2, L.c3, L.pat, L.len, L.collar, L.robe, L.layer, L.trimCol, L.glowTrim, L.collarRing, L.trim]) + "|" + d.key + lo;
+  const pivY = top - 0.1, key = "cloak|" + JSON.stringify([L.c1, L.c2, L.c3, L.pat, L.len, L.collar, L.robe, L.layer, L.trimCol, L.glowTrim, L.collarRing, L.trim, L.x99, L.lining, L.strap]) + "|" + d.key + lo;
   const nu = lo ? 16 : 34, nv = lo ? 7 : 16, glowT = L.glowTrim != null ? "g:" + hexN(L.glowTrim).toString(16).padStart(6, "0") : null;
   const arc = (u, rx, rz) => { const a = (u - 0.5) * 2 * A; return [Math.sin(a) * rx, Math.cos(a) * -rz, a]; };
   const yoke = piece(key + "|y", (b) => {
     // shoulders: neck ring down to the shoulder line, layered over the top of the skirt
-    const N = lo ? 14 : 22, back = shade(hexN(L.c1), 0.6);
+    const N = lo ? 14 : 22, back = L.lining != null ? hexN(L.lining) : shade(hexN(L.c1), 0.6);
     sheet(b, (u, v) => (u < 0.035 || u > 0.965) ? hexN(L.trimCol != null ? L.trimCol : L.c2) : shade(hexN(L.c1), 0.97 - v * 0.05), N, 3, (u, v) => {
       const rx = 0.15 + (rx0 + 0.015 - 0.15) * Math.sin(v * PI / 2), rz = 0.13 + (rz0 + 0.012 - 0.13) * Math.sin(v * PI / 2), [x, z] = arc(u, rx, rz);
       return [x, top + 0.08 - v * 0.2, z]; }, back);
@@ -233,9 +235,10 @@ export function buildCloak(look, d, opt = {}) {
       ell(b, i % 2 ? hexN(L.c3) : shade(hexN(L.c3), 0.85), [Math.sin(a) * r, top + 0.07 + (i % 3) * 0.01, Math.cos(a) * -r * 0.9], [0.06, 0.05, 0.055], 6, 4); } }
     if (L.clasp != null) { for (const s of [-1, 1]) ell(b, hexN(L.clasp), [s * 0.08, top + 0.05, 0.14], [0.022, 0.022, 0.014], 6, 4); tube(b, hexN(L.clasp), [[-0.08, top + 0.05, 0.15], [0, top + 0.02, 0.165], [0.08, top + 0.05, 0.15]], 0.007, 4); }
     if (L.collarRing != null) tube(b, hexN(L.collarRing), ring(0, top + 0.07, 0, 0.17, 0.16, lo ? 10 : 16).concat([[0, top + 0.07, 0.16]]), 0.028, 5, false, false);
+    if (L.x99 && XTRA.yoke) XTRA.yoke(b, L, d, { rx0, rz0, top, A, lo });
   }, { cloth: true });
   const skirt = piece(key + "|s", (b) => {
-    const back = shade(hexN(L.c1), 0.55), folds = L.folds || 9;
+    const back = L.lining != null ? hexN(L.lining) : shade(hexN(L.c1), 0.55), folds = L.folds || 9;
     sheet(b, (u, v) => { const [x, z, a] = arc(u, rx0, rz0); return patCol(L, a * (rx0 + rz0) / 2, v, u); }, nu, nv, (u, v) => {
       const k = 1 + 0.035 * Math.sin(u * PI * 2 * folds) * (0.3 + v), rx = (rx0 + flare * v * v * 0.9 + flare * v * 0.3) * k, rz = (rz0 + flare * 0.75 * v) * k, [x, z] = arc(u, rx, rz);
       const hem = v > 0.98 ? 0.015 * Math.sin(u * PI * 2 * folds * 0.5) : 0;
@@ -245,12 +248,14 @@ export function buildCloak(look, d, opt = {}) {
       tube(b, glowT, H, 0.012, 4, false, false);
       for (const u of [0.01, 0.99]) { const P = []; for (let i = 0; i <= 4; i++) { const v = i / 4, [x, z] = arc(u, (rx0 + flare * v * v * 0.9 + flare * v * 0.3) * 1.02, (rz0 + flare * 0.75 * v) * 1.02); P.push([x, -v * len, z]); } tube(b, glowT, P, 0.01, 4, false, false); }
     }
+    if (L.x99 && XTRA.skirt) XTRA.skirt(b, L, d, { rx0, rz0, flare, len, folds, A, lo });
   }, { cloth: true });
   let sleeve = null;
   if (L.sleeves) sleeve = piece(key + "|sl", (b) => { // wide open sleeve (hangs from the shoulder)
     const n = lo ? 7 : 10, prof = [[0.095, 0.04], [0.11, -0.12], [0.135, -0.3], [0.15, L.len < 0.8 ? -0.36 : -0.44]];
     loft(b, (i, j) => i >= prof.length - 2 ? hexN(L.c2) : shade(hexN(L.c1), j % 2 ? 1 : 0.92), prof.map(([r, y]) => ring(0, y, 0, r, r * 1.05, n)), false, false);
-    loft(b, shade(hexN(L.c1), 0.55), prof.map(([r, y]) => ring(0, y, 0, r * 0.97, r * 1.02, n)).reverse(), false, false);
+    if (L.x99 && XTRA.sleeve) XTRA.sleeve(b, L, prof, n);
+    loft(b, L.lining != null ? hexN(L.lining) : shade(hexN(L.c1), 0.55), prof.map(([r, y]) => ring(0, y, 0, r * 0.97, r * 1.02, n)).reverse(), false, false);
     if (glowT) tube(b, glowT, ring(0, prof[3][1] + 0.01, 0, 0.152, 0.158, n).concat([[0, prof[3][1] + 0.01, 0.158]]), 0.01, 4, false, false);
   }, { cloth: true });
   return { yoke, skirt, sleeve, pivY, len };

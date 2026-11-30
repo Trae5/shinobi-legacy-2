@@ -16,7 +16,7 @@
    Works with the game's trimmed THREE kit (no Box3 / Matrix4 / Raycaster): all maths is done here on plain arrays.
    Everything is visual; nothing here touches saves, stats or the network. */
 import { GB, piece, hexN, mix, shade, loft, ring, tube, box, ell, sheet, poly, prism, lowFx, ctxOf, material } from "./ux_geo.js?v=up75";
-import * as M from "./ux_models.js?v=up75";
+import * as M from "./ux_models.js?v=up99";
 
 const W = typeof window !== "undefined" ? window : globalThis;
 export const VERSION = "up83";
@@ -357,12 +357,21 @@ function yokeSection(Pf, yO, ySplit, neckR, nv) {
 const YOKE_OUT = 0.007;
 export const CLOAK_OPT = { off: 0.016, offSkirt: 0.022, margin: 0.02 };
 // rest shape of a cloak for one measured body: { yoke, skirt, sleeves, info } (arrays in torso / pivot / arm frames)
+// up99c: a vest's neck line stays under a square (blocky) head with room for the idle nod; the runtime yoke starts from these rest points
+function vestChin(F, pos) { const hb = F.head.bb, r = F.rest.head, y0 = r[1] + hb[1] - 0.016, y1 = r[1] + hb[1] + 0.05; let n = 0;
+  for (let i = 0; i < pos.length; i += 3) { const x = pos[i] - r[0], y = pos[i + 1], z = pos[i + 2] - r[2]; if (y > y0 && y < y1 && x > hb[0] - 0.004 && x < hb[3] + 0.004 && z > hb[2] - 0.004 && z < hb[5] + 0.004) { pos[i + 1] = y0; n++; } } return n; }
+// up99c: a vest's hem, L.vest below the waist line, raised while the body below the waist flares out (a skirted
+// outfit, wide hips): the hem never turns into a brim
+function vestHem(F, L, ySplit) { const E = F.torso.noArms, m = (y) => { let s = 0; for (let k = 0; k < 16; k++) s += cylAt(E, (k / 16) * TAU, y); return s / 16; }, w = F.torso.tb[1] + 0.03, r0 = m(w);
+  const want = F.torso.tb[1] - L.vest; let rmin = Infinity, y = ySplit - 0.12; void w; void r0;
+  for (; y > want; y -= 0.005) { const r = m(y); if (r < rmin) rmin = r; else if (r > rmin * 1.06 + 0.006) { y += 0.012; break; } }
+  return Math.max(F.foot + 0.14, Math.min(ySplit - 0.1, y)); }
 export function planCloak(F, L, lo) {
-  const sleeved = !!L.sleeves, robe = !!L.robe, nu = lo ? 18 : 30, nvY = lo ? 4 : 8, nvS = lo ? 7 : 13, off = CLOAK_OPT.off;
+  const sleeved = !!L.sleeves || L.vest != null, robe = !!L.robe, nu = lo ? 18 : 30, nvY = lo ? 4 : 8, nvS = lo ? 7 : 13, off = CLOAK_OPT.off;
   const A = robe ? PI * 1.035 : PI * (L.open != null ? L.open : 0.8), E = sleeved ? F.torso.noArms : F.torso.arms;
   const top = F.torso.top, shTop = Math.max(F.sh.L ? F.sh.L.top : top, F.sh.R ? F.sh.R.top : top), yHead = F.torso.yHead;
   const ySplit = Math.min(top, shTop) - 0.13, yO = ySplit + 0.02, nk = F.torso.neck, nx = nk ? Math.max(0.05, (nk[3] - nk[0]) / 2) : 0.08, nz = nk ? Math.max(0.05, (nk[5] - nk[2]) / 2) : 0.075;
-  const bodyH = Math.max(1.0, top - F.foot), hemY = Math.max(F.foot + 0.14, ySplit - 0.98 * (L.len || 1) * (bodyH / 1.6) * 1.02), flare = L.flare != null ? L.flare : (robe ? 0.1 : 0.14);
+  const bodyH = Math.max(1.0, top - F.foot), hemY = L.vest != null ? vestHem(F, L, ySplit) : Math.max(F.foot + 0.14, ySplit - 0.98 * (L.len || 1) * (bodyH / 1.6) * 1.02), flare = L.flare != null ? L.flare : (robe ? 0.1 : 0.14);
   const cols = []; let rMean = 0;
   for (let j = 0; j <= nu; j++) { const u = j / nu, a = (u - 0.5) * 2 * A, aa = a;
     const neckR = 1 / Math.sqrt((Math.sin(aa) / (nx + 0.016)) ** 2 + (Math.cos(aa) / (nz + 0.016)) ** 2) + 0.004;
@@ -381,8 +390,8 @@ export function planCloak(F, L, lo) {
     cols.push({ a: aa, u, sec: sec.map(([r, y]) => [r + Math.max(0, lap) * 0.6, y]), sk: sk.map(([r, y]) => [r + lap, y]) }); rMean += sec[sec.length - 1][0];
   }
   rMean /= cols.length;
-  const sleeves = []; if (sleeved) for (const s of ["L", "R"]) { const U = F.limb["arm" + s + ".sh"], D = F.limb["arm" + s + ".el"]; if (!U || !D) continue; sleeves.push({ s, U, D }); }
-  return { cols, nu, nvY, nvS, A, ySplit, hemY, top, shTop, yHead, rMean, sleeves, robe, sleeved, lo, flare };
+  const sleeves = []; if (L.sleeves) for (const s of ["L", "R"]) { const U = F.limb["arm" + s + ".sh"], D = F.limb["arm" + s + ".el"]; if (!U || !D) continue; sleeves.push({ s, U, D }); }
+  return { cols, nu, nvY, nvS, A, ySplit, hemY, top, shTop, yHead, rMean, sleeves, robe, sleeved, lo, flare, vest: L.vest != null && !L.sleeves, waist: L.vest != null };
 }
 // build the cloak meshes for one character from a plan
 function cloakMeshes(T, F, L, plan) {
@@ -403,8 +412,8 @@ function cloakMeshes(T, F, L, plan) {
   // collars and the extra layer
   const neckRing = cols.map((c) => c.sec[0]), collar = L.collar || "none", yN = Math.max(...neckRing.map((p) => p[1]));
   const headAt = (a, y) => cylAt(F.torso.headE, a, clamp(y, F.torso.headE.y0, F.torso.headE.y1));
-  if (collar === "high" || collar === "wide") { const h = collar === "wide" ? 0.075 : 0.13, rows = lo ? 3 : 5, G = [];
-    for (let k = 0; k <= rows; k++) { const v = k / rows, R = []; for (const c of cols) { const y = c.sec[0][1] - 0.004 + v * h, base = Math.max(c.sec[0][0] + 0.004, y > plan.yHead - 0.01 ? headAt(c.a, y) + 0.014 : 0);
+  if (collar === "high" || collar === "wide") { const h = L.collarH0 != null ? L.collarH0 : collar === "wide" ? 0.075 : 0.13, rows = lo ? 3 : 5, G = [];
+    for (let k = 0; k <= rows; k++) { const v = k / rows, R = []; for (const c of cols) { const y = Math.min(c.sec[0][1] - 0.004 + v * h, L.collarH0 != null ? (c.sec[0][0] + 0.016 < headAt(c.a, plan.yHead + 0.01) ? plan.yHead - 0.006 : Math.max(c.sec[0][1] + 0.03, plan.yHead + 0.012)) : 1e9), base = Math.max(c.sec[0][0] + 0.004, y > plan.yHead - 0.01 ? headAt(c.a, y) + 0.014 : 0);
       R.push(P3(c.a * (collar === "high" ? 0.86 : 0.9), base + v * (collar === "wide" ? 0.05 : 0.012), y)); } G.push(R); }
     for (let k = 0; k < rows; k++) for (let j = 0; j < nu; j++) { const col = k >= rows - 1 ? (L.c3 != null ? c3 : c2) : (collar === "high" ? c1 : c2); by.q(col, G[k][j], G[k + 1][j], G[k + 1][j + 1], G[k][j + 1]); lq(by, shade(c1, 0.5), G[k][j], G[k][j + 1], G[k + 1][j + 1], G[k + 1][j]); } }
   if (collar === "hood") { const rows = lo ? 4 : 6, G = [];
@@ -446,24 +455,25 @@ function cloakMeshes(T, F, L, plan) {
     for (let k = 0; k <= rowsU; k++) { const y = lerp(U.bb[4] - 0.004, y1, k / rowsU); up.push(ring2(U.cyl, y, off + 0.006 + 0.008 * (k / rowsU))); }
     up.unshift(up[0].map((p) => [p[0] * 0.92, y0, p[2] * 0.92])); // the cap over the arm top
     loft(bu, (i, j) => i < 1 ? shade(c1, 0.96) : shade(c1, j % 2 ? 1 : 0.93), up, true, false); loft(bu, shade(c1, 0.5), up.map((R) => inner(R, 0.003)).reverse(), false, false);
-    const bl = new GB(), dn = [], short = (L.len || 1) < 0.8, yc = short ? lerp(D.bb[4], D.bb[1], 0.45) : D.bb[1] + 0.07, rowsD = lo ? 4 : 7, wide = L.robe ? 0.06 : 0.025;
+    const bl = new GB(), dn = [], short = (L.len || 1) < 0.8, yc = short ? lerp(D.bb[4], D.bb[1], 0.45) : D.bb[1] + 0.07, rowsD = lo ? 4 : 7, wide = L.robe && L.vest == null ? 0.06 : 0.025;
     for (let k = 0; k <= rowsD; k++) { const v = k / rowsD, y = lerp(D.bb[4] + 0.03, yc, v); dn.push(ring2(D.cyl, y, off + 0.012 + wide * v * v, [{ E: U.cyl, dy: elY }])); }   // near the elbow it must clear the upper arm too
     loft(bl, (i, j) => i >= rowsD - 1 ? c2 : shade(c1, j % 2 ? 1 : 0.93), dn, false, false); loft(bl, shade(c1, 0.5), dn.map((R) => inner(R, 0.003)).reverse(), false, false);
     if (glowT) tube(bl, glowT, dn[rowsD].concat([dn[rowsD][0]]), 0.009, 4, false, false);
     sl.push({ s: S.s, up: bake(bu), dn: bake(bl) }); }
+  if (L.x99 && M.XTRA && M.XTRA.fit) { try { M.XTRA.fit({ by, bs, L, plan, cols, nu, nvY, nvS, yokeG, skG, P3, lo, pivY }); } catch (x) { err(x); } }
   const sF = bake(bs), sL = bake(bsL), cat = (a, b2) => { const o = new Float32Array(a.length + b2.length); o.set(a); o.set(b2, a.length); return o; };
   const skirt = { pos: cat(sF.pos, sL.pos), col: cat(sF.col, sL.col), gpos: sF.gpos, gcol: sF.gcol };
   return { yoke: bake(by), skirt, nFront: sF.pos.length / 3, pivY, sleeves: sl };
 }
 const PLANS = new Map();
-function lookKey(L) { return JSON.stringify([L.c1, L.c2, L.c3, L.pat, L.len, L.collar, L.robe, L.layer, L.trimCol, L.glowTrim, L.collarRing, L.trim, L.sleeves, L.clasp, L.flare, L.folds, L.open]); }
+function lookKey(L) { return JSON.stringify([typeof L.x99 === "string" && L.x99.startsWith("c:") ? JSON.stringify(L) : 0, L.vest, L.x99, L.strap, L.c1, L.c2, L.c3, L.pat, L.len, L.collar, L.robe, L.layer, L.trimCol, L.glowTrim, L.collarRing, L.trim, L.sleeves, L.clasp, L.flare, L.folds, L.open]); }
 // put a fitted cloak on a model: returns { root, objs, remove() }
 export function fitCloak(model, look, opt = {}) {
   const ctx = ctxOf(), T = ctx && ctx.T3, P = model.parts || {}; if (!T || !P.torso) return null;
   const L = typeof look === "string" ? (M.CLOAKS[look] || M.COATS[look]) : look; if (!L) return null;
   const F = measure(model, opt.app || {}); if (!F.sh.L || !F.sh.R) return null; const lo = lowFx() ? 1 : 0;
   const pk = F.key + "|" + lookKey(L) + lo; let built = PLANS.get(pk);
-  if (!built) { const plan = planCloak(F, L, lo); built = { plan, mesh: cloakMeshes(T, F, L, plan) }; if (PLANS.size > 40) PLANS.delete(PLANS.keys().next().value); PLANS.set(pk, built); }
+  if (!built) { const plan = planCloak(F, L, lo); built = { plan, mesh: cloakMeshes(T, F, L, plan) }; if (L.vest != null && (opt.app || {}).style === "blocky") vestChin(F, built.mesh.yoke.pos); if (PLANS.size > 40) PLANS.delete(PLANS.keys().next().value); PLANS.set(pk, built); }
   // a named coat (sageCoat / formCoat: the name the game and up75 look for) is a plain group with the g3:ux83 group inside
   let top = null; if (opt.name) { top = new T.Group(); top.name = opt.name; top.userData.cos = 1; top.userData.ux83 = 1; P.torso.add(top); }
   const { plan, mesh } = built, root = groupOf(T, top || P.torso, "uxCloak"); top = top || root; const objs = [top];
@@ -497,7 +507,7 @@ export function fitCloak(model, look, opt = {}) {
     for (let g = 0; g < nG; g++) { let best = 1e9, bi = 0; const gx = G[g * 3], gy = G[g * 3 + 1], gz = G[g * 3 + 2];
       for (let i = 0; i < nF; i++) { const dx = sRest[i * 3] - gx, dy = sRest[i * 3 + 1] - gy, dz = sRest[i * 3 + 2] - gz, d = dx * dx + dy * dy + dz * dz; if (d < best) { best = d; bi = i; } }
       gMap[g] = bi; gOff[g * 3] = gx - sRest[bi * 3]; gOff[g * 3 + 1] = gy - sRest[bi * 3 + 1]; gOff[g * 3 + 2] = gz - sRest[bi * 3 + 2]; } }
-  const lim = []; for (const n of ["legL.hp", "legR.hp", "legL.kn", "legR.kn", "hips"]) { const B = bonesOf(model)[n]; if (!B) continue; const g = F.gather.parts[n] || []; const t = soup(g.filter((r) => !r.outline).map((r) => r.tris)); if (!t.length) continue; lim.push({ B, bb: bboxOf(t), inward: false, leg: n !== "hips" }); }
+  const lim = []; for (const n of ["legL.hp", "legR.hp", "legL.kn", "legR.kn"].concat(plan.waist ? [] : ["hips"])) { const B = bonesOf(model)[n]; if (!B) continue; const g = F.gather.parts[n] || []; const t = soup(g.filter((r) => !r.outline).map((r) => r.tris)); if (!t.length) continue; lim.push({ B, bb: bboxOf(t), inward: false, leg: n !== "hips" }); }
   for (const n of ["armL.sh", "armR.sh", "armL.el", "armR.el"]) { const B = bonesOf(model)[n], Lm = F.limb[n]; if (B && Lm) lim.push({ B, bb: Lm.bb, inward: plan.sleeved, arm: 1 }); }
   const torsoB = P.torso, armL = P.armL && P.armL.sh, armR = P.armR && P.armR.sh, restL = F.sh.L, restR = F.sh.R;
   const sway = { x: 0.04, z: 0 }; let ph = Math.random() * 6;
@@ -514,7 +524,7 @@ export function fitCloak(model, look, opt = {}) {
         const AL = armL ? mMul(Ti, elOf(armL).slice()) : null, AR = armR ? mMul(Ti, elOf(armR).slice()) : null;
         for (let i = 0; i < nY; i++) { const x = yRest[i * 3], y = yRest[i * 3 + 1], z = yRest[i * 3 + 2]; let ox = x, oy = y, oz = z;
           for (const [k, Am, R] of [[0, AL, restL], [1, AR, restR]]) { const w = wY[i * 2 + k]; if (!w || !Am) continue; const p = mAp(Am, x - R.x, y - R.y, z - R.z); ox += (p[0] - x) * w; oy += (p[1] - y) * w; oz += (p[2] - z) * w; }
-          if (YX.length) { const l0 = Math.hypot(ox, oz) || 1, ddx = ox / l0, ddz = oz / l0;
+          if (YX.length && !plan.vest) { const l0 = Math.hypot(ox, oz) || 1, ddx = ox / l0, ddz = oz / l0;
             for (const { l, Mx } of YX) { const q = mAp(Mx, ox, oy, oz); if (q[0] < l.bb[0] - 0.01 || q[0] > l.bb[3] + 0.01 || q[1] < l.bb[1] - 0.01 || q[1] > l.bb[4] + 0.01 || q[2] < l.bb[2] - 0.01 || q[2] > l.bb[5] + 0.01) continue;
               const d = mDir(Mx, ddx, 0, ddz), dl = Math.hypot(d[0], d[1], d[2]) || 1, te = boxExit(l.bb, 0.008, q, [d[0] / dl, d[1] / dl, d[2] / dl]); if (te > 0) { ox += ddx * te / dl; oz += ddz * te / dl; } } }
           arr[i * 3] = ox; arr[i * 3 + 1] = oy; arr[i * 3 + 2] = oz; }
@@ -539,7 +549,7 @@ export function fitCloak(model, look, opt = {}) {
             const te = boxExit(l.bb, l.arm ? 0.008 : 0.012, q, du); if (te <= 0) continue; let tt = te / dl;
             if (l.inward) { const r = Math.hypot(px, pz), rmin = cylAt(F.torso.noArms, Math.atan2(px, -pz), py + piv.position.y) + 0.003;
               if (r - rmin >= tt) { px -= dx * tt; pz -= dz * tt; }
-              else { const d2 = mDir(Mx, dx, 0, dz), l2 = Math.hypot(d2[0], d2[1], d2[2]) || 1, to = boxExit(l.bb, 0.012, q, [d2[0] / l2, d2[1] / l2, d2[2] / l2]) / l2; px += dx * to; pz += dz * to; } }   // no room under the arm (it is raised over the body): over it
+              else if (plan.vest) { const k2 = rmin / Math.max(1e-4, r); px *= k2; pz *= k2; } else { const d2 = mDir(Mx, dx, 0, dz), l2 = Math.hypot(d2[0], d2[1], d2[2]) || 1, to = boxExit(l.bb, 0.012, q, [d2[0] / l2, d2[1] / l2, d2[2] / l2]) / l2; px += dx * to; pz += dz * to; } }   // no room under the arm (it is raised over the body): over it
             else { px += dx * tt; pz += dz * tt; } n++; moved = 1; } }
           // still inside a leg (a lifted thigh turns the skirt's outward direction into the leg's length):
           // leave by the side of that limb nearest to the point, measured across the limb itself
