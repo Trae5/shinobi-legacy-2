@@ -10,9 +10,9 @@
    up53 (art pass, visual only): the rooms are dressed by colossus_deckart.js (hull ribs, colour-coded pipe runs through the
    bulkheads, layered deck lighting, textured armour skins, glowing reactor conduits); furnish keeps only the functional
    props, decluttered and grounded; the flywheel and boiler pistons are real round machinery. */
-import * as L from "./colossus_lay.js?v=up59";
-import * as D from "./colossus_decks.js?v=up59";
-import * as ART from "./colossus_deckart.js?v=up59";
+import * as L from "./colossus_lay.js?v=up61";
+import * as D from "./colossus_decks.js?v=up61";
+import * as ART from "./colossus_deckart.js?v=up61";
 
 const K = { metal: 0x4a515c, dark: 0x262a31, steel: 0x6b737d, brass: 0xb08a3a, glow: 0x2ee8c8, red: 0xff4a4a, amber: 0xffb44a, white: 0xeaf4ff,
   wood: 0x6a4a32, cloth: 0x37505e, green: 0x8fffb0, blue: 0x7fd4ff, pipe: 0x59606a, hazard: 0xe0b23a, black: 0x16181c };

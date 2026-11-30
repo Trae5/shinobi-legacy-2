@@ -14,8 +14,8 @@
    z-fighting (up56 fix): the car floor and the platform decks used to have their top face exactly at the stop level, the same
    plane as the landing floor / catwalk under them, so they flickered. Their tops now sit CAR_FLOOR / DECK_FLOOR above it, the
    catwalk is cut round every shaft and column, and room floors get a real opening for each column. */
-import * as L from "./colossus_lay.js?v=up59";
-import * as ART from "./colossus_deckart.js?v=up59";
+import * as L from "./colossus_lay.js?v=up61";
+import * as ART from "./colossus_deckart.js?v=up61";
 
 export const LIFT_VERSION = "up56";
 export const CAR_FLOOR = 0.02, DECK_FLOOR = 0.02;

@@ -1,7 +1,7 @@
 /* colossus_nav.js (up41, up49: service platforms instead of ladders): how a crew member walks through the Colossus on their own (AI crew, tests, "auto-walk").
    Pure logic on top of colossus_lay.js: a room-to-room route (doors, service platforms, lifts), then a small grid search
    inside each room so the walker goes round the reactor column, lift shafts and consoles. No THREE, no DOM. */
-import * as L from "./colossus_lay.js?v=up59";
+import * as L from "./colossus_lay.js?v=up61";
 
 const CELL = 0.35;
 

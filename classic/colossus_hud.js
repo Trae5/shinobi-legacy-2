@@ -1,5 +1,5 @@
 /* colossus_hud.js (up57): a tidy HUD while you are aboard the TETSUGAMI.
-   Loaded on its own by index.html (<script type="module" src="colossus_hud.js?v=up59">), it imports no other module and
+   Loaded on its own by index.html (<script type="module" src="colossus_hud.js?v=up61">), it imports no other module and
    needs no edit in game.js, mpx.js or the other colossus_*.js files. It finds the running Colossus through
    window.__SLcolossus (set by colossus.js install()) and adds to the classes of the HUD, the command bar and the deck map
    that runtime uses (their prototypes), so it keeps working whatever ?v= tag those modules carry.

@@ -11,8 +11,8 @@
      dk.byRoom, so the up51 per-room culling switches them with the room.
    - animate(IN, t, dt, ctx): flows the conduits with the reactor and keeps the art's tint in step with the room lighting.
    - prune(IN): takes out the old back-wall posts (full mode) that stood across a doorway. */
-import * as L from "./colossus_lay.js?v=up59";
-import * as D from "./colossus_decks.js?v=up59";
+import * as L from "./colossus_lay.js?v=up61";
+import * as D from "./colossus_decks.js?v=up61";
 
 export const ART_VERSION = "up53";
 const STATS = { pipes: 0, elbows: 0, flanges: 0, collars: 0, ribs: 0, rooms: 0 };
@@ -291,7 +291,7 @@ export function dress(g, r, lite){
     if(kind === "corridor") kick([x0 + 0.3, y0 + 0.13, z1 - 0.025, 7.4, y0 + 0.16, z1 - 0.005], kc);
     else if(isPack){ kick([x0 + 0.3, y0 + 0.13, z0 + 0.085, x1 - 0.3, y0 + 0.16, z0 + 0.1], kc); } }
   // 8) cladding for the furniture you bump into: a dark plinth and a top lip
-  for(const s of r.solids){ const e = 0.015; box(g, [s[0] - e, s[1], s[2] - e, s[3] + e, s[1] + 0.1, s[5] + e], 0x1f2328, { ny: true }); box(g, [s[0] - e, s[4] - 0.05, s[2] - e, s[3] + e, s[4] + 0.004, s[5] + e], mix(Z.metal, 0x22262c, 0.4), { ny: true }); }
+  for(const s of r.solids){ if(s.prop === "drawn") continue; const e = 0.015; box(g, [s[0] - e, s[1], s[2] - e, s[3] + e, s[1] + 0.1, s[5] + e], 0x1f2328, { ny: true }); box(g, [s[0] - e, s[4] - 0.05, s[2] - e, s[3] + e, s[4] + 0.004, s[5] + e], mix(Z.metal, 0x22262c, 0.4), { ny: true }); }
   return (g.p.length - n0) / 9;
 }
 

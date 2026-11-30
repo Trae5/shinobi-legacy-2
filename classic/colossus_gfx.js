@@ -6,9 +6,9 @@
    - the hangar (blast doors, lift platform, terminal) and the four seal stones
    - a small effects pool: shockwave rings, sparks, smoke, the energy beam, arm thruster trails
    T is the game's THREE subset (hr().T3, plus BufferGeometry / BufferAttribute taken from it by colossus.js three()). */
-import * as L from "./colossus_lay.js?v=up59";
-import * as DG from "./colossus_deckgfx.js?v=up59";
-import * as LF from "./colossus_lifts.js?v=up59";   // up56: lift, shaft and service platform models
+import * as L from "./colossus_lay.js?v=up61";
+import * as DG from "./colossus_deckgfx.js?v=up61";
+import * as LF from "./colossus_lifts.js?v=up61";   // up56: lift, shaft and service platform models
 
 const COL = { iron: 0x2b2f37, plate: 0x3d424c, dark: 0x1a1c21, gold: 0xc9a24a, glow: 0x2ee8c8, red: 0xd2323c, white: 0xd8dde4, floor: 0x40454e, wall: 0x2e333b, trim: 0x59606b, panel: 0x232830 };
 export { COL };
@@ -378,14 +378,17 @@ function furnish(g, r, lite){
   const sc = { head: 0x2ee8c8, chest: 0x7fd4ff, reactor: 0x7fd4ff, larm: 0x8fffb0, rarm: 0x8fffb0, lleg: 0xffd36a, rleg: 0xffd36a }[r.sec] || 0xffffff;
   g.box([b[0] + 0.03, y0 + 1.25, b[2] + 0.03, b[0] + 0.06, y0 + 1.35, b[5] - 0.03], sc, { flat: true });
   g.box([b[3] - 0.06, y0 + 1.25, b[2] + 0.03, b[3] - 0.03, y0 + 1.35, b[5] - 0.03], sc, { flat: true });
-  for(const s of r.solids){ g.box(s, 0x3a3f48); g.box([s[0], s[4] - 0.08, s[2], s[3], s[4], s[5]], 0x555d68); }
+  for(const s of r.solids){ if(s.prop === "drawn") continue; g.box(s, 0x3a3f48); g.box([s[0], s[4] - 0.08, s[2], s[3], s[4], s[5]], 0x555d68); }   // up61: "drawn" solids are furniture the deck art draws itself
   for(const s of r.slabs) g.box([s[0], s[4] - 0.2, s[1], s[2], s[4], s[3]], 0x4a4f58);
   DG.furnish(g, r, lite);   // up51: deck furniture per room kind
   if(lite) return;
   // machinery: pipes along the walls, hydraulic pistons in legs, coils in arms
   const n = Math.max(2, Math.floor((b[3] - b[0]) / 3));
   for(let i = 0; i < n; i++){ const x = b[0] + (i + 0.5) * (b[3] - b[0]) / n; g.box([x - 0.12, y0, b[2] + 0.05, x + 0.12, b[4], b[2] + 0.3], 0x4a505a); }
-  if(r.sec === "lleg" || r.sec === "rleg"){ const x = (b[0] + b[3]) / 2; g.box([x - 2.6, y0, b[5] - 0.9, x - 2.0, b[4], b[5] - 0.3], 0x8a8f96); g.box([x + 2.0, y0, b[5] - 0.9, x + 2.6, b[4], b[5] - 0.3], 0x8a8f96); }
+  // up61: the leg rooms' hydraulic rams hang from the ceiling (they used to stand full height in the only walk lane to the
+  // leg lift, so you walked through them and the view was a flat grey box); a dark collar caps each ram's foot
+  if(r.sec === "lleg" || r.sec === "rleg"){ const x = (b[0] + b[3]) / 2, ry = Math.min(b[4] - 0.4, y0 + 2.15);
+    for(const [a, c] of [[x - 2.6, x - 2.0], [x + 2.0, x + 2.6]]){ g.box([a + 0.08, ry, b[5] - 0.82, c - 0.08, b[4], b[5] - 0.38], 0x8a8f96); g.box([a, ry - 0.12, b[5] - 0.9, c, ry, b[5] - 0.3], 0x4a505a); } }
   if(r.id === "head"){ g.box([-5.7, y0, -5.2, -4.6, y0 + 1.1, -2.2], 0x23262c); g.box([4.6, y0, -1.5, 5.7, y0 + 1.1, 1.5], 0x23262c); }
 }
 

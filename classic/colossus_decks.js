@@ -98,6 +98,14 @@ for(const lv of LEVELS){
     if(kind === "repair") solids.push([x1 - 2.0, y, -14.8, x1 - 0.4, y + 1.0, -12.8]);
     if(kind === "cmd") solids.push([cx - 1.2, y, -13.8, cx + 1.2, y + 0.95, -12.2]);
     if(kind === "radar") solids.push([cx - 0.8, y, -13.8, cx + 0.8, y + 0.9, -12.2]);
+    // up61: furniture that was drawn with nothing to bump into (you could stand inside it and the camera saw only flat colour)
+    // flagged prop: "drawn": the deck art already draws them, so no block or plinth is added on top
+    const drawn = (a, b, d, h) => { back(a, b, d, h); solids[solids.length - 1].prop = "drawn"; };
+    // (0.45 deep at most on a back wall with a station on it: a crew member's stand point there is 0.8 m off the wall)
+    if(kind === "power") drawn(x0 + 0.2, x0 + 4.0, 0.45, 2.6);                                   // the four power cabinets
+    if(kind === "quarters") drawn(x0 + 1.8, x0 + 3.6, 0.45, 2.3);                                // the locker bank
+    if(kind === "fuel"){ drawn(x0 + 0.04, x0 + 0.76, 0.8, 2.6); drawn(x0 + 1.74, x0 + 2.46, 0.8, 2.6); }   // the two upright tanks
+    if(kind === "heavy") drawn(x0 + 3.2, x0 + 6.2, 0.4, 2.6);                                    // the actuator board on the back wall
     if(kind === "nav") solids.push([cx - 1.1, y, -13.6, cx + 1.1, y + 0.95, -12.4]);
     const spawn = [Math.max(x0 + 0.6, Math.min(x1 - 0.6, dx)), y, -10.8];
     XROOMS.push(room(id, sec, "torso", [x0, y, RZ0, x1, lv.top, RZ1], { name, solids, spawn, sign: name.toUpperCase() }));
