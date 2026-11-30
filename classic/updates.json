@@ -1,6 +1,14 @@
 {
-  "version": "v1.159.1",
+  "version": "v1.159.2",
   "entries": [
+    {
+      "v": "v1.159.2",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Inner Realm: pressing R now has your character meditate, glowing in your chakra colour, before entering your realm",
+        "Defeat: when you fall in battle you now awaken in your inner realm before waking up at the hospital (tap or press a key to skip)"
+      ]
+    },
     {
       "v": "v1.159.1",
       "date": "Nov 30, 2026",
