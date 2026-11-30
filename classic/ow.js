@@ -790,7 +790,7 @@ class CWCrowd{
     if(foe&&a.st!=="flee"&&r.kind!=="post")a.st="flee",a.fleeT=0,this.stats.fled++;
     if(foe&&r.kind==="post")a.out=!0;
     if(a.st==="flee"){a.fleeT+=dt,spd=4.2,a.fleeT>3.5&&(a.out=!0);if(foe){let n1=Math.min(a.sg[1],a.k+1),n0=Math.max(a.sg[0],a.k-1),d1=Math.hypot(r.xz[n1*2]-foe[0],r.xz[n1*2+1]-foe[1]),d0=Math.hypot(r.xz[n0*2]-foe[0],r.xz[n0*2+1]-foe[1]);a.dir=d1>=d0?1:-1}}
-    let face=a.talkT>0||dp<5&&a.st!=="flee";
+    let face=a.talkT>0||(window.__SLnlC?window.__SLnlC(a,dp):dp<5&&a.st!=="flee");
     if(a.st==="post"){}
     else if(a.st==="idle"&&!foe){a.idle-=dt,a.idle<=0&&(a.st="walk")}
     else if(!(face&&dp<3.4&&a.st!=="flee")){

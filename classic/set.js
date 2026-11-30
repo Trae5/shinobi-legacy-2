@@ -1,415 +1,562 @@
-// up78: the new Settings menu (dark blue ninja look). Same ctx, same settings object, same storage keys and values as
-// the old set.js (up74): every row writes exactly what the old row wrote, changes apply live, Apply saves (and now
-// closes), Back undoes unsaved changes and closes (same as before), Restore Defaults asks, then resets this category.
-// Categories: Game (Gameplay), Video, Audio, Controls, Interface, Account. Top tabs and the left sidebar stay in sync.
-// Extension rows (globalThis.slSettingsRows.add(cat, fn)) keep working; the old "server" category shows under Account.
-const CSS = `:is(#settingsModal,#gameMenu,.modal):has(.fset)>.card{width:min(1320px,100%)!important;max-width:none!important;height:auto;max-height:none!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible;animation:none}
-.modal:has(.fset)>.card>header,.modal:has(.fset) .gmWrap>.tabs{display:none}
-.modal:has(.fset) .card .body,.modal:has(.fset) .gmWrap .tabBody{padding:0!important;overflow:visible}
-.fset{--b1:#3d8bff;--b2:#1f5fe0;--bl:rgba(84,156,255,.62);--bg:rgba(5,14,44,.80);--tx:#eaf2ff;--mu:#a9bfe6;position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:min(800px,calc(100dvh - 16px));min-height:360px;overflow:hidden;color:var(--tx);font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;background:radial-gradient(70% 60% at 55% 42%,#1c4fc4 0,#0e2f8a 38%,#081a55 70%,#040c2c 100%);border:1px solid var(--bl);border-radius:10px;box-shadow:0 30px 90px rgba(0,0,0,.75),0 0 0 1px rgba(10,30,90,.9),0 0 28px rgba(50,130,255,.35);-webkit-user-select:none;user-select:none}
-.fset *{box-sizing:border-box}
-.fsScene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;transform:translateZ(0);will-change:transform;contain:strict}
-.fsTop,.fsBody,.fsBar{position:relative;z-index:2}
-.fsTop{display:flex;align-items:stretch;gap:18px;padding:10px 18px 0}
-.fsLogo{position:relative;flex:none;width:250px;height:92px;display:flex;flex-direction:column;justify-content:center;padding-left:14px;transform:skewX(-9deg)}
-.fsLogo svg{position:absolute;left:-26px;top:-18px;width:300px;height:130px;z-index:-1}
-.fsLogo b{display:block;font:italic 900 2.55rem/0.92 "Segoe UI Black","Arial Black","Helvetica Neue",Impact,sans-serif;letter-spacing:.01em;color:#fff;background:linear-gradient(180deg,#ffffff 0,#e8f1ff 45%,#7fb0ff 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(2px 3px 0 #04102e) drop-shadow(0 0 10px rgba(70,150,255,.75))}
-.fsLogo b+b{margin-left:42px}
-.fsBw .fsLogo b+b{display:none}.fsBw .fsLogo b{font-size:2.2rem}
-.fsTabs{flex:1;display:flex;align-items:stretch;align-self:flex-end;min-width:0;margin-top:20px;background:linear-gradient(180deg,rgba(6,18,60,.86),rgba(4,12,40,.92));border:1px solid var(--bl);border-bottom:0;border-radius:8px 8px 0 0;box-shadow:0 0 14px rgba(40,120,255,.28),inset 0 1px 0 rgba(140,190,255,.18);overflow-x:auto;scrollbar-width:none}
-.fsTabs::-webkit-scrollbar{display:none}
-.fsTabs button{position:relative;flex:1 0 76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:60px;padding:8px 6px 9px;background:none;border:0;color:#c9d8f5;font-family:inherit;font-weight:600;font-size:.84rem;line-height:1;cursor:pointer}
-.fsTabs button+button::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:1px;background:linear-gradient(180deg,transparent,rgba(110,170,255,.55),transparent)}
-.fsTabs button:hover{color:#fff;background:radial-gradient(60% 70% at 50% 100%,rgba(70,140,255,.22),transparent)}
-.fsTabs button.on{color:#fff;background:radial-gradient(70% 90% at 50% 100%,rgba(70,150,255,.5),rgba(40,100,230,.08) 70%,transparent);text-shadow:0 0 10px rgba(120,190,255,.9)}
-.fsTabs button.on::after{content:"";position:absolute;left:14%;right:14%;bottom:0;height:3px;border-radius:2px;background:linear-gradient(90deg,transparent,#8cc4ff 20%,#fff 50%,#8cc4ff 80%,transparent);box-shadow:0 0 10px #4f9dff,0 0 18px #2f7dff}
-.fsTabs svg{width:26px;height:26px}
-.fset svg.ic{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.fset svg.ic .f{fill:currentColor;stroke:none}
-.fsBody{display:grid;grid-template-columns:190px minmax(0,1fr) 290px;gap:16px;min-height:0;padding:16px 18px 12px}
-.fsPan{background:var(--bg);border:1px solid var(--bl);border-radius:6px;box-shadow:0 0 14px rgba(40,120,255,.25),inset 0 0 22px rgba(20,60,160,.35),inset 0 1px 0 rgba(150,200,255,.16)}
-.fsSide{display:flex;flex-direction:column;gap:6px;align-self:start;padding:10px 8px}
-.fsSide button{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 12px;background:none;border:1px solid transparent;border-radius:4px;color:#d7e3fb;font-family:inherit;font-weight:600;font-size:.95rem;line-height:1;text-align:left;cursor:pointer}
-.fsSide button svg{width:24px;height:24px}
-.fsSide button:hover{background:rgba(60,120,240,.16);color:#fff}
-.fsSide button.on{color:#fff;background:linear-gradient(90deg,rgba(40,110,255,.55),rgba(30,80,220,.28));border-color:#7db6ff;box-shadow:0 0 12px rgba(70,150,255,.75),inset 0 0 10px rgba(120,190,255,.35);text-shadow:0 0 8px rgba(150,205,255,.9)}
-.fsSide button.on::after{content:"";position:absolute;right:-9px;top:50%;width:14px;height:14px;transform:translateY(-50%) rotate(45deg);background:#2c6cf0;border-top:1px solid #7db6ff;border-right:1px solid #7db6ff;box-shadow:4px -4px 8px rgba(70,150,255,.5)}
-.fsMid{display:flex;flex-direction:column;min-height:0;padding:0 0 6px}
-.fsBrush{position:relative;display:inline-block;align-self:flex-start;margin:-14px 0 4px -8px;padding:6px 46px 8px 18px;font:italic 900 1.45rem/1.1 "Segoe UI Black","Arial Black","Helvetica Neue",Impact,sans-serif;letter-spacing:.01em;color:#fff;transform:skewX(-7deg);text-shadow:2px 2px 0 #000a,0 0 12px rgba(90,160,255,.7);background:linear-gradient(90deg,#01050f 0,#061230 55%,rgba(6,18,48,.6) 85%,transparent);clip-path:polygon(0 12%,6% 2%,60% 6%,86% 0,92% 16%,100% 28%,93% 46%,99% 66%,90% 84%,95% 100%,40% 94%,4% 100%,1% 70%)}
-.fsList{flex:1;min-height:0;overflow-y:auto;padding:2px 14px 8px 18px;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#2f6fe0 transparent}
-.fsSec{margin:14px 0 2px;padding:0 2px 4px;font-size:.72rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#7fb0ff}
-.fsSec:first-child{margin-top:4px}
-.fsRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:16px;min-height:48px;padding:5px 4px 5px 10px;border-bottom:1px solid rgba(110,165,255,.2);border-radius:3px;outline:none}
-.fsRow.on{background:linear-gradient(90deg,rgba(60,130,255,.2),rgba(60,130,255,0) 85%)}
-.fsRow:focus-visible{box-shadow:inset 0 0 0 1px #8cc4ff,0 0 10px rgba(80,160,255,.45)}
-.fsL{font-weight:700;font-size:.97rem;color:#f2f7ff;min-width:0}
-.fsRd{display:none;grid-column:1/-1;margin:2px 0 4px;font-size:.8rem;line-height:1.35;color:var(--mu)}
-.fsC{display:flex;justify-content:flex-end;min-width:0}
-.fsPill{display:grid;grid-template-columns:1fr 1fr;width:160px;height:38px;padding:2px;background:rgba(3,10,32,.9);border:1px solid rgba(100,160,255,.45);border-radius:5px;box-shadow:inset 0 1px 4px #000}
-.fsPill button{min-height:32px;background:none;border:0;border-radius:3px;color:#bcd0f2;font-family:inherit;font-weight:600;font-size:.88rem;line-height:1;cursor:pointer}
-.fsPill button:hover{color:#fff}
-.fsPill button.on{color:#fff;background:linear-gradient(180deg,#3f8dff,#1a56d8);box-shadow:0 0 10px rgba(70,150,255,.8),inset 0 1px 0 rgba(200,230,255,.5);border:1px solid #8cc4ff}
-.fsSl{display:flex;align-items:center;gap:12px;width:200px}
-.fsSl input{--p:50%;flex:1;min-width:0;height:22px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
-.fsSl input::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(90deg,#5aa6ff 0,#2d74ff var(--p),#1b2c55 var(--p))}
-.fsSl input::-moz-range-track{height:5px;border-radius:3px;background:linear-gradient(90deg,#5aa6ff 0,#2d74ff var(--p),#1b2c55 var(--p))}
-.fsSl input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6.5px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#bfe0ff 45%,#4f9dff);border:1px solid #d9ecff;box-shadow:0 0 10px #4f9dff}
-.fsSl input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#bfe0ff 45%,#4f9dff);border:1px solid #d9ecff;box-shadow:0 0 10px #4f9dff}
-.fsSl b,.fsV{font-size:.84rem;font-weight:700;color:#fff}
-.fsSl b{flex:none;min-width:50px;padding:6px 4px;text-align:center;background:rgba(3,10,32,.9);border:1px solid rgba(100,160,255,.45);border-radius:4px}
-.fsV{max-width:280px;text-align:right;color:#cfe0ff;font-weight:600}
-.fsPick{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;align-items:center;width:200px;height:36px;gap:4px}
-.fsPick b{text-align:center;font-size:.9rem;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fsA{width:34px;height:34px;display:grid;place-items:center;padding:0;background:rgba(3,10,32,.9);border:1px solid rgba(100,160,255,.55);border-radius:4px;color:#d8e9ff;cursor:pointer}
-.fsA svg{width:16px;height:16px}.fsA:hover{border-color:#9fd0ff;color:#fff;box-shadow:0 0 8px rgba(80,160,255,.6)}
-.fset .fsBtn{min-height:36px;padding:7px 14px;background:linear-gradient(180deg,rgba(40,100,230,.55),rgba(20,60,170,.55));border:1px solid #6ea8ff;border-radius:5px;color:#fff;font-family:inherit;font-weight:700;font-size:.82rem;line-height:1;letter-spacing:.03em;cursor:pointer;white-space:nowrap}
-.fset .fsBtn:hover{box-shadow:0 0 10px rgba(80,160,255,.7)}
-.fset .fsBtn.primary{background:linear-gradient(180deg,#3f8dff,#1a56d8);border-color:#a6d2ff}
-.fsKey{min-width:120px;font-family:ui-monospace,Menlo,Consolas,monospace!important}
-.fsSlots{display:flex;flex-direction:column;gap:3px;font-size:.8rem;text-align:right;color:#cfe0ff}.fsSlot.cur b{color:#9fd0ff}.fsSlot b{margin-right:.4em}
-.fsDesc{position:relative;display:flex;flex-direction:column;overflow:hidden;padding:0 0 12px;min-height:0}
-.fsDesc .fsBrush{font-size:1.35rem;margin:10px 0 4px -2px;max-width:calc(100% - 4px)}
-.fsDesc p{position:relative;z-index:1;margin:6px 16px 0;font-size:.92rem;line-height:1.45;color:#dbe7ff}
-.fsEmb{position:absolute;left:50%;bottom:-6%;width:88%;max-width:280px;transform:translateX(-50%);opacity:.5;pointer-events:none}
-.fsBar{display:flex;align-items:center;justify-content:flex-end;gap:0;min-height:54px;padding:6px 18px 8px;background:linear-gradient(180deg,rgba(3,10,34,0),rgba(3,10,34,.85) 40%);border-top:1px solid rgba(100,160,255,.35)}
-.fsStat{margin-right:auto;padding-right:10px;font-size:.84rem;color:#9fd0ff}
-.fsBar>button{display:flex;align-items:center;gap:9px;min-height:44px;padding:6px 18px;background:none;border:0;color:#e6efff;font-family:inherit;font-weight:600;font-size:.95rem;line-height:1;cursor:pointer;position:relative}
-.fsBar>button+button::before{content:"";position:absolute;left:0;top:25%;bottom:25%;width:1px;background:rgba(120,175,255,.5)}
-.fsBar>button:hover{color:#fff;text-shadow:0 0 8px rgba(120,190,255,.9)}
-.fsBar>button svg{width:26px;height:26px}
-.fsBar>button.fsSm{font-size:.8rem;color:#a9c3ee;padding:6px 12px}.fsBar>button.fsSm svg{width:18px;height:18px}
-.fsBar>#fsApply svg{color:#fff;filter:drop-shadow(0 0 4px #4f9dff)}
-.fsConf{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(2,6,20,.66)}
-.fsConf>div{width:min(420px,92%);padding:18px 20px;background:linear-gradient(180deg,#0b1f5c,#071640);border:1px solid #7db6ff;border-radius:8px;box-shadow:0 0 24px rgba(60,140,255,.55);text-align:center}
-.fsConf b{display:block;font-size:1.1rem;margin-bottom:6px}.fsConf p{margin:0 0 14px;color:#cfe0ff;font-size:.9rem}
-.fsConf .fsBtn{min-width:120px;min-height:42px;margin:0 6px}
-.modal:has(.fset.fsN){padding:0!important}:is(#settingsModal,#gameMenu,.modal):has(.fset.fsN)>.card{width:100%!important;height:100%;border-radius:0}
-.modal:has(.fset.fsN) .card .body,.modal:has(.fset.fsN) .gmWrap,.modal:has(.fset.fsN) .gmWrap .tabBody{height:100%;flex:1}
-.fset.fsN{height:100%;min-height:0;border-radius:0;border-left:0;border-right:0}
-.fsN .fsTop{padding:calc(4px + var(--safe-t,0px)) calc(8px + var(--safe-r,0px)) 0 calc(8px + var(--safe-l,0px));gap:8px}
-.fsN .fsLogo{width:96px;height:52px;padding-left:4px}.fsN .fsLogo svg{left:-14px;top:-10px;width:130px;height:72px}
-.fsN .fsLogo b{font-size:1.05rem}.fsN .fsLogo b+b{margin-left:16px}
-.fsN .fsTabs{margin-top:4px}
-.fsN .fsTabs button{flex:1 0 62px;min-height:52px;font-size:.7rem;padding:6px 4px 7px}
-.fsN .fsTabs svg{width:22px;height:22px}
-.fsN .fsBody{grid-template-columns:minmax(0,1fr);padding:10px calc(8px + var(--safe-r,0px)) 6px calc(8px + var(--safe-l,0px))}
-.fsN .fsSide,.fsN .fsDesc{display:none}
-.fsN .fsBrush{font-size:1.15rem;margin-top:-10px}
-.fsN .fsList{padding:2px 8px 6px 10px}
-.fsN .fsRow{min-height:52px;padding:6px 2px 4px 6px;row-gap:2px}
-.fsN .fsRd{display:block}
-.fsN .fsPill{width:130px;height:42px}.fsN .fsPill button{min-height:36px}
-.fsN .fsA{width:40px;height:40px}.fsN .fsPick{width:170px;height:42px;grid-template-columns:40px minmax(0,1fr) 40px}
-.fsN .fsSl{width:170px}.fsN .fsSl input{height:40px}
-.fsN .fset .fsBtn,.fsN .fsBtn{min-height:42px}
-.fsN .fsBar{flex-wrap:wrap;justify-content:center;padding:4px calc(6px + var(--safe-r,0px)) calc(6px + var(--safe-b,0px)) calc(6px + var(--safe-l,0px))}
-.fsN .fsStat{flex-basis:100%;text-align:center;margin:0;padding:2px 0;font-size:.78rem}
-.fsN .fsStat:empty{display:none}
-.fsN .fsBar>button{flex:1 1 auto;justify-content:center;min-height:44px;padding:6px 8px;font-size:.86rem}
-.fsN .fsBar>button.fsSm span{display:none}
-@media (max-width:440px){.fsN .fsRow{grid-template-columns:minmax(0,1fr)}.fsN .fsC{justify-content:stretch}.fsN .fsPill,.fsN .fsPick,.fsN .fsSl{width:100%}.fsN .fsLogo{display:none}}
-@media (max-height:500px){.fsN .fsLogo{display:none}.fsN .fsTabs button{min-height:44px;flex-direction:row;gap:6px}.fsN .fsRow{min-height:46px}}
-@media (prefers-reduced-motion:reduce){.fset *{transition:none!important}}`;
+// up94: the new Settings interface. One dark navy glass window: "SETTINGS" title, a "Saved automatically" tick, a square
+// close button; a sidebar with live search, All Settings, Favourites (count badge) and grouped pages; settings as cards in
+// a 2-column grid, each with a star (pin to Favourites), a name, a one-line description and its control.
+// Same ctx, same settings object and the same storage (shinobi_legacy_settings_v1 through ctx.saveSettings): every key,
+// value and default is the one the up78 menu (set78.js) writes. Every change applies live and is saved automatically.
+// Favourites live in localStorage "slSet2Fav" (never in the game save). Off switch: localStorage.slSet2 = "0" opens the
+// up78 menu instead (set78.js, unchanged). Extension rows (globalThis.slSettingsRows.add(cat, fn)) keep working.
+import { renderSettingsPanel as render78 } from "./set78.js?v=up94";
+export const VERSION = "set2.94";
+const W = globalThis;
+const FAV_KEY = "slSet2Fav";
+
+// ---------------------------------------------------------------- pages
+// [id, sidebar label, group, icon, hint]
+export const PAGES = [
+  ["gameplay", "Gameplay", "GAME", "run", "Movement, cinematics and story extras."],
+  ["combat", "Combat", "GAME", "blade", "Shift lock, camera shake and your Chakra Unleash aura."],
+  ["graphics", "Graphics", "DISPLAY & AUDIO", "monitor", "Quality, resolution, view distance and brightness."],
+  ["interface", "Interface", "DISPLAY & AUDIO", "grid", "HUD, minimap, chat and other players."],
+  ["audio", "Audio", "DISPLAY & AUDIO", "speaker", "Volume of music and sound effects."],
+  ["access", "Accessibility", "DISPLAY & AUDIO", "heart", "Subtitles, voices, motion and chat filter."],
+  ["keybinds", "Keybinds", "CONTROLS", "keys", "Click a key to rebind it. Esc cancels."],
+  ["camtouch", "Camera & Touch", "CONTROLS", "touch", "Look sensitivity, invert Y and the on-screen buttons."],
+  ["account", "Account", "ACCOUNT", "person", "Save slots, Cloud Save and backups."],
+  ["server", "Server", "ACCOUNT", "server", "Game status, players online and ping."],
+];
+// extension rows registered under an old (up78) category id show on this page
+export const ROW_HOMES = { gameplay: ["game"], graphics: ["video"], interface: ["interface", "hud"], audio: ["audio"], camtouch: ["controls"], account: ["account"], server: ["server"], access: ["access", "accessibility"], combat: ["combat"], keybinds: ["keybinds"] };
+// key binding sections; any action not listed here shows under "Other" (so later modules' keys always appear)
+export const KEY_SECTIONS = [
+  ["Movement", ["forward", "back", "left", "right", "jump", "dodge", "shiftlock", "shiftside"]],
+  ["Combat", ["block", "light", "heavy", "throw", "interact", "pill"]],
+  ["Jutsu", ["jutsu1", "jutsu2", "jutsu3", "jutsu4", "jutsu5", "jutsu6", "jutsu7", "jutsu8", "jutsu9", "jutsu10"]],
+  ["Clan & Transformations", ["rin1", "rin2", "rin3", "rin4", "origin", "beast", "sage", "gates", "realm", "formUp", "formDown", "formSkill", "fullbeast", "baryon", "susanoo", "sus9", "eyes", "eyec1", "eyec2", "eyec3", "eyec4", "mark", "clonesOff", "summon", "summonOff"]],
+  ["Menus & Tools", ["menu", "inventory", "map", "stats", "wpnWheel"]],
+];
+const KEY_KW = { dodge: "dash flash step chain dodge", stats: "skill tree stats points", wpnWheel: "weapon wheel radial equip", realm: "inner realm meditate", menu: "pause", baryon: "mode", fullbeast: "tailed beast", shiftlock: "camera lock aim", mark: "mystic mark", summon: "summoning" };
+
+const CSS = `:is(#settingsModal,#gameMenu,.modal):has(.s2)>.card{width:min(1180px,100%)!important;max-width:none!important;height:auto;max-height:none!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible;animation:none;padding:0!important}
+.modal:has(.s2)>.card>header,.modal:has(.s2) .gmWrap>.tabs{display:none}
+.modal:has(.s2) .card .body,.modal:has(.s2) .gmWrap .tabBody{padding:0!important;overflow:visible}
+.modal:has(.s2.s2N){padding:0!important}:is(#settingsModal,#gameMenu,.modal):has(.s2.s2N)>.card{width:100%!important;height:100%;border-radius:0}
+.modal:has(.s2.s2N) .card .body,.modal:has(.s2.s2N) .gmWrap,.modal:has(.s2.s2N) .gmWrap .tabBody{height:100%;flex:1}
+.s2{--c:#5fd8ff;--b:#3b82ff;--l:#a8d4ff;--gold:#f1c75b;--line:rgba(168,212,255,.22);--line2:rgba(95,216,255,.55);--bg:rgba(6,13,30,.86);--bg2:rgba(13,28,58,.78);--tx:#e8f2ff;--mu:#93a9cc;--ease:cubic-bezier(.2,.8,.2,1);
+  position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);height:min(720px,calc(100dvh - 16px));min-height:340px;overflow:hidden;pointer-events:auto;color:var(--tx);
+  font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;background:linear-gradient(165deg,rgba(12,24,52,.94),rgba(4,9,22,.96) 60%);
+  border:1px solid var(--line);border-radius:12px;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 30px 80px rgba(0,0,0,.7),0 0 24px rgba(40,140,255,.22),inset 0 1px 0 rgba(168,212,255,.16);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);-webkit-user-select:none;user-select:none;animation:s2In .22s var(--ease)}
+.s2 *{box-sizing:border-box}.s2 *:not(input){-webkit-tap-highlight-color:transparent}
+.s2::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:radial-gradient(60% 40% at 15% 0,rgba(59,130,255,.16),transparent 70%),radial-gradient(50% 50% at 100% 100%,rgba(95,216,255,.08),transparent 70%)}
+.s2.s2Out{animation:s2Out .14s ease forwards}
+@keyframes s2In{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes s2Out{to{opacity:0;transform:translateY(6px) scale(.99)}}
+@keyframes s2Pg{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+@keyframes s2Fl{0%{opacity:.55}20%{opacity:1;color:#fff;text-shadow:0 0 10px var(--c)}100%{opacity:.75}}
+.s2 svg.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.s2Hd{position:relative;display:flex;align-items:center;gap:14px;padding:14px 16px 10px 22px;border-bottom:1px solid var(--line)}
+.s2T{display:flex;align-items:center;gap:10px;margin:0;font-size:1.7rem;font-weight:800;letter-spacing:.14em;color:#f4f9ff;text-shadow:0 0 14px rgba(95,216,255,.35)}
+.s2T svg.ic{width:28px;height:28px;color:var(--l)}
+.s2Sv{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:.82rem;color:var(--mu);opacity:.75}
+.s2Sv svg.ic{width:15px;height:15px;color:var(--c)}
+.s2Sv.on{animation:s2Fl 1.2s ease}
+.s2X{width:42px;height:42px;display:grid;place-items:center;padding:0;cursor:pointer;color:var(--l);background:linear-gradient(180deg,rgba(26,46,90,.9),rgba(8,16,36,.9));border:1px solid var(--line2);border-radius:4px;box-shadow:inset 0 0 8px rgba(59,130,255,.25)}
+.s2X:hover,.s2X:focus-visible{color:#fff;border-color:var(--c);box-shadow:0 0 12px rgba(95,216,255,.55),inset 0 0 8px rgba(95,216,255,.3);outline:none}
+.s2X svg.ic{width:22px;height:22px}
+.s2Bd{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;min-height:0;padding:14px 16px 16px}
+.s2Sd{display:flex;flex-direction:column;min-height:0;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:inset 0 0 18px rgba(30,90,200,.16)}
+.s2Q{position:relative;flex:none;margin-bottom:8px}
+.s2Q svg.ic{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--mu);pointer-events:none}
+.s2Q input{width:100%;height:40px;padding:0 34px 0 34px;color:var(--tx);font:500 .92rem/1 inherit;font-family:inherit;background:rgba(2,6,16,.75);border:1px solid var(--line);border-radius:6px;outline:none;-webkit-user-select:text;user-select:text;pointer-events:auto}
+.s2Q input::placeholder{color:#6f84a8}
+.s2Q input:focus{border-color:var(--c);box-shadow:0 0 0 1px rgba(95,216,255,.35),0 0 12px rgba(95,216,255,.25)}
+.s2Qx{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:32px;height:32px;display:none;place-items:center;padding:0;background:none;border:0;color:var(--mu);cursor:pointer}
+.s2Q.has .s2Qx{display:grid}.s2Qx svg.ic{width:14px;height:14px}
+.s2Nav{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2b5bb0 transparent;padding-right:2px}
+.s2G{margin:12px 6px 4px;font-size:.68rem;font-weight:800;letter-spacing:.14em;color:#7a92bb}
+.s2Nav button{position:relative;display:flex;align-items:center;gap:11px;width:100%;min-height:42px;margin:2px 0;padding:8px 10px;color:#cddcf5;font:600 .94rem/1 inherit;font-family:inherit;text-align:left;background:none;border:1px solid transparent;border-radius:6px;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.s2Nav button:hover{background:rgba(59,130,255,.12);color:#fff}
+.s2Nav button:focus-visible{outline:none;border-color:var(--line2)}
+.s2Nav button.on{color:#fff;background:linear-gradient(90deg,rgba(59,130,255,.34),rgba(59,130,255,.08));border-color:var(--line2);box-shadow:inset 3px 0 0 var(--c),0 0 12px rgba(59,130,255,.22)}
+.s2Nav button.on svg.ic{color:var(--c)}
+.s2Nav button[data-page="fav"] svg.ic{color:var(--gold)}
+.s2Bdg{margin-left:auto;min-width:22px;padding:3px 6px;text-align:center;font-size:.74rem;font-weight:800;color:#1b1406;background:linear-gradient(180deg,#ffe08a,#d9a83a);border-radius:10px}
+.s2Bdg:empty,.s2Bdg[data-n="0"]{display:none}
+.s2Mn{display:flex;flex-direction:column;min-height:0;padding:14px 16px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:inset 0 0 22px rgba(30,90,200,.14)}
+.s2Ph{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;padding:0 2px 10px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.s2Ph h2{display:flex;align-items:center;gap:9px;margin:0;font-size:1.35rem;font-weight:700;color:#fff}
+.s2Ph h2 svg.ic{width:22px;height:22px;color:var(--c)}.s2Ph h2.fav svg.ic{color:var(--gold)}
+.s2Ph small{font-size:.82rem;color:var(--mu)}
+.s2Ph .s2Rst{margin-left:auto}
+.s2Gr{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:10px;padding:2px 6px 10px 2px;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#2b5bb0 transparent}
+.s2Gr.s2Anim{animation:s2Pg .2s var(--ease)}
+.s2Sec{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:8px 2px 0;font-size:.74rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--l)}
+.s2Sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line2),transparent)}
+.s2Sec:first-child{margin-top:0}
+.s2Sec .s2Btn{order:3;letter-spacing:.02em;text-transform:none}
+.s2Card{position:relative;display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:6px 10px;min-height:66px;padding:9px 12px 9px 6px;
+  background:linear-gradient(180deg,var(--bg2),rgba(6,13,30,.72));border:1px solid var(--line);border-radius:7px;box-shadow:inset 0 1px 0 rgba(168,212,255,.08);outline:none;transition:border-color .15s,box-shadow .15s,transform .15s}
+.s2Card:hover{border-color:rgba(95,216,255,.4);box-shadow:0 0 12px rgba(59,130,255,.18),inset 0 1px 0 rgba(168,212,255,.12)}
+.s2Card:focus-visible,.s2Card.kf{border-color:var(--c);box-shadow:0 0 0 1px rgba(95,216,255,.4),0 0 14px rgba(95,216,255,.3)}
+.s2Card.wide{grid-column:1/-1}
+.s2Card.warn{border-color:rgba(241,199,91,.55)}
+.s2St{width:28px;height:40px;display:grid;place-items:center;padding:0;background:none;border:0;color:#5d6f90;cursor:pointer;transition:color .15s,transform .15s}
+.s2St svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.s2St:hover{color:var(--gold);transform:scale(1.12)}
+.s2St.on{color:var(--gold)}.s2St.on svg{fill:currentColor;filter:drop-shadow(0 0 4px rgba(241,199,91,.6))}
+.s2Tx{min-width:0}
+.s2N{display:block;font-size:.98rem;font-weight:700;color:#f2f7ff;overflow-wrap:anywhere}
+.s2D{display:block;margin-top:3px;font-size:.8rem;line-height:1.32;color:var(--mu)}
+.s2W{display:block;margin-top:3px;font-size:.76rem;color:var(--gold)}
+.s2W:empty{display:none}
+.s2 mark{background:rgba(95,216,255,.28);color:#fff;border-radius:2px;padding:0 1px;box-shadow:0 0 0 1px rgba(95,216,255,.45)}
+.s2C{display:flex;justify-content:flex-end;min-width:0}
+.s2Tg{position:relative;display:flex;align-items:center;width:92px;height:36px;padding:0 12px 0 14px;cursor:pointer;font:800 .82rem/1 inherit;font-family:inherit;letter-spacing:.08em;color:#9fb2d4;
+  background:linear-gradient(180deg,rgba(2,6,16,.9),rgba(10,20,44,.9));border:1px solid rgba(168,212,255,.32);border-radius:18px;box-shadow:inset 0 1px 4px #000;transition:background .2s,box-shadow .2s,border-color .2s,color .2s}
+.s2Tg i{position:absolute;top:50%;left:12px;width:13px;height:13px;transform:translateY(-50%) rotate(45deg);background:linear-gradient(135deg,#d6e1f2,#6d7f9c);border:1px solid #c9d6ea;transition:left .2s var(--ease),background .2s,box-shadow .2s}
+.s2Tg span{margin-left:auto}
+.s2Tg.on{color:#fff;border-color:var(--c);background:linear-gradient(180deg,#2f6fe6,#1a47b0);box-shadow:0 0 12px rgba(95,216,255,.55),inset 0 1px 0 rgba(200,235,255,.45)}
+.s2Tg.on span{margin-left:0;margin-right:auto}
+.s2Tg.on i{left:calc(100% - 25px);background:linear-gradient(135deg,#eafcff,#5fd8ff);border-color:#eafcff;box-shadow:0 0 8px #5fd8ff}
+.s2Tg:hover{border-color:var(--c)}.s2Tg:focus-visible{outline:none;box-shadow:0 0 0 2px rgba(95,216,255,.5)}
+.s2Pk{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;align-items:center;width:168px;height:36px;gap:3px}
+.s2Pk b{text-align:center;font-size:.86rem;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s2A{width:34px;height:34px;display:grid;place-items:center;padding:0;cursor:pointer;color:var(--l);background:rgba(2,6,16,.85);border:1px solid rgba(168,212,255,.3);border-radius:5px;transition:border-color .15s,box-shadow .15s}
+.s2A:hover,.s2A:focus-visible{border-color:var(--c);color:#fff;box-shadow:0 0 8px rgba(95,216,255,.45);outline:none}
+.s2A svg.ic{width:15px;height:15px}
+.s2Sl{display:flex;align-items:center;gap:10px;width:190px}
+.s2Sl input{--p:50%;flex:1;min-width:0;height:28px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer;pointer-events:auto}
+.s2Sl input::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(90deg,#3b82ff,#5fd8ff var(--p),#1a2a4a var(--p))}
+.s2Sl input::-moz-range-track{height:5px;border-radius:3px;background:linear-gradient(90deg,#3b82ff,#5fd8ff var(--p),#1a2a4a var(--p))}
+.s2Sl input::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;margin-top:-5px;transform:rotate(45deg);background:linear-gradient(135deg,#eafcff,#5fd8ff);border:1px solid #eafcff;box-shadow:0 0 8px #5fd8ff}
+.s2Sl input::-moz-range-thumb{width:13px;height:13px;transform:rotate(45deg);border-radius:0;background:linear-gradient(135deg,#eafcff,#5fd8ff);border:1px solid #eafcff;box-shadow:0 0 8px #5fd8ff}
+.s2Sl input:focus-visible{outline:none}
+.s2Sl b{flex:none;min-width:48px;padding:5px 3px;text-align:center;font-size:.8rem;font-weight:700;color:#fff;background:rgba(2,6,16,.85);border:1px solid rgba(168,212,255,.3);border-radius:4px}
+.s2V{max-width:230px;text-align:right;font-size:.84rem;font-weight:600;color:#cfe2ff}
+.s2 .s2Btn,.s2 .fsBtn{min-height:36px;padding:7px 14px;cursor:pointer;white-space:nowrap;color:#fff;font:700 .82rem/1 inherit;font-family:inherit;letter-spacing:.02em;background:linear-gradient(180deg,rgba(59,130,255,.45),rgba(26,71,176,.45));border:1px solid rgba(95,216,255,.55);border-radius:5px;transition:box-shadow .15s,border-color .15s}
+.s2 .s2Btn:hover,.s2 .s2Btn:focus-visible,.s2 .fsBtn:hover{border-color:var(--c);box-shadow:0 0 10px rgba(95,216,255,.5);outline:none}
+.s2 .s2Btn.sm{min-height:30px;padding:5px 10px;font-size:.74rem;background:rgba(10,22,48,.9)}
+.s2 .s2Btn.conf{border-color:var(--gold);color:var(--gold);box-shadow:0 0 10px rgba(241,199,91,.4)}
+.s2 .s2Btn:disabled{opacity:.45;cursor:default;box-shadow:none}
+.s2K{min-width:104px;font-family:ui-monospace,Menlo,Consolas,monospace!important}
+.s2K.cap{border-color:var(--c);box-shadow:0 0 12px rgba(95,216,255,.6);animation:s2Fl 1s ease infinite}
+.s2Slots{display:flex;flex-direction:column;gap:3px;font-size:.78rem;text-align:right;color:#cfe2ff}.s2Slot.cur b{color:var(--c)}.s2Slot b{margin-right:.4em}
+.s2Em{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:48px 16px;text-align:center;color:var(--mu)}
+.s2Em svg.ic{width:38px;height:38px;color:#3d5a8a}.s2Em b{color:#dbe8ff;font-size:1.02rem}
+.s2Msg{grid-column:1/-1;padding:8px 12px;font-size:.84rem;color:#1b1406;background:linear-gradient(180deg,#ffe08a,#d9a83a);border-radius:6px}
+.s2Msg:empty{display:none}
+.s2 select{max-width:100%}
+/* phones and short screens: the sidebar becomes a search row + a scrolling top tab strip, one card per row */
+.s2.s2N{height:100%;min-height:0;border-radius:0;border-left:0;border-right:0}
+.s2N .s2Hd{padding:calc(8px + var(--safe-t,0px)) calc(10px + var(--safe-r,0px)) 8px calc(14px + var(--safe-l,0px))}
+.s2N .s2T{font-size:1.2rem}.s2N .s2T svg.ic{width:22px;height:22px}
+.s2N .s2Sv span{display:none}
+.s2N .s2X{width:44px;height:44px}
+.s2N .s2Bd{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px;padding:8px calc(8px + var(--safe-r,0px)) calc(8px + var(--safe-b,0px)) calc(8px + var(--safe-l,0px))}
+.s2N .s2Sd{padding:6px;border-radius:6px}
+.s2N .s2Q{margin-bottom:6px}.s2N .s2Q input{height:44px;font-size:16px}
+.s2N .s2Nav{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:0 0 2px}
+.s2N .s2Nav::-webkit-scrollbar{display:none}
+.s2N .s2G{display:none}
+.s2N .s2Nav button{flex:none;width:auto;min-height:44px;margin:0;padding:8px 12px;font-size:.86rem;white-space:nowrap}
+.s2N .s2Nav button.on{box-shadow:inset 0 -3px 0 var(--c),0 0 10px rgba(59,130,255,.22)}
+.s2N .s2Mn{padding:10px 8px 6px}
+.s2N .s2Ph h2{font-size:1.1rem}
+.s2N .s2Gr{grid-template-columns:minmax(0,1fr);gap:8px;padding-right:2px}
+.s2N .s2Card{min-height:64px;grid-template-columns:40px minmax(0,1fr) auto;padding-left:2px}
+.s2N .s2St{width:40px;height:44px}
+.s2N .s2Tg{height:44px;width:96px}.s2N .s2A{width:42px;height:42px}.s2N .s2Pk{width:160px;height:44px;grid-template-columns:42px minmax(0,1fr) 42px}
+.s2N .s2Sl{width:160px}.s2N .s2Sl input{height:44px}
+.s2N .s2Btn,.s2N .fsBtn{min-height:44px}.s2N .s2 .s2Btn.sm{min-height:40px}
+@media (max-width:460px){.s2N .s2Card{grid-template-columns:40px minmax(0,1fr)}.s2N .s2C{grid-column:1/-1;justify-content:stretch}.s2N .s2Tg,.s2N .s2Pk,.s2N .s2Sl{width:100%}.s2N .s2K{width:100%}}
+@media (max-height:500px){.s2N .s2Hd{padding-top:4px;padding-bottom:4px}.s2N .s2Bd{grid-template-columns:200px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.s2N .s2Nav{flex-direction:column;overflow-y:auto;overflow-x:hidden}.s2N .s2Nav button{width:100%}}
+@media (prefers-reduced-motion:reduce){.s2,.s2 *{animation:none!important;transition:none!important}}
+.s2.s2RM,.s2.s2RM *{animation:none!important;transition:none!important}`;
 
 const ICONS = {
-  shuriken: "<path d='M12 2.2c1.2 3.1 2.2 5.2 4.1 6.6l-4.1 3.2z'/><path d='M21.8 12c-3.1 1.2-5.2 2.2-6.6 4.1L12 12z'/><path d='M12 21.8c-1.2-3.1-2.2-5.2-4.1-6.6L12 12z'/><path d='M2.2 12c3.1-1.2 5.2-2.2 6.6-4.1L12 12z'/><circle cx='12' cy='12' r='1.6'/>",
+  gear: "<circle cx='12' cy='12' r='3.2'/><path d='M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.8 1.8M16.8 16.8l1.8 1.8M5.4 18.6l1.8-1.8M16.8 7.2l1.8-1.8'/><circle cx='12' cy='12' r='6.6'/>",
+  check: "<path d='m5 12.5 4.5 4.5L19 7.5'/>",
+  x: "<path d='M6 6l12 12M18 6 6 18'/>",
+  search: "<circle cx='11' cy='11' r='6.5'/><path d='m16 16 4.5 4.5'/>",
+  all: "<rect x='4' y='4' width='6.5' height='6.5' rx='1'/><rect x='13.5' y='4' width='6.5' height='6.5' rx='1'/><rect x='4' y='13.5' width='6.5' height='6.5' rx='1'/><rect x='13.5' y='13.5' width='6.5' height='6.5' rx='1'/>",
+  star: "<path d='m12 3.2 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.7l-5.4 3 1.2-6-4.5-4.2 6.1-.7z'/>",
+  run: "<circle cx='14' cy='4.8' r='1.8'/><path d='M8 21l3-6 3 2.5V22M6 11l3.5-3 4 1 2.5 3.5 3 .5M11 15l2-5'/>",
+  blade: "<path d='M19.5 4.5 9 15l-1.5-1.5L18 3h1.5zM7.5 13.5l3 3M6 15l3 3-2.5 2.5L4 18z'/>",
   monitor: "<rect x='3' y='4' width='18' height='12' rx='1.5'/><path d='M8 20h8M12 16v4'/>",
+  grid: "<rect x='3.5' y='4' width='17' height='13' rx='1.5'/><path d='M3.5 8.5h17M8 8.5V17M8 20h8'/>",
   speaker: "<path d='M4 9h4l5-4v14l-5-4H4z'/><path d='M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11'/>",
-  gamepad: "<path d='M7 8h10a4 4 0 0 1 4 4v1.5a2.5 2.5 0 0 1-4.6 1.4L15 13H9l-1.4 1.9A2.5 2.5 0 0 1 3 13.5V12a4 4 0 0 1 4-4z'/><path d='M7.5 10.5v3M6 12h3M15.5 11h.01M17.5 13h.01'/>",
-  grid: "<rect x='4' y='4' width='6.5' height='6.5' rx='1'/><rect x='13.5' y='4' width='6.5' height='6.5' rx='1'/><rect x='4' y='13.5' width='6.5' height='6.5' rx='1'/><rect x='13.5' y='13.5' width='6.5' height='6.5' rx='1'/>",
-  palette: "<path d='M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.6-2.1-.5-1.3.3-2.4 1.7-2.4H17a4 4 0 0 0 4-4c0-5-4-9.5-9-9.5z'/><circle class='f' cx='7.5' cy='11' r='1.2'/><circle class='f' cx='10' cy='7' r='1.2'/><circle class='f' cx='14.5' cy='7' r='1.2'/>",
+  heart: "<path d='M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z'/>",
+  keys: "<path d='M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3'/>",
+  touch: "<path d='M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-.5a6 6 0 0 1-5-2.7L4 15a1.5 1.5 0 0 1 2.5-1.7L9 16'/>",
   person: "<circle cx='12' cy='8' r='4'/><path d='M4 21a8 8 0 0 1 16 0'/>",
-  restore: "<path d='M4.5 12a7.5 7.5 0 1 0 2.2-5.3'/><path d='M4.5 4v4.2h4.2'/>",
-  back: "<circle cx='12' cy='12' r='9.3'/><path d='M13.5 8 9.5 12l4 4'/>",
-  check: "<circle cx='12' cy='12' r='9.3'/><path d='m7.8 12.3 2.8 2.8 5.6-5.9'/>",
-  left: "<path d='M15 5 8 12l7 7'/>",
-  right: "<path d='m9 5 7 7-7 7'/>",
-  exit: "<path d='M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10'/>",
-  bug: "<rect x='7' y='8' width='10' height='12' rx='5'/><path d='M12 8v12M9 5l1.5 3M15 5l-1.5 3M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2'/>",
+  server: "<rect x='3' y='4' width='18' height='6' rx='1'/><rect x='3' y='14' width='18' height='6' rx='1'/><path d='M7 7h.01M7 17h.01M11 7h6M11 17h6'/>",
+  left: "<path d='M15 5 8 12l7 7'/>", right: "<path d='m9 5 7 7-7 7'/>",
+  empty: "<circle cx='11' cy='11' r='6.5'/><path d='m16 16 4.5 4.5M8.5 11h5'/>",
 };
-// [id, top tab label, sidebar label, top icon, side icon]
-export const CATS = [["game", "Game", "Gameplay", "shuriken", "shuriken"], ["video", "Video", "Video", "monitor", "monitor"], ["audio", "Audio", "Audio", "speaker", "speaker"],
-  ["controls", "Controls", "Controls", "gamepad", "gamepad"], ["interface", "Interface", "Interface", "grid", "palette"], ["account", "Account", "Account", "person", "person"]];
-// extension rows registered under an old category id show under its new home
-export const ROW_HOMES = { game: ["game"], video: ["video"], audio: ["audio"], controls: ["controls"], interface: ["interface", "hud"], account: ["account", "server"] };
-
-function css() { if (document.getElementById("fsetCss")) { const o = document.getElementById("fsetCss"); if (o.getAttribute("data-v") === "up78") return; o.remove(); }
-  const s = document.createElement("style"); s.id = "fsetCss"; s.setAttribute("data-v", "up78"); s.textContent = CSS; document.head.append(s); }
-function icon(h, name) { const i = h("i", { class: "fsI", "aria-hidden": "true", style: { display: "contents" } }); i.innerHTML = `<svg class="ic" viewBox="0 0 24 24">${ICONS[name] || ""}</svg>`; return i; }
-
-// ---- the ink-wash background, drawn procedurally as one SVG (village, pagodas, clouds, mist) ----
-function pagoda(x, base, w, tiers) {
-  let d = "", y = base, rw = w, bodyH = w * 0.42;
-  for (let i = 0; i < tiers; i++) {
-    const bw = rw * 0.62; d += `M${x - bw / 2} ${y}V${y - bodyH}H${x + bw / 2}V${y}Z`; y -= bodyH;
-    const rh = rw * 0.26; d += `M${x - rw * 0.62} ${y + 2}Q${x - rw * 0.42} ${y - rh * 0.2} ${x - rw * 0.32} ${y - rh}H${x + rw * 0.32}Q${x + rw * 0.42} ${y - rh * 0.2} ${x + rw * 0.62} ${y + 2}Z`;
-    y -= rh * 0.9; rw *= 0.8; bodyH *= 0.86;
-  }
-  d += `M${x - 1.6} ${y}V${y - w * 0.7}H${x + 1.6}V${y}Z`; return d;
-}
-function house(x, base, w) { const h = w * 0.45; return `M${x} ${base}V${base - h}H${x + w}V${base}Z M${x - w * 0.18} ${base - h + 2}Q${x + w * 0.1} ${base - h - w * 0.05} ${x + w * 0.2} ${base - h - w * 0.32}H${x + w * 0.8}Q${x + w * 0.9} ${base - h - w * 0.05} ${x + w * 1.18} ${base - h + 2}Z`; }
-function swirl(cx, cy, r, turns) { let d = "", n = Math.round(turns * 28); for (let i = 0; i <= n; i++) { const t = i / n, a = t * turns * Math.PI * 2, rr = r * (1 - t * 0.82); d += (i ? "L" : "M") + (cx + Math.cos(a) * rr).toFixed(1) + " " + (cy + Math.sin(a) * rr * 0.62).toFixed(1); } return d; }
-function cloud(cx, cy, s) { return `M${cx - 60 * s} ${cy}a${26 * s} ${22 * s} 0 0 1 ${40 * s} ${-18 * s}a${32 * s} ${28 * s} 0 0 1 ${56 * s} ${-6 * s}a${26 * s} ${22 * s} 0 0 1 ${36 * s} ${24 * s}Z`; }
-export function sceneSvg(bw) {
-  let vil = "";
-  if (!bw) {
-    const L = [[70, 820, 92, 4], [205, 850, 70, 3], [330, 870, 54, 3], [1330, 850, 80, 4], [1460, 820, 100, 5], [1560, 870, 60, 3]];
-    for (const p of L) vil += pagoda(...p);
-    for (let i = 0; i < 11; i++) vil += house(10 + i * 38 + (i % 3) * 7, 900 - (i % 2) * 8, 34 + (i % 3) * 6) + house(1230 + i * 34, 905 - (i % 2) * 10, 30 + (i % 4) * 5);
-  }
-  let sw = "";
-  for (const [x, y, r, t] of [[260, 900, 120, 1.6], [470, 905, 80, 1.4], [1180, 900, 110, 1.6], [1430, 905, 140, 1.7], [1520, 130, 90, 1.5], [1380, 70, 60, 1.3], [90, 250, 70, 1.4], [760, 905, 60, 1.3]]) sw += `<path d="${swirl(x, y, r, t)}"/>`;
-  let cl = ""; for (const [x, y, s] of [[300, 905, 2.2], [1250, 905, 2.4], [620, 912, 1.6], [1530, 160, 1.4], [150, 270, 1.1], [980, 915, 1.8]]) cl += `<path d="${cloud(x, y, s)}"/>`;
-  return `<svg class="fsScene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
-<radialGradient id="fsG1" cx=".55" cy=".45" r=".6"><stop offset="0" stop-color="#3f7dff" stop-opacity=".32"/><stop offset="1" stop-color="#3f7dff" stop-opacity="0"/></radialGradient>
-<linearGradient id="fsG2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a2a80" stop-opacity="0"/><stop offset="1" stop-color="#020a2c" stop-opacity=".95"/></linearGradient>
-<filter id="fsInk" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="14"/></filter></defs>
-<rect width="1600" height="900" fill="url(#fsG1)"/>
-<g filter="url(#fsInk)"><path d="M0 640Q160 520 300 600T620 560T900 620T1220 540T1600 600V900H0Z" fill="#3a6fd8" opacity=".16"/><path d="M0 720Q200 640 380 700T760 680T1120 720T1600 690V900H0Z" fill="#1b4bb8" opacity=".22"/>
-${bw ? "" : `<path d="${vil}" fill="#06143f" opacity=".92"/>`}</g>
-<g fill="none" stroke="#5f9bff" stroke-width="3" stroke-linecap="round" opacity=".42">${sw}</g>
-<g fill="#0c2c86" stroke="#4f8dff" stroke-width="2" opacity=".55">${cl}</g>
-<rect y="560" width="1600" height="340" fill="url(#fsG2)"/></svg>`;
-}
-const LOGO_SPLASH = `<svg viewBox="0 0 300 130" aria-hidden="true"><path d="M8 92C40 60 90 38 160 30c40-5 80 2 128-14-34 26-70 34-112 40-46 6-92 20-150 58z" fill="#1d5bff" opacity=".55"/><path d="M30 104c50-26 110-40 190-46 20-2 46-6 70-16-30 22-64 30-104 34-52 4-100 14-156 40z" fill="#0b2a8a" opacity=".85"/><path d="M14 40c12-12 30-22 44-24-12 8-22 18-28 30zM250 92c10 2 24 0 36-8-8 12-20 18-34 18z" fill="#3f8dff" opacity=".6"/></svg>`;
-const EMBLEM = `<svg class="fsEmb" viewBox="0 0 200 200" aria-hidden="true"><g fill="rgba(60,130,255,.16)" stroke="rgba(120,180,255,.55)" stroke-width="2.2">
-<circle cx="100" cy="100" r="78" fill="none"/><circle cx="100" cy="100" r="70" fill="none" stroke-width="1"/>
-<path d="M100 22c8 26 16 42 34 54l-34 24z"/><path d="M178 100c-26 8-42 16-54 34l-24-34z"/><path d="M100 178c-8-26-16-42-34-54l34-24z"/><path d="M22 100c26-8 42-16 54-34l24 34z"/>
-<circle cx="100" cy="100" r="12" fill="rgba(6,20,60,.9)"/></g><g fill="none" stroke="rgba(110,170,255,.45)" stroke-width="3" stroke-linecap="round"><path d="${swirl(40, 186, 34, 1.4)}"/><path d="${swirl(170, 190, 28, 1.3)}"/></g></svg>`;
-
-function inBleach() { try { const S = window.SL, b = S && S.bw; return !!((b && b.active) || (document.body && document.body.classList && document.body.classList.contains("bwOn"))); } catch (e) { return false; } }
+const svg = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
+function css() { const o = document.getElementById("s2Css"); if (o) { if (o.getAttribute("data-v") === VERSION) return; o.remove(); }
+  const s = document.createElement("style"); s.id = "s2Css"; s.setAttribute("data-v", VERSION); s.textContent = CSS; document.head.append(s); }
+const lsGet = (k) => { try { return W.localStorage ? W.localStorage.getItem(k) : null; } catch (e) { return null; } };
+const lsSet = (k, v) => { try { W.localStorage && W.localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+const lsDel = (k) => { try { W.localStorage && W.localStorage.removeItem(k); } catch (e) {} };
+export const off = () => lsGet("slSet2") === "0";
+export function loadFavs() { try { const v = JSON.parse(lsGet(FAV_KEY) || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch (e) { return []; } }
+const saveFavs = (l) => lsSet(FAV_KEY, JSON.stringify(l));
+const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+export function matches(meta, q) { const words = norm(q).trim().split(/\s+/).filter(Boolean); if (!words.length) return true; const hay = norm([meta.label, meta.desc, meta.kw, meta.page].join(" ")); return words.every((w) => hay.includes(w)); }
+let lastPage = null;   // the page the menu reopens on (this session)
 
 function renderSettingsPanel(p, root, a, B) {
+  if (off()) return render78(p, root, a, B);
   const Y = (p.rows && p.rows.rows) || {};
   const { h: t, clear: J, keyName: K, ACTION_LABELS: U, DEFAULT_KEYS: H, saveSettings: $, saveMenuStyle: G, defaultSettings: Q, listSlots: Z, currentSlot: ee, SLOT_COUNT: te, slotUnlocked: ne, rankOf: oe,
     bus: F, EXTRA_KEYS: N, EXTRA_LABELS: ae, withExtra: se, sfx: u, MP_URL: ie, loadMpx: re, openBugReport: le, applyHud: O, exitToMenu: I } = p;
-  const playing = () => !!(window.SL && window.SL.playing), pct = (e) => Math.round(e * 100) + "%";
+  const playing = () => !!(W.SL && W.SL.playing), pct = (e) => Math.round(e * 100) + "%";
   const ui = () => { try { u && u.ui && u.ui(); } catch (e) {} };
   css(); J(root);
-  const R = Q(), bw = inBleach();
-  let w = JSON.stringify(a), dirty = false, m = "game";
-  const stat = t("span", { class: "fsStat", id: "fsStat", "aria-live": "polite" });
-  const changed = () => { O(a); F.emit("settings", a); dirty = JSON.stringify(a) !== w; stat.textContent = dirty ? "Unsaved changes: Apply keeps them, Back undoes them" : ""; };
-  const save = () => { $(a); O(a); w = JSON.stringify(a); dirty = false; stat.textContent = "Saved ✓"; ui(); };
-  const commitMenuStyle = () => { const e = JSON.parse(w); e.menuStyle = a.menuStyle; w = JSON.stringify(e); G(a.menuStyle); };
-  const revert = () => { if (!dirty) return; const e = JSON.parse(w); for (const r of Object.keys(a)) r in e || delete a[r]; Object.assign(a, e); dirty = false; O(a); F.emit("settings", a); };
+  const R = Q(), RM = (() => { try { return !!(a.reduceMotion || (W.matchMedia && W.matchMedia("(prefers-reduced-motion: reduce)").matches)); } catch (e) { return false; } })();
+  let favs = loadFavs(), page = lastPage || (favs.length ? "fav" : "gameplay"), q = "", saveT = 0, flashT = 0, msg = "";
 
-  // ---- info panel ----
-  const dT = t("h3", { class: "fsBrush", id: "fsDescT" }), dP = t("p", { id: "fsDescP" });
-  const D = t("aside", { class: "fsDesc fsPan", id: "fsDesc", "aria-live": "polite" }, dT, dP); D.insertAdjacentHTML ? D.insertAdjacentHTML("beforeend", EMBLEM) : null;
-  const info = (name, desc) => { dT.textContent = name; dP.textContent = desc; };
-  const list = t("div", { class: "fsList", id: "fsList", role: "list" });
-  const head = t("h2", { class: "fsBrush", id: "fsHead" });
-  let keysHere = [];
+  // ---- auto-save: every change applies live at once, and is written (and the tick flashes) a moment later ----
+  const sv = t("div", { class: "s2Sv", id: "s2Saved", "aria-live": "polite" }); sv.innerHTML = svg("check") + "<span>Saved automatically</span>";
+  const flash = () => { sv.classList.remove("on"); void sv.offsetWidth; sv.classList.add("on"); clearTimeout(flashT); flashT = setTimeout(() => sv.classList.remove("on"), 1300); };
+  const saveNow = () => { if (!saveT) return; clearTimeout(saveT); saveT = 0; $(a); flash(); };
+  const changed = () => { O(a); F.emit("settings", a); clearTimeout(saveT); saveT = setTimeout(() => { saveT = 1; saveNow(); }, 140); };
+  const commitMenuStyle = () => { G(a.menuStyle); };
 
-  // ---- row builders (same signatures as the old ones, so extension rows keep working) ----
-  const row = (label, desc, control, key) => {
-    if (key) keysHere.push(key);
-    const r = t("div", { class: "fsRow", tabindex: "0", role: "listitem", "data-set": key || label, "aria-label": label }, t("span", { class: "fsL" }, label), t("span", { class: "fsC" }, control), t("small", { class: "fsRd" }, desc));
-    const on = () => { list.querySelectorAll(".fsRow.on").forEach((l) => l.classList.remove("on")); r.classList.add("on"); info(label, desc); };
-    r.addEventListener("pointerenter", on); r.addEventListener("focusin", on); r.addEventListener("pointerdown", on);
-    r._desc = desc; return r;
+  // ---- card builders (same names and arguments as the up78 builders, so extension rows keep working) ----
+  let curPage = "gameplay";
+  const hl = (el, text) => { el.replaceChildren(); const s = String(text || ""), words = norm(q).trim().split(/\s+/).filter(Boolean); if (!words.length) { el.append(s); return; }
+    const ns = norm(s); const marks = []; for (const w of words) { let i = ns.indexOf(w); while (i >= 0) { marks.push([i, i + w.length]); i = ns.indexOf(w, i + w.length); } }
+    marks.sort((x, y) => x[0] - y[0]); let at = 0; for (const [b, e] of marks) { if (b < at) continue; if (b > at) el.append(s.slice(at, b)); el.append(t("mark", {}, s.slice(b, e))); at = e; } if (at < s.length) el.append(s.slice(at)); };
+  const card = (meta, control, cls) => {
+    meta.page = meta.page || curPage; meta.pageName = (PAGES.find((x) => x[0] === meta.page) || [0, ""])[1];
+    const isFav = favs.includes(meta.fid);
+    const st = t("button", { type: "button", class: "s2St" + (isFav ? " on" : ""), "data-star": meta.fid, "aria-pressed": isFav ? "true" : "false", "aria-label": (isFav ? "Unpin " : "Pin ") + meta.label, title: isFav ? "Remove from Favourites" : "Add to Favourites", onclick: (e) => { e.stopPropagation(); toggleFav(meta.fid); } });
+    st.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${"m12 3.2 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.7l-5.4 3 1.2-6-4.5-4.2 6.1-.7z"}"/></svg>`;
+    const nm = t("b", { class: "s2N" }), ds = t("small", { class: "s2D" }), wr = t("small", { class: "s2W" }); hl(nm, meta.label); hl(ds, meta.desc);
+    const c = t("div", { class: "s2Card" + (cls ? " " + cls : ""), tabindex: "0", role: "group", "data-fid": meta.fid, "data-set": meta.key || meta.label, "aria-label": meta.label }, st, t("div", { class: "s2Tx" }, nm, ds, wr), t("div", { class: "s2C" }, control));
+    c._meta = meta; c._warn = (s) => { wr.textContent = s || ""; c.classList.toggle("warn", !!s); }; return c;
   };
-  const arrowBtn = (dir, label, attrs, fn) => { const b = t("button", Object.assign({ type: "button", class: "fsA", "aria-label": label + (dir < 0 ? " previous" : " next"), onclick: fn }, attrs)); b.innerHTML = `<svg class="ic" viewBox="0 0 24 24">${ICONS[dir < 0 ? "left" : "right"]}</svg>`; return b; };
+  const kwOf = (k) => (KW[k] || "");
+  const row = (label, desc, control, key) => card({ fid: key ? "s:" + key : "r:" + label, label, desc, key, kw: kwOf(key || label) }, control);
+  const arrow = (dir, label, attrs, fn) => { const b = t("button", Object.assign({ type: "button", class: "s2A", "aria-label": label + (dir < 0 ? " previous" : " next"), onclick: fn }, attrs)); b.innerHTML = svg(dir < 0 ? "left" : "right"); return b; };
   const pick = (key, label, desc, opts, cb) => {
     const v = t("b", {}), idx = () => Math.max(0, opts.findIndex((k) => k[0] === a[key])), paint = () => { v.textContent = opts[idx()][1]; };
     const step = (k) => { const n = (idx() + k + opts.length) % opts.length; a[key] = opts[n][0]; paint(); cb && cb(); changed(); ui(); };
-    paint();
-    const r = row(label, desc, t("span", { class: "fsPick" }, arrowBtn(-1, label, { "data-prev": key }, () => step(-1)), v, arrowBtn(1, label, { "data-next": key }, () => step(1))), key);
-    r._step = step; return r;
+    paint(); const c = card({ fid: "s:" + key, key, label, desc, kw: kwOf(key) + " " + opts.map((o) => o[1]).join(" ") }, t("span", { class: "s2Pk" }, arrow(-1, label, { "data-prev": key }, () => step(-1)), v, arrow(1, label, { "data-next": key }, () => step(1))));
+    c._step = step; c._repaint = paint; return c;
   };
-  const pill = (key, label, desc, opts, cb) => {
-    const idx = () => Math.max(0, opts.findIndex((k) => k[0] === a[key]));
-    const bs = opts.map(([, l], i) => t("button", { type: "button", "data-pill": key, "data-i": String(i), "aria-pressed": "false", onclick: () => set(i) }, l));
-    const paint = () => { const c = idx(); bs.forEach((b, i) => { b.classList.toggle("on", i === c); b.setAttribute("aria-pressed", i === c ? "true" : "false"); }); };
-    const set = (i) => { if (opts[i][0] === a[key] && idx() === i) return; a[key] = opts[i][0]; paint(); cb && cb(); changed(); ui(); };
-    paint();
-    const r = row(label, desc, t("span", { class: "fsPill", role: "group", "aria-label": label }, ...bs), key);
-    r._step = () => set(1 - idx()); r._enter = r._step; return r;
+  const pill = (key, label, desc, opts, cb) => {   // a two-value setting: ON / OFF switch with a gem knob. opts[0] = the ON value
+    const isOn = () => Math.max(0, opts.findIndex((k) => k[0] === a[key])) === 0;
+    const sp = t("span", {}), b = t("button", { type: "button", class: "s2Tg", role: "switch", "data-pill": key, "aria-label": label, onclick: () => set(!isOn()) }, t("i", { "aria-hidden": "true" }), sp);
+    const paint = () => { const on = isOn(); b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); sp.textContent = on ? opts[0][1] : opts[1][1]; };
+    const set = (on) => { a[key] = opts[on ? 0 : 1][0]; paint(); cb && cb(); changed(); ui(); };
+    paint(); const c = card({ fid: "s:" + key, key, label, desc, kw: kwOf(key) + " on off toggle" }, b);
+    c._step = () => set(!isOn()); c._enter = c._step; c._repaint = paint; return c;
   };
-  const onoff = (key, label, desc, on = "On", off = "Off") => pill(key, label, desc, [[!0, on], [!1, off]]);
+  const onoff = (key, label, desc, on = "ON", offL = "OFF") => pill(key, label, desc, [[!0, /^(on|shown)$/i.test(on) ? "ON" : on], [!1, /^(off|hidden)$/i.test(offL) ? "OFF" : offL]]);
   const slide = (key, label, desc, min, max, step, fmt = pct) => {
     const val = () => a[key] ?? R[key];
     const box = t("b", {}, fmt(val())), fill = (el) => { try { el.style.setProperty("--p", ((val() - min) / (max - min) * 100).toFixed(1) + "%"); } catch (e) {} };
     const inp = t("input", { type: "range", min, max, step, value: val(), "aria-label": label, "data-range": key, oninput: (k) => { a[key] = parseFloat(k.target.value); box.textContent = fmt(a[key]); fill(inp); changed(); } });
-    fill(inp);
-    const r = row(label, desc, t("span", { class: "fsSl" }, inp, box), key);
+    fill(inp); const c = card({ fid: "s:" + key, key, label, desc, kw: kwOf(key) + " slider" }, t("span", { class: "s2Sl" }, inp, box));
     const dec = (String(step).split(".")[1] || "").length;
-    r._step = (d) => { const n = Math.min(max, Math.max(min, +(val() + d * step).toFixed(dec))); if (n === val()) return; a[key] = n; inp.value = n; box.textContent = fmt(n); fill(inp); changed(); };
-    return r;
+    c._step = (d) => { const n = Math.min(max, Math.max(min, +(val() + d * step).toFixed(dec))); if (n === val()) return; a[key] = n; inp.value = n; box.textContent = fmt(n); fill(inp); changed(); };
+    c._repaint = () => { inp.value = val(); box.textContent = fmt(val()); fill(inp); }; return c;
   };
-  const act = (label, desc, text, fn, id) => { const b = t("button", { type: "button", class: "fsBtn", id, onclick: () => { ui(), fn(); } }, text); const r = row(label, desc, b); r._enter = () => b.click(); return r; };
-  const show = (label, desc, text) => row(label, desc, t("span", { class: "fsV" }, text));
-  const sec = (title) => t("div", { class: "fsSec", role: "presentation" }, title);
+  const act = (label, desc, text, fn, id) => { const b = t("button", { type: "button", class: "s2Btn", id, onclick: () => { ui(); fn(); } }, text); const c = card({ fid: "a:" + (id || label), label, desc, kw: kwOf(id || label) }, b); c._enter = () => b.click(); return c; };
+  const info = (label, desc, text) => card({ fid: "i:" + label, label, desc, kw: kwOf(label) }, t("span", { class: "s2V" }, text));
+  const sec = (title, extra) => t("div", { class: "s2Sec", role: "presentation" }, t("span", {}, title), extra || null);
+  const KW = { sensitivity: "camera mouse look speed", invertY: "camera flip vertical", shiftSide: "shoulder camera shift lock aim", camShake: "screen shake impact hits", moveStyle: "animation walk run 2.0 flips",
+    playCine: "cinematic cutscene play", introSubs: "subtitles captions intro", introVoices: "voice speech tts intro", quality: "graphics detail performance fps low medium high auto", resScale: "resolution render scale pixel",
+    drawDistance: "view distance fog far", brightness: "gamma light dark", showFps: "fps frame counter performance", muted: "mute sound silence", master: "volume", music: "volume bgm", sfx: "volume effects",
+    touchSize: "mobile phone tablet buttons", touchAlpha: "mobile phone transparency buttons", hudScale: "hud size ui scale", showMinimap: "map hud", showTracker: "quest mission hud", waypoint: "marker arrow quest mission",
+    chatFade: "chat messages fade", showPlayers: "players hide others multiplayer", showNames: "name tags players", chatFilter: "swear profanity censor chat", menuStyle: "main menu classic art", reduceMotion: "motion sickness shake accessibility dash",
+    gkCine: "goku transformation cinematic", realmMed: "inner realm meditation r", realmWake: "death respawn inner realm awaken", fullscreen: "window fullscreen", auraKey: "chakra unleash aura key bind", auraColour: "chakra unleash aura colour color" };
 
-  // ---- top tabs and sidebar (kept in sync) ----
-  const tabs = t("nav", { class: "fsTabs", id: "fsTabs", role: "tablist", "aria-label": "Settings categories" });
-  const side = t("aside", { class: "fsSide fsPan", id: "fsSide", "aria-label": "Settings categories" });
-  const go = (id) => { if (!CATS.some((c) => c[0] === id)) return; ui(); m = id; render(); };
-  for (const [id, top, sd, i1, i2] of CATS) {
-    tabs.append(t("button", { type: "button", "data-stab": id, role: "tab", "aria-label": top, "aria-selected": "false", onclick: () => go(id) }, icon(t, i1), t("span", {}, top)));
-    side.append(t("button", { type: "button", "data-side": id, "aria-label": sd, onclick: () => go(id) }, icon(t, i2), t("span", {}, sd)));
+  // ---- favourites ----
+  const favN = t("span", { class: "s2Bdg", id: "s2FavN" });
+  const paintFavN = () => { favN.textContent = String(favs.length); favN.setAttribute("data-n", String(favs.length)); };
+  function toggleFav(fid) {
+    ui(); const i = favs.indexOf(fid); i >= 0 ? favs.splice(i, 1) : favs.push(fid); saveFavs(favs); paintFavN();
+    for (const s of grid.querySelectorAll(".s2St")) if (s.getAttribute("data-star") === fid) { const on = favs.includes(fid); s.classList.toggle("on", on); s.setAttribute("aria-pressed", on ? "true" : "false"); s.setAttribute("title", on ? "Remove from Favourites" : "Add to Favourites"); }
+    if (page === "fav" && !q) render(fid);
   }
 
-  function render() {
-    keysHere = []; list.replaceChildren(); list.scrollTop = 0;
-    tabs.querySelectorAll("button").forEach((n) => { const on = n.getAttribute("data-stab") === m; n.classList.toggle("on", on); n.setAttribute("aria-selected", on ? "true" : "false"); });
-    side.querySelectorAll("button").forEach((n) => n.classList.toggle("on", n.getAttribute("data-side") === m));
-    const cat = CATS.find((c) => c[0] === m); head.textContent = cat[2] + " Settings";
-    const e = (...n) => list.append(...n);
-    if (m === "game") {
-      e(sec("Camera & Movement"),
-        slide("sensitivity", "Camera Sensitivity", "How fast the camera turns when you move the mouse or drag your finger.", 0.3, 2.5, 0.1, (n) => n.toFixed(1) + "×"),
-        onoff("invertY", "Invert Camera Y", "Moving up looks down and moving down looks up, like a flight game."),
-        pick("shiftSide", "Shift Lock Shoulder", "Which shoulder the camera sits over in shift lock. Swap it any time with the shoulder key (L).", [["left", "Left"], ["right", "Right"]]),
-        pick("camShake", "Camera Shake", "How much the screen shakes from hits, explosions and transformations.", [[1, "Full"], [0.5, "Low"], [0, "Off"]]),
-        pick("moveStyle", "Movement Style", "Classic keeps the original walk, run and jump. New adds the 2.0 lean, turn bank, stop brace and flips.", [["classic", "Classic"], ["new", "New"]], () => { const x = JSON.parse(w); x.moveStyle = a.moveStyle; w = JSON.stringify(x); try { window.__slSetMove && window.__slSetMove(a.moveStyle); } catch (y) {} }),
-        sec("Story & Cinematics"),
-        pill("playCine", "Play Cinematic", "Plays the short cinematic when you press Play.", [["on", "On"], ["off", "Off"]]),
-        pill("introSubs", "Intro Subtitles", "Shows subtitles for the spoken lines in the intro.", [["on", "On"], ["off", "Off"]]),
-        pill("introVoices", "Intro Voices", "Speaks the intro dialogue with your device's built-in voices.", [["on", "On"], ["off", "Off"]]),
-        act("Watch the intro again", "Plays the intro cinematic right now.", "▶ Replay", () => window.SL && window.SL.replayIntro && window.SL.replayIntro(), "replayIntro"),
-        act("Story Mode sneak peek", "Plays the Story Mode teaser right now.", "▶ Replay", () => window.SLStoryLaunch && window.SLStoryLaunch.playTeaser("settings"), "replayStoryTeaser"),
-        act("Vex's message", "Hear Vex's speech again, with subtitles.", "▶ Play", () => window.SL && window.SL.replayVexSpeech && window.SL.replayVexSpeech(), "replayVex"),
-        act("Ryukami reveal", "Watch the Celestial clan reveal again.", "☀ Watch", () => window.SL && window.SL.replayRyukami && window.SL.replayRyukami(), "replayRyukami"));
-    } else if (m === "video") {
+  // ---- key bindings ----
+  const allActions = () => Object.keys({ ...H, ...N });
+  const actLabel = (n) => U[n] || ae[n] || n;
+  const users = (code, but) => code ? allActions().filter((x) => x !== but && a.keys[x] === code) : [];
+  const auraApi = () => W.__ux75 && W.__ux75.CK ? W.__ux75 : null;
+  const keyCard = (n) => {
+    const b = t("button", { type: "button", class: "s2Btn s2K", "data-action": n, "aria-label": "Rebind " + actLabel(n) }, K(a.keys[n]));
+    const c = card({ fid: "k:" + n, label: actLabel(n), desc: "Bound to " + K(a.keys[n]), kw: "key bind rebind keybind control " + (KEY_KW[n] || "") + " " + K(a.keys[n]), page: "keybinds" }, b);
+    b.addEventListener("click", () => {
+      ui(); b.textContent = "Press a key…"; b.classList.add("cap"); c._warn("Press the new key (hold Shift first for Shift+key). Esc cancels.");
+      B.capture = (s) => {
+        B.capture = null;
+        if (s !== "Escape") {
+          const was = a.keys[n], clash = users(s, n);
+          for (const x of clash) a.keys[x] = was;   // the same swap the old menu did
+          a.keys[n] = s; changed();
+          msg = clash.length ? `${K(s)} was used by ${clash.map(actLabel).join(", ")}: swapped, ${clash.length > 1 ? "they are" : "it is"} now ${K(was)}.` : "";
+        }
+        render("k:" + n);
+      };
+    });
+    const dup = users(a.keys[n], n); if (dup.length) c._warn("Also used by " + dup.map(actLabel).join(", "));
+    else { const A = auraApi(); if (A && a.keys[n] && A.CK.key === a.keys[n]) c._warn("Also used by Chakra Unleash"); }
+    c._enter = () => b.click(); return c;
+  };
+  const resetBtn = (label, fn, id) => { let armed = 0; const b = t("button", { type: "button", class: "s2Btn sm s2Rst", id, onclick: (e) => { e.stopPropagation(); ui();
+    if (!armed) { b.textContent = "Confirm reset?"; b.classList.add("conf"); armed = setTimeout(() => { armed = 0; b.textContent = label; b.classList.remove("conf"); }, 3000); return; }
+    clearTimeout(armed); armed = 0; fn(); } }, label); return b; };
+  const resetKeys = (list) => { const D0 = { ...H, ...N }; for (const n of list) a.keys[n] = D0[n]; msg = ""; changed(); render(); };
+
+  // ---- pages ----
+  const BUILD = {
+    gameplay: (e) => e(
+      pick("moveStyle", "Movement Style", "Classic keeps the original walk, run and jump. New adds the 2.0 lean, turn bank, stop brace and flips.", [["classic", "Classic"], ["new", "New"]], () => { try { W.__slSetMove && W.__slSetMove(a.moveStyle); } catch (y) {} }),
+      pill("playCine", "Play Cinematic", "Plays the short cinematic when you press Play.", [["on", "ON"], ["off", "OFF"]]),
+      W.__SLr2key || lsGet("slRealm2Med") != null ? lsPill("realmMed", "slRealm2Med", "Inner Realm Meditation", "Pressing the Inner Realm key sits you down to meditate for a moment first.") : null,
+      W.__SLr2down || lsGet("slRealm2Wake") != null ? lsPill("realmWake", "slRealm2Wake", "Awaken in Your Inner Realm", "When you fall in the Shinobi world you wake in your inner realm before the hospital.") : null,
+      act("Watch the intro again", "Plays the intro cinematic right now.", "▶ Replay", () => W.SL && W.SL.replayIntro && W.SL.replayIntro(), "replayIntro"),
+      act("Story Mode sneak peek", "Plays the Story Mode teaser right now.", "▶ Replay", () => W.SLStoryLaunch && W.SLStoryLaunch.playTeaser("settings"), "replayStoryTeaser"),
+      act("Vex's message", "Hear Vex's speech again, with subtitles.", "▶ Play", () => W.SL && W.SL.replayVexSpeech && W.SL.replayVexSpeech(), "replayVex"),
+      act("Ryukami reveal", "Watch the Celestial clan reveal again.", "☀ Watch", () => W.SL && W.SL.replayRyukami && W.SL.replayRyukami(), "replayRyukami")),
+    combat: (e) => {
+      e(pick("shiftSide", "Shift Lock Shoulder", "Which shoulder the camera sits over in shift lock. Swap any time with the shoulder key.", [["left", "Left"], ["right", "Right"]]),
+        pick("camShake", "Camera Shake", "How much the screen shakes from hits, explosions, dashes and transformations.", [[1, "Full"], [0.5, "Low"], [0, "Off"]]));
+      const A = auraApi();
+      if (A) {
+        const b = t("button", { type: "button", class: "s2Btn s2K", id: "s2AuraKey", "data-aura": "key" }, K(A.CK.key));
+        const c = card({ fid: "u:auraKey", label: "Chakra Unleash Key", desc: "The key that bursts your chakra aura on and off (Shift + key picks the colour).", kw: KW.auraKey, page: "combat" }, b);
+        const p0 = () => W.SL && (W.SL.profile || (W.SL.game && W.SL.game.profile));
+        b.addEventListener("click", () => { ui(); const pr = p0(); if (!pr) { c._warn("Load a character first: this key is saved with your character."); return; }
+          b.textContent = "Press a key…"; b.classList.add("cap");
+          B.capture = (s) => { B.capture = null; if (s !== "Escape" && !/^Shift\+/.test(s)) { A.CK.key = s; pr.ux75 = pr.ux75 || {}; pr.ux75.key = s; try { W.SL.saveNow && W.SL.saveNow(false); } catch (x) {} flash(); } render("u:auraKey"); }; });
+        const dup = Object.keys(a.keys || {}).filter((x) => a.keys[x] && a.keys[x] === A.CK.key); if (dup.length) c._warn("Also used by " + dup.map(actLabel).join(", "));
+        e(c, A.openPicker ? act("Chakra Unleash Colour", "Pick the colour of your chakra aura from the colours you own.", "Choose colour", () => A.openPicker(), "s2AuraCol") : null);
+      }
+    },
+    graphics: (e) => {
       const de = document.documentElement, can = !!(de.requestFullscreen || de.webkitRequestFullscreen);
       const v = t("b", {}, document.fullscreenElement ? "Fullscreen" : "Windowed");
       const flip = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await (de.requestFullscreen || de.webkitRequestFullscreen).call(de); } catch (x) {} setTimeout(() => { v.textContent = document.fullscreenElement ? "Fullscreen" : "Windowed"; }, 300); };
-      const fr = row("Window Mode", can ? "Fullscreen hides the browser bars. Press Esc to leave fullscreen." : "This browser doesn't allow fullscreen for web games (iPhone Safari).",
-        can ? t("span", { class: "fsPick" }, arrowBtn(-1, "Window mode", {}, flip), v, arrowBtn(1, "Window mode", { "data-next": "fullscreen" }, flip)) : t("span", { class: "fsV" }, "Not supported here"));
+      const fr = card({ fid: "s:fullscreen", label: "Window Mode", desc: can ? "Fullscreen hides the browser bars. Esc leaves fullscreen." : "This browser doesn't allow fullscreen for web games (iPhone Safari).", kw: KW.fullscreen },
+        can ? t("span", { class: "s2Pk" }, arrow(-1, "Window mode", {}, flip), v, arrow(1, "Window mode", { "data-next": "fullscreen" }, flip)) : t("span", { class: "s2V" }, "Not supported here"));
       if (can) fr._step = flip;
-      e(sec("Display"), fr,
-        pick("quality", "Graphics Quality", "Auto watches your FPS and turns detail up or down for you. Low is fastest, High is full detail.", [["auto", "Auto"], ["low", "Low"], ["medium", "Medium"], ["high", "High"]]),
-        show("Graphics Level Now", "The detail level Auto picked for this device right now. It keeps adjusting while you play.", window.SL && window.SL.perf ? window.SL.perf.label() : "—"),
+      e(fr, pick("quality", "Graphics Quality", "Auto watches your FPS and turns detail up or down for you. Low is fastest, High is full detail.", [["auto", "Auto"], ["low", "Low"], ["medium", "Medium"], ["high", "High"]]),
+        info("Graphics Level Now", "The detail level Auto picked for this device right now.", W.SL && W.SL.perf ? W.SL.perf.label() : "—"),
         pick("resScale", "Render Resolution", "Draws the 3D world at a lower resolution for more FPS. 100% is the sharpest.", [[1, "100%"], [0.85, "85%"], [0.7, "70%"], [0.5, "50%"]]),
         slide("drawDistance", "View Distance", "How far into the world you can see. Lower runs faster on older devices.", 70, 260, 10, (s) => s + " m"),
         slide("brightness", "Brightness", "Makes the whole game picture brighter or darker.", 0.7, 1.3, 0.05),
-        sec("Performance"),
-        onoff("showFps", "Show FPS", "Shows your frames per second and the graphics level in the corner of the screen."),
-        show("Frame Rate Limit", "The game runs at your screen's refresh rate.", "Coming in a later update"));
-    } else if (m === "audio") {
-      e(sec("Sound"), pill("muted", "Sound", "Turns every sound in the game on or off.", [[!1, "On"], [!0, "Off"]]),
-        slide("master", "Master Volume", "The volume of everything in the game.", 0, 1, 0.05),
-        slide("music", "Music", "The volume of the background music.", 0, 1, 0.05),
-        slide("sfx", "Sound Effects", "The volume of hits, jutsu and menu sounds.", 0, 1, 0.05));
-    } else if (m === "controls") {
-      keysHere.push("keys"); se(a.keys); e(sec("Key Bindings"));
-      for (const n of Object.keys({ ...H, ...N })) {
-        const b = t("button", { type: "button", class: "fsBtn fsKey", "data-action": n, onclick: () => { b.textContent = "Press a key…"; b.classList.add("primary"); B.capture = (s) => { if (s !== "Escape") { for (const [i, l] of Object.entries(a.keys)) l === s && i !== n && (a.keys[i] = a.keys[n]); a.keys[n] = s; changed(); } render(); }; } }, K(a.keys[n]));
-        const r = row(U[n] || ae[n], "Click, then press the new key (hold Shift first for a Shift+key combo). Esc cancels. If the key is already used, the two actions swap.", b); r._enter = () => b.click(); e(r);
-      }
-      e(show("Always On", "These controls can't be changed.", "Arrows move · tap Left Shift to dodge (Shift+1-4 is the clan bar) · L-Ctrl shift lock · / or Enter open chat (Enter sends, Esc closes) · mouse: click to lock camera, left/right click attack, wheel zoom"),
-        sec("Touch Controls"),
-        slide("touchSize", "Touch Button Size", "Phones and tablets: the size of the on-screen buttons.", 0.8, 1.3, 0.05),
-        slide("touchAlpha", "Touch Button Opacity", "Phones and tablets: how solid or see-through the on-screen buttons are.", 0.4, 1, 0.05));
-    } else if (m === "interface") {
-      e(sec("HUD"),
-        slide("hudScale", "HUD Scale", "The size of the health bars, hotbar and mission tracker.", 0.8, 1.2, 0.05),
-        onoff("showMinimap", "Minimap", "Shows the map in the corner of the screen."),
-        onoff("showTracker", "Mission Tracker", "Shows your current mission under the minimap."),
-        onoff("waypoint", "Mission Waypoint", "A gold marker and an edge arrow that point to your current mission or quest step, with the distance."),
-        sec("Chat & Players"),
-        pick("chatFade", "Chat Fade", "While chat is closed, each message fades away after this long. Opening chat shows the history again.", [[10, "10 s"], [5, "5 s"], [20, "20 s"], [0, "Off"]]),
-        onoff("showPlayers", "Show Other Players", "Turn off to hide other players in the world. Your duel opponent and party still show."),
-        onoff("showNames", "Player Names", "Shows name tags above other players."),
-        onoff("chatFilter", "Chat Filter", "Hides bad words in chat with ***."),
-        sec("Menus"),
-        pick("menuStyle", "Main Menu Style", "The new art menu, or the classic menu with the live village behind it.", [["art", "New art"], ["classic", "Classic"]], () => { commitMenuStyle(); document.body.classList.toggle("classicMenu", a.menuStyle === "classic"); window.__mmRerender && window.__mmRerender(); }));
-    } else {
+        onoff("showFps", "Show FPS", "Shows your frames per second and the graphics level in the corner."),
+        info("Frame Rate Limit", "The game runs at your screen's refresh rate.", "Coming in a later update"));
+    },
+    interface: (e) => e(
+      slide("hudScale", "HUD Scale", "The size of the health bars, hotbar and mission tracker.", 0.8, 1.2, 0.05),
+      onoff("showMinimap", "Minimap", "Shows the map in the corner of the screen."),
+      onoff("showTracker", "Mission Tracker", "Shows your current mission under the minimap."),
+      onoff("waypoint", "Mission Waypoint", "A gold marker and edge arrow that point to your next mission or quest step."),
+      pick("chatFade", "Chat Fade", "While chat is closed, messages fade after this long. Opening chat shows them again.", [[10, "10 s"], [5, "5 s"], [20, "20 s"], [0, "Off"]]),
+      onoff("showPlayers", "Show Other Players", "Hide other players in the world. Your duel opponent and party still show."),
+      onoff("showNames", "Player Names", "Shows name tags above other players."),
+      pick("menuStyle", "Main Menu Style", "The new art menu, or the classic menu with the live village behind it.", [["art", "New art"], ["classic", "Classic"]], () => { commitMenuStyle(); document.body.classList.toggle("classicMenu", a.menuStyle === "classic"); W.__mmRerender && W.__mmRerender(); })),
+    audio: (e) => e(
+      pill("muted", "Sound", "Turns every sound in the game on or off.", [[!1, "ON"], [!0, "OFF"]]),
+      slide("master", "Master Volume", "The volume of everything in the game.", 0, 1, 0.05),
+      slide("music", "Music", "The volume of the background music.", 0, 1, 0.05),
+      slide("sfx", "Sound Effects", "The volume of hits, jutsu and menu sounds.", 0, 1, 0.05)),
+    access: (e) => e(
+      pill("introSubs", "Intro Subtitles", "Shows subtitles for the spoken lines in the intro.", [["on", "ON"], ["off", "OFF"]]),
+      pill("introVoices", "Intro Voices", "Speaks the intro dialogue with your device's built-in voices.", [["on", "ON"], ["off", "OFF"]]),
+      onoff("reduceMotion", "Reduced Motion", "Calmer dashes (half the camera kick and shake) and no menu animations. Your system setting also counts."),
+      onoff("chatFilter", "Chat Filter", "Hides bad words in chat with ***.")),
+    keybinds: (e) => {
+      a.keys = a.keys || {}; se(a.keys);
+      const all = allActions(), placed = new Set(KEY_SECTIONS.flatMap((s) => s[1])), secs = KEY_SECTIONS.map(([n, l]) => [n, l.filter((x) => all.includes(x))]);
+      const other = all.filter((x) => !placed.has(x)); if (other.length) secs.push(["Other", other]);
+      const dupAll = all.filter((n) => users(a.keys[n], n).length).length;
+      e(t("div", { class: "s2Msg", id: "s2KeyMsg", role: "status" }, msg || (dupAll ? `${dupAll} keys share a key with another action (marked below).` : "")));
+      for (const [name, list] of secs) { if (!list.length) continue; e(sec(name, resetBtn("Reset section", () => resetKeys(list), "s2Rst_" + name.replace(/\W+/g, "")))); for (const n of list) e(keyCard(n)); }
+      e(info("Always On", "These controls can't be changed.", "Arrows move · Left Shift dodges · L-Ctrl shift lock · / or Enter opens chat · mouse: click to lock camera, left/right click attack, wheel zoom"));
+    },
+    camtouch: (e) => e(
+      slide("sensitivity", "Camera Sensitivity", "How fast the camera turns with the mouse or your finger.", 0.3, 2.5, 0.1, (n) => n.toFixed(1) + "×"),
+      onoff("invertY", "Invert Camera Y", "Moving up looks down and moving down looks up, like a flight game."),
+      slide("touchSize", "Touch Button Size", "Phones and tablets: the size of the on-screen buttons.", 0.8, 1.3, 0.05),
+      slide("touchAlpha", "Touch Button Opacity", "Phones and tablets: how solid or see-through the on-screen buttons are.", 0.4, 1, 0.05)),
+    account: (e) => {
       const n = Z(), o = ee(), s = [];
-      for (let i = 0; i < te; i++) { const l = n[i]; s.push(t("div", { class: "fsSlot" + (i === o ? " cur" : "") }, t("b", {}, `Slot ${i + 1}${i === o ? " ★" : ""}`), t("span", {}, l ? `${l.name} · Lv ${l.level} ${oe(l)}` : ne(i, n) ? "Empty" : "Locked (a shinobi at Kage rank unlocks it)"))); }
-      e(sec("Save & Account"));
-      playing() && e(act("Exit to main menu", "Saves your game and goes back to the main menu.", "⏏ Exit", () => I(window.SL), "fsExit"));
-      e(act("Cloud Save", "Play on any device with your cloud code and PIN. No email, no password.", "☁ Open Cloud Save", () => re().then((i) => i.openCloud()).catch(() => info("Cloud Save", "Cloud Save needs a connection to the game server.")), "fsCloud"),
-        row("Save Slots", "Your characters on this device. Load them from Save Slots on the main menu; new ones start in Character Creation.", t("div", { class: "fsSlots" }, ...s)));
+      for (let i = 0; i < te; i++) { const l = n[i]; s.push(t("div", { class: "s2Slot" + (i === o ? " cur" : "") }, t("b", {}, `Slot ${i + 1}${i === o ? " ★" : ""}`), t("span", {}, l ? `${l.name} · Lv ${l.level} ${oe(l)}` : ne(i, n) ? "Empty" : "Locked (a shinobi at Kage rank unlocks it)"))); }
+      playing() && e(act("Exit to main menu", "Saves your game and goes back to the main menu.", "⏏ Exit", () => I(W.SL), "fsExit"));
+      e((() => { const c = act("Cloud Save", "Play on any device with your cloud code and PIN. No email, no password.", "☁ Open Cloud Save", () => re().then((i) => i.openCloud()).catch(() => c._warn("Cloud Save needs a connection to the game server.")), "fsCloud"); return c; })(),
+        act("Report a Bug", "Tell us what went wrong. Recent errors are attached for you.", "🐞 Report", () => le(W.SL), "fsBug"));
+      const sl = row("Save Slots", "Your characters on this device. Load them from Save Slots on the main menu.", t("div", { class: "s2Slots" }, ...s)); sl.classList.add("wide"); e(sl);
+    },
+    server: (e) => {
       const gs = t("b", {}, "Checking…"), on = t("b", {}, "…"), pg = t("b", {}, "…");
       const check = async () => { gs.textContent = on.textContent = pg.textContent = "…";
         try { const l = await (await fetch("/api/status?x=" + Date.now(), { cache: "no-store" })).json(); gs.textContent = l.shutdown ? "Closed (owner testing)" : "Open"; } catch (x) { gs.textContent = "Can't reach the game server"; }
         try { const l = performance.now(), x = await (await fetch(ie + "/mp/stats", { cache: "no-store" })).json(); pg.textContent = Math.round(performance.now() - l) + " ms"; on.textContent = String(+x.online || 0); } catch (x) { on.textContent = "Offline"; pg.textContent = "—"; } };
-      e(sec("Server"), row("Game Status", "Whether the game is open to everyone right now.", gs), row("Players Online", "Everyone connected to multiplayer right now, in every village.", on),
-        row("Ping", "How long the multiplayer server takes to answer you.", pg),
-        show("Server", "Everyone plays on the same Shinobi Legacy server, so you can always meet your friends.", "One shared server"),
+      e(row("Game Status", "Whether the game is open to everyone right now.", gs), row("Players Online", "Everyone connected to multiplayer right now, in every village.", on),
+        row("Ping", "How long the multiplayer server takes to answer you.", pg), info("Server", "Everyone plays on the same shared server, so you can always meet your friends.", "One shared server"),
         act("Refresh", "Checks the server again.", "⟳ Check now", check, "fsRefresh"));
       check();
-    }
-    const ext = []; for (const k of ROW_HOMES[m] || [m]) for (const fn of Y[k] || []) ext.push(fn);
-    for (const fn of ext) try { const o = fn({ row, pick, onoff, slide, act, info: show, settings: a, h: t, pill, sec }); o && e(...[].concat(o)); } catch (o) { console.warn("settings row", o); }
-    const r = list.querySelector(".fsRow"); r ? (r.classList.add("on"), info(r.getAttribute("aria-label"), r._desc || "")) : info(head.textContent, "");
-    if (conf) closeConf();
+    },
+  };
+  // a switch kept by another module in its own localStorage flag ("0" = off, anything else / missing = on)
+  function lsPill(id, lsk, label, desc) {
+    const b = t("button", { type: "button", class: "s2Tg", role: "switch", "data-ls": lsk, "aria-label": label }, t("i", { "aria-hidden": "true" }), t("span", {}));
+    const isOn = () => lsGet(lsk) !== "0", paint = () => { const o2 = isOn(); b.classList.toggle("on", o2); b.setAttribute("aria-checked", o2 ? "true" : "false"); b.lastChild.textContent = o2 ? "ON" : "OFF"; };
+    const set = (o2) => { o2 ? lsDel(lsk) : lsSet(lsk, "0"); paint(); ui(); flash(); };
+    b.addEventListener("click", () => set(!isOn())); paint();
+    const c = card({ fid: "l:" + lsk, label, desc, kw: KW[id] || "" }, b); c._step = () => set(!isOn()); c._enter = c._step; return c;
   }
+  const builders = { row, pick, onoff, slide, act, info, settings: a, h: t, pill, sec };
+  function cardsOf(pg) {
+    curPage = pg; const out = [], e = (...n) => { for (const x of n.flat()) if (x) { if (x._meta) x._meta.page = x._meta.page || pg; out.push(x); } };
+    try { BUILD[pg](e); } catch (x) { console.warn("settings page", pg, x); }
+    for (const k of ROW_HOMES[pg] || []) for (const fn of Y[k] || []) try { const o = fn(builders); o && e(...[].concat(o)); } catch (x) { console.warn("settings row", x); }
+    for (const x of out) if (x._meta) { x._meta.page = pg; x._meta.pageName = (PAGES.find((y) => y[0] === pg) || [0, ""])[1]; }
+    return out;
+  }
+  const keysOn = (cards) => cards.map((c) => c._meta && c._meta.key).filter(Boolean);
 
-  // ---- Restore Defaults (asks first, resets only this category) ----
-  let conf = null;
-  const closeConf = () => { if (conf) { conf.remove(); conf = null; } };
-  const restore = () => {
-    for (const e of keysHere) { if (e === "keys") a[e] = { ...H, ...N }; else if (R[e] === undefined) delete a[e]; else a[e] = R[e]; }
-    if (keysHere.includes("menuStyle")) document.body.classList.toggle("classicMenu", a.menuStyle === "classic");
-    changed(); render(); ui(); stat.textContent = (dirty ? "Defaults restored. Apply keeps them, Back undoes them" : "Already at the defaults");
-  };
-  const askRestore = () => {
-    ui(); if (!keysHere.length) { stat.textContent = "Nothing to restore in " + CATS.find((c) => c[0] === m)[2]; return; }
-    closeConf(); const nm = CATS.find((c) => c[0] === m)[2];
-    const no = t("button", { type: "button", class: "fsBtn", id: "fsConfNo", onclick: () => { ui(); closeConf(); } }, "Cancel");
-    conf = t("div", { class: "fsConf", id: "fsConf", role: "alertdialog", "aria-label": "Restore defaults" }, t("div", {}, t("b", {}, "Restore Defaults?"), t("p", {}, `Every ${nm} setting goes back to its default.`),
-      no, t("button", { type: "button", class: "fsBtn primary", id: "fsConfYes", onclick: () => { closeConf(); restore(); } }, "Restore")));
-    S.append(conf); try { no.focus(); } catch (x) {}
-  };
-
-  const close = () => { closeConf(); revert(); const e = S.closest(".modal"); e && e.close ? e.close() : window.SL && window.SL.closeMenu && window.SL.closeMenu(); };
-  const apply = () => { save(); close(); };
-  const barBtn = (id, ic, label, fn, cls) => t("button", { type: "button", id, class: cls || null, "aria-label": label, onclick: fn }, icon(t, ic), t("span", {}, label));
-
-  const logo = t("div", { class: "fsLogo", "aria-hidden": "true" }); logo.innerHTML = LOGO_SPLASH + (bw ? "<b>SETTINGS</b>" : "<b>SHINOBI</b><b>LEGACY</b>");
-  const S = t("div", { class: "fset" + (bw ? " fsBw" : ""), id: "fset", role: "region", "aria-label": "Settings" });
-  S.innerHTML = sceneSvg(bw);
-  S.append(t("div", { class: "fsTop" }, logo, tabs),
-    t("div", { class: "fsBody" }, side, t("section", { class: "fsMid fsPan" }, head, list), D),
-    t("div", { class: "fsBar" }, stat,
-      playing() ? barBtn("fsMain", "exit", "Exit to Main Menu", () => { ui(); I(window.SL); }, "fsSm") : null,
-      barBtn("fsBug", "bug", "Report a Bug", () => { ui(); le(window.SL); }, "fsSm"),
-      barBtn("fsReset", "restore", "Restore Defaults", askRestore),
-      barBtn("fsBack", "back", "Back", () => { ui(); close(); }),
-      barBtn("fsApply", "check", "Apply", apply)));
+  // ---- layout ----
+  const qIn = t("input", { type: "search", id: "s2Q", placeholder: "Search settings", "aria-label": "Search settings", autocomplete: "off", autocorrect: "off", autocapitalize: "off", spellcheck: "false", enterkeyhint: "search" });
+  const qx = t("button", { type: "button", class: "s2Qx", id: "s2Qx", "aria-label": "Clear search", onclick: () => { qIn.value = ""; onSearch(); qIn.focus(); } }); qx.innerHTML = svg("x");
+  const qBox = t("div", { class: "s2Q" }, qIn, qx); qBox.insertAdjacentHTML ? qBox.insertAdjacentHTML("afterbegin", svg("search")) : null;
+  const nav = t("nav", { class: "s2Nav", id: "s2Nav", role: "tablist", "aria-label": "Settings pages" });
+  const navBtn = (id, label, ic, extra) => { const b = t("button", { type: "button", role: "tab", "data-page": id, "aria-label": label, onclick: () => go(id) }, extra || null); b.insertAdjacentHTML ? b.insertAdjacentHTML("afterbegin", svg(ic) + `<span>${label}</span>`) : b.append(label); if (extra) b.append(extra); return b; };
+  nav.append(navBtn("all", "All Settings", "all"), navBtn("fav", "Favourites", "star", favN));
+  let g0 = ""; for (const [id, label, grp, ic] of PAGES) { if (grp !== g0) { nav.append(t("div", { class: "s2G", role: "presentation" }, grp)); g0 = grp; } nav.append(navBtn(id, label, ic)); }
+  const ttl = t("h2", { id: "s2Title" }), hint = t("small", { id: "s2Hint" }), ph = t("div", { class: "s2Ph" }, ttl, hint);
+  const grid = t("div", { class: "s2Gr", id: "s2Grid", role: "list" });
+  const xb = t("button", { type: "button", class: "s2X", id: "s2X", "aria-label": "Close settings", title: "Close (Esc)", onclick: () => { ui(); close(); } }); xb.innerHTML = svg("x");
+  const title = t("h1", { class: "s2T" }); title.innerHTML = svg("gear") + "<span>SETTINGS</span>";
+  const S = t("div", { class: "s2" + (RM ? " s2RM" : ""), id: "slSet2", role: "dialog", "aria-modal": "true", "aria-label": "Settings", style: { pointerEvents: "auto" } },
+    t("div", { class: "s2Hd" }, title, sv, xb),
+    t("div", { class: "s2Bd" }, t("aside", { class: "s2Sd" }, qBox, nav), t("section", { class: "s2Mn" }, ph, grid)));
   root.append(S);
 
-  // ---- narrow screens / phones: no info panel, no sidebar (the top tabs remain), descriptions under rows ----
-  const fit = () => { const W = window.innerWidth || globalThis.innerWidth || 1280, Hh = window.innerHeight || globalThis.innerHeight || 800; S.classList.toggle("fsN", W <= 760 || Hh <= 500); };
+  function setTitle(icon, text, h2cls) { ttl.className = h2cls || ""; if (ttl.insertAdjacentHTML) { ttl.innerHTML = svg(icon) + "<span></span>"; ttl.lastChild.textContent = text; } else ttl.textContent = text; ttl._text = text; }
+  function render(focusFid) {
+    const fid = focusFid || (document.activeElement && document.activeElement.closest && document.activeElement.closest(".s2Card") ? document.activeElement.closest(".s2Card").getAttribute("data-fid") : null);
+    grid.replaceChildren(); grid.scrollTop = 0; grid.classList.remove("s2Anim"); void grid.offsetWidth; grid.classList.add("s2Anim");
+    for (const b of nav.querySelectorAll("button")) { const on = !q && b.getAttribute("data-page") === page; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); }
+    const oldRst = ph.querySelector(".s2Rst"); oldRst && oldRst.remove();
+    const add = (...x) => grid.append(...x);
+    if (q) {
+      setTitle("search", "Search results"); let n = 0;
+      for (const [id, label] of PAGES) { const cs = cardsOf(id).filter((c) => !c._meta || c.classList.contains("s2Sec") ? false : matches(c._meta, q)); if (!cs.length) continue; add(sec(label)); add(...cs); n += cs.length; }
+      hint.textContent = n ? `${n} setting${n === 1 ? "" : "s"} match “${q}”` : "";
+      if (!n) { const em = t("div", { class: "s2Em", id: "s2Empty" }); em.innerHTML = svg("empty"); em.append(t("b", {}, `No settings match “${q}”`), t("span", {}, "Try another word, like volume, camera or key.")); add(em); }
+    } else if (page === "all") {
+      setTitle("all", "All Settings"); hint.textContent = "Tap a star on any setting to pin it to Favourites.";
+      for (const [id, label] of PAGES) { const cs = cardsOf(id); if (cs.length) { add(sec(label)); add(...cs); } }
+    } else if (page === "fav") {
+      setTitle("star", "Favourites", "fav"); hint.textContent = "Tap a star on any setting to pin it here.";
+      const byFid = new Map(); for (const [id] of PAGES) for (const c of cardsOf(id)) if (c._meta && !byFid.has(c._meta.fid)) byFid.set(c._meta.fid, c);
+      const cs = favs.map((f) => byFid.get(f)).filter(Boolean);
+      if (cs.length) add(...cs); else { const em = t("div", { class: "s2Em", id: "s2Empty" }); em.innerHTML = svg("star"); em.append(t("b", {}, "No favourites yet"), t("span", {}, "Tap the star on any setting to pin it here.")); add(em); }
+    } else {
+      const P = PAGES.find((x) => x[0] === page); setTitle(P[3], P[1]); hint.textContent = P[4];
+      const cs = cardsOf(page); add(...cs);
+      if (page === "keybinds") ph.append(resetBtn("Reset all keybinds", () => resetKeys(allActions()), "s2RstAll"));
+      else { const ks = keysOn(cs); if (ks.length) ph.append(resetBtn("Restore defaults", () => { for (const k of ks) { if (R[k] === undefined) delete a[k]; else a[k] = R[k]; } if (ks.includes("menuStyle")) { commitMenuStyle(); document.body.classList.toggle("classicMenu", a.menuStyle === "classic"); } changed(); render(); }, "s2RstPage")); }
+    }
+    if (fid) { const c = grid.querySelectorAll(".s2Card").find ? grid.querySelectorAll(".s2Card").find((x) => x.getAttribute("data-fid") === fid) : [...grid.querySelectorAll(".s2Card")].find((x) => x.getAttribute("data-fid") === fid); if (c && S.contains(document.activeElement)) try { c.focus(); } catch (x) {} }
+  }
+  function go(id) { if (id !== "all" && id !== "fav" && !PAGES.some((x) => x[0] === id)) return; ui(); page = lastPage = id; if (q) { q = ""; qIn.value = ""; qBox.classList.remove("has"); } msg = ""; render(); }
+  function onSearch() { q = String(qIn.value || "").trim().slice(0, 60); qBox.classList.toggle("has", !!qIn.value); render(); }
+  qIn.addEventListener("input", onSearch);
+  paintFavN();
+
+  // ---- the game counts this as an open window: menu flag, input off, mouse released ----
+  let claimed = false;
+  const claim = () => { const SL = W.SL; if (!SL || !SL.playing) return; if (!SL.menuOpen) { SL.menuOpen = true; claimed = true; }
+    try { if (SL.input) { SL.input.enabled && (SL.input.enabled = false); SL.input.dragging = false; SL.input.wantLock = false; SL.input.releaseLock && SL.input.releaseLock(); } } catch (e) {}
+    try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
+    try { const lh = document.getElementById("lookHint"); lh && lh.classList.remove("show"); } catch (e) {} };
+  claim();
+  const onLock = () => { if (S.isConnected) claim(); };
+  try { document.addEventListener("pointerlockchange", onLock); } catch (e) {}
+  S.addEventListener("pointerdown", claim, true);
+
+  // ---- phones / narrow ----
+  const fit = () => { const w = W.innerWidth || 1280, hh = W.innerHeight || 800; S.classList.toggle("s2N", w <= 760 || hh <= 500); };
   fit(); addEventListener("resize", fit);
   render();
 
-  // ---- keys: Escape = Back, arrows move / change, Q/E or PageUp/PageDown switch category, typing stays in boxes ----
+  // ---- close ----
+  let closed = false, closing = false;
+  function cleanup() { if (closed) return; closed = true; saveNow(); clearInterval(watch); for (const ty of ["keydown", "keyup", "keypress"]) removeEventListener(ty, onKey, !0); removeEventListener("resize", fit);
+    try { document.removeEventListener("pointerlockchange", onLock); } catch (e) {} try { padRaf && cancelAnimationFrame(padRaf); } catch (e) {} if (B && B.capture) B.capture = null;
+    const SL = W.SL; if (claimed && SL) { SL.menuOpen = false; try { if (SL.input && !document.querySelector(".modal.show")) SL.input.enabled = true; } catch (e) {} } }
+  function close() {
+    if (closed || closing) return; closing = true; saveNow();
+    const fin = () => { const m = S.closest(".modal"); saveNow(); try { m && m.close ? m.close() : W.SL && W.SL.closeMenu && W.SL.closeMenu(); } catch (e) {} cleanup(); };
+    if (RM || S.classList.contains("s2RM")) return fin();
+    S.classList.add("s2Out"); setTimeout(fin, 140);
+  }
+
+  // ---- keys: Esc closes; arrows move between cards and change values; typing in the search box stays there ----
   const typing = (el) => { if (!el || !el.tagName) return false; if (el.isContentEditable) return true; const tg = el.tagName; if (tg === "TEXTAREA" || tg === "SELECT") return true;
     if (tg !== "INPUT") return false; const ty = String(el.type || el.getAttribute("type") || "text").toLowerCase(); return !/^(range|checkbox|radio|button|submit|reset|color)$/.test(ty); };
-  const topmost = () => S.isConnected && !!S.closest(".modal") && !document.getElementById("slConf") && !document.querySelector("#rcModal.show,.rcModal.show");
-  const rows = () => [...list.querySelectorAll(".fsRow")];
-  const curRow = () => { const ae = document.activeElement; return ae && ae.closest ? ae.closest(".fsRow") : null; };
+  const topmost = () => S.isConnected && !document.getElementById("slConf") && !document.querySelector("#rcModal.show,.rcModal.show,#uxCkPick");
+  const cards = () => [...grid.querySelectorAll(".s2Card")];
+  const navBtns = () => [...nav.querySelectorAll("button")];
+  const curCard = () => { const ae = document.activeElement; return ae && ae.closest ? ae.closest(".s2Card") : null; };
   const stop = (e) => { e.preventDefault && e.preventDefault(); e.stopPropagation(); };
-  const onKey = (e) => {
+  const move = (d) => { const cs = cards(); if (!cs.length) return; const cc = curCard(); let i = cc ? cs.indexOf(cc) + d : d > 0 ? 0 : cs.length - 1; i = Math.max(0, Math.min(cs.length - 1, i)); cs[i].focus(); try { cs[i].scrollIntoView && cs[i].scrollIntoView({ block: "nearest" }); } catch (x) {} };
+  const pageStep = (d) => { const ids = ["all", "fav", ...PAGES.map((x) => x[0])]; const i = Math.max(0, ids.indexOf(page)); go(ids[(i + d + ids.length) % ids.length]); };
+  function onKey(e) {
     if (!S.isConnected) return;
     if (e.type !== "keydown") { if (typing(e.target) && S.contains(e.target)) e.stopPropagation(); return; }
-    if (B && B.capture) return;   // a key is being rebound: the game's input hands it to the menu
-    if (e.key === "Escape") { if (!topmost()) return; stop(e); if (conf) { closeConf(); return; } ui(); close(); return; }
-    if (typing(e.target)) { if (S.contains(e.target)) e.stopPropagation(); return; }   // typing in a box: no game hotkeys
+    if (B && B.capture) return;   // a key is being rebound: the game's input hands the next key to the menu
+    if (e.key === "Escape") { if (!topmost()) return; stop(e); ui(); close(); return; }
+    if (typing(e.target)) { if (S.contains(e.target)) { e.stopPropagation(); if ((e.key === "ArrowDown" || e.key === "Enter") && e.target === qIn) { e.preventDefault && e.preventDefault(); move(1); } } return; }
     if (!topmost()) return;
-    const ae = document.activeElement, inside = !!(ae && S.contains(ae));
-    if (conf) return;   // the Restore Defaults question is open: Tab / Enter / Space work on its buttons
-    const k = e.key, cr = curRow(), rs = rows();
-    if (k === "ArrowDown" || k === "ArrowUp") {
-      if (!rs.length) return; stop(e);
-      let i = cr ? rs.indexOf(cr) + (k === "ArrowDown" ? 1 : -1) : 0; i = Math.max(0, Math.min(rs.length - 1, i)); rs[i].focus(); try { rs[i].scrollIntoView && rs[i].scrollIntoView({ block: "nearest" }); } catch (x) {} return;
-    }
-    if (k === "ArrowLeft" || k === "ArrowRight") {
-      const d = k === "ArrowRight" ? 1 : -1;
-      if (ae && ae.closest && (ae.closest(".fsTabs") || ae.closest(".fsSide"))) { stop(e); const i = CATS.findIndex((c) => c[0] === m), n = CATS[(i + d + CATS.length) % CATS.length][0]; go(n); const b = (ae.closest(".fsTabs") ? tabs : side).querySelector(`[data-${ae.closest(".fsTabs") ? "stab" : "side"}="${n}"]`); b && b.focus(); return; }
-      if (cr) { if (ae && ae.tagName === "INPUT") { e.stopPropagation(); return; } if (cr._step) { stop(e); cr._step(d); } return; }
+    const ae = document.activeElement, k = e.key, cc = curCard();
+    if ((k === "/" || (k === "f" && (e.ctrlKey || e.metaKey))) && !cc) { stop(e); qIn.focus(); return; }
+    if (ae && nav.contains(ae)) {
+      const bs = navBtns(), i = bs.indexOf(ae), vert = !S.classList.contains("s2N") || W.innerHeight <= 500;
+      if ((vert && (k === "ArrowDown" || k === "ArrowUp")) || (!vert && (k === "ArrowRight" || k === "ArrowLeft"))) { stop(e); const n = bs[Math.max(0, Math.min(bs.length - 1, i + (k === "ArrowDown" || k === "ArrowRight" ? 1 : -1)))]; n.focus(); n.click(); return; }
+      if ((vert && k === "ArrowRight") || (!vert && k === "ArrowDown")) { stop(e); move(1); return; }
       return;
     }
-    if ((k === "Enter" || k === " ") && cr && ae === cr && cr._enter) { stop(e); cr._enter(); return; }
-    if (k === "PageDown" || k === "PageUp" || ((k === "e" || k === "q" || k === "E" || k === "Q") && inside)) { stop(e); const i = CATS.findIndex((c) => c[0] === m), d = (k === "PageDown" || k === "e" || k === "E") ? 1 : -1; go(CATS[(i + d + CATS.length) % CATS.length][0]); return; }
-  };
+    if (k === "ArrowDown" || k === "ArrowUp") { stop(e); if (!cc && k === "ArrowUp") return; if (cc && k === "ArrowUp" && cards()[0] === cc) { const on = nav.querySelector("button.on") || navBtns()[0]; on && on.focus(); return; } move(k === "ArrowDown" ? 1 : -1); return; }
+    if (k === "ArrowLeft" || k === "ArrowRight") {
+      if (cc) { if (ae && ae.tagName === "INPUT") { e.stopPropagation(); return; } if (cc._step) { stop(e); cc._step(k === "ArrowRight" ? 1 : -1); } else if (k === "ArrowLeft") { stop(e); const on = nav.querySelector("button.on") || navBtns()[0]; on && on.focus(); } return; }
+      return;
+    }
+    if ((k === "Enter" || k === " ") && cc && ae === cc && cc._enter) { stop(e); cc._enter(); return; }
+    if (k === "PageDown" || k === "PageUp") { stop(e); pageStep(k === "PageDown" ? 1 : -1); return; }
+    if ((k === "q" || k === "e" || k === "Q" || k === "E") && S.contains(ae)) { stop(e); pageStep(/e/i.test(k) ? 1 : -1); return; }
+  }
   for (const ty of ["keydown", "keyup", "keypress"]) addEventListener(ty, onKey, !0);
-  const watch = setInterval(() => { if (!S.isConnected || !S.offsetParent) { clearInterval(watch); for (const ty of ["keydown", "keyup", "keypress"]) removeEventListener(ty, onKey, !0); removeEventListener("resize", fit); revert(); } }, 400);
+
+  // ---- controller: D-pad / left stick move, A press, left/right change, B close, LB / RB page ----
+  let padRaf = 0, padPrev = {}, padT = 0;
+  const pad = () => { padRaf = 0; if (closed || !S.isConnected) return;
+    let gp = null; try { gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find((x) => x && x.connected); } catch (e) {}
+    if (gp) { const now = performance.now(), b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed), ax = gp.axes || [];
+      const st = { up: b(12) || ax[1] < -0.6, down: b(13) || ax[1] > 0.6, left: b(14) || ax[0] < -0.6, right: b(15) || ax[0] > 0.6, a: b(0), b: b(1), lb: b(4), rb: b(5) };
+      const edge = (k) => st[k] && (!padPrev[k] || now - padT > 380);
+      const fire = (k) => { padT = now; if (B && B.capture) return; const cc = curCard();
+        if (k === "b") { close(); return; } if (k === "lb" || k === "rb") { pageStep(k === "rb" ? 1 : -1); return; }
+        if (k === "up" || k === "down") { if (!cc && !nav.contains(document.activeElement)) { move(1); return; } onKey({ type: "keydown", key: k === "up" ? "ArrowUp" : "ArrowDown", target: document.activeElement, preventDefault() {}, stopPropagation() {} }); return; }
+        if (k === "left" || k === "right") { onKey({ type: "keydown", key: k === "left" ? "ArrowLeft" : "ArrowRight", target: document.activeElement, preventDefault() {}, stopPropagation() {} }); return; }
+        if (k === "a") { const ae = document.activeElement; if (cc && ae === cc && cc._enter) cc._enter(); else if (cc && ae === cc) { const x = cc.querySelector(".s2C button,.s2C input"); x && x.click && x.click(); } else if (ae && ae.click) ae.click(); } };
+      for (const k of Object.keys(st)) { if (st[k] && !padPrev[k]) fire(k); else if (edge(k) && /up|down|left|right/.test(k)) fire(k); }
+      padPrev = st; }
+    padRaf = requestAnimationFrame(pad); };
+  try { if (navigator.getGamepads) padRaf = requestAnimationFrame(pad); } catch (e) {}
+
+  const watch = setInterval(() => { if (!S.isConnected || !S.offsetParent) cleanup(); }, 400);
   return S;
 }
 export { renderSettingsPanel };

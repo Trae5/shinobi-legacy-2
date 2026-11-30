@@ -174,3 +174,11 @@ body.hud2 .jslot .ic .h2ini{display:inline-flex;align-items:center;justify-conte
 body.hud2 .rinbar .jslot.rin:has(> .cd:not(:empty)) > .c,body.hud2 #touch .tjutsu .jslot:has(> .cd:not(:empty)) > .c{visibility:hidden}
 body.hud2 .rinbar .jslot.rin .cd,body.hud2 #touch .tjutsu .jslot .cd{align-items:flex-end;justify-content:flex-end;padding:0 4px 2px 0;box-sizing:border-box;
   font:900 10px/1 system-ui,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
+
+/* ---------- up79d ---------- */
+/* the jutsu bar's cooldown shade covers the whole slot and is shrunk by an inline scaleY() the game writes every frame;
+   until that first write (or if a write is rejected) it now starts collapsed instead of covering the icon */
+body.hud2 #hud .jbar .jslot .cd{transform:scaleY(0)}
+/* emoji shown while (or instead of) the atlas icon */
+body.hud2 .jslot .ic .h2em{display:inline-block;line-height:1;opacity:1;visibility:visible}
+body.hud2 .jslot .ic .jnIc{opacity:1;visibility:visible}

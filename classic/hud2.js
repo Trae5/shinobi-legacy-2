@@ -1,4 +1,4 @@
-// up79 (+ up79b, up79c hotfixes): in-game HUD restyle helper (hud2.css does the look). HUD/UI only: never touches the scene, lights, fog or colour grading.
+// up79 (+ up79b, up79c, up79d hotfixes): in-game HUD restyle helper (hud2.css does the look). HUD/UI only: never touches the scene, lights, fog or colour grading.
 // What it adds to the game's existing HUD DOM (built once by game.js), without replacing any element or handler:
 //  - body.hud2 (every hud2.css rule is scoped to it)
 //  - Health / Chakra / Stamina name + % labels inside the existing bars, a "Lv. N" line in the level badge
@@ -133,33 +133,76 @@ function byTitle(J, t) {   // the clan row has no id on the slot: its title star
 function initialOf(e) { const n = String((e && e.name) || "?").replace(/^[^A-Za-z0-9]+/, ""); return (n[0] || "?").toUpperCase(); }
 function kidOf(el) { const k = el.children || el.childNodes || []; for (let i = 0; i < k.length; i++) if (k[i] && k[i].nodeType !== 3) return k[i]; return null; }
 // why an assigned slot's icon needs redrawing: "" when it is fine
+
+// ---- up79d: the HUD no longer trusts that a painted icon is visible. An atlas icon is a span whose picture comes from a
+// CSS rule (#jnIcCss, injected by jutsu_names.js, url relative to the page). Here every HUD icon also gets its picture
+// inline, from an absolute URL next to this file, and only once this file's own copy of that sheet has really loaded
+// (kept referenced, retried 4 times). Until then, or if it never loads, the slot shows the jutsu's emoji / initial.
+const ICON_BASE = (() => { try { return new URL("icons/", import.meta.url).href; } catch (e) { return "icons/"; } })();
+const PR = [];   // PR[n] = { im, st: 1 loading / 2 ok / 3 failed, tries, url }
+function sheetAbs(n) { const JN = W.__slJN, S = JN && JN.atlas && JN.atlas.sheets[n]; if (!S) return null; return ICON_BASE + S.f + "?v=" + ((JN.icons && JN.icons.v) || "up59"); }
+function probe(n) {
+  let p = PR[n]; if (p && (p.st === 1 || p.st === 2 || (p.st === 3 && p.tries >= 5))) return p.st;
+  const url = sheetAbs(n); if (!url || typeof Image !== "function") return 3;
+  p = PR[n] = p || { tries: 0, st: 0, url }; if (p.st === 3 && now() < (p.next || 0)) return 3;
+  p.st = 1; p.tries++;
+  try { const im = new Image(); p.im = im;
+    im.onload = () => { p.st = (im.naturalWidth === 0) ? 3 : 2; if (p.st === 3) p.next = now() + 2000 * p.tries; else soon(); };
+    im.onerror = () => { p.st = 3; p.next = now() + 2000 * p.tries; soon(); };
+    im.src = url;
+  } catch (e) { p.st = 3; p.next = now() + 4000; }
+  return p.st;
+}
+function emOf(v) { const JN = W.__slJN; return +(v * 1.25 / JN.atlas.cell).toFixed(4) + "em"; }
+function decorate(span, c) {   // inline picture, absolute URL: independent of #jnIcCss and of the page's base URL
+  const JN = W.__slJN, S = JN.atlas.sheets[c.sheet], st = span.style;
+  st.backgroundImage = 'url("' + PR[c.sheet].url + '")'; st.backgroundSize = emOf(S.w) + " " + emOf(S.h);
+  st.backgroundRepeat = "no-repeat"; st.backgroundPosition = "-" + emOf(c.x) + " -" + emOf(c.y);
+  st.display = "inline-block"; st.width = "1.25em"; st.height = "1.25em"; st.opacity = "1"; st.visibility = "visible";
+  span.setAttribute("data-h2d", String(c.sheet));
+}
+function showEmoji(icEl, e) {
+  const JN = W.__slJN; let em = e.icon || ""; if (!em && JN && JN.emojiOf) { try { em = JN.emojiOf(JN.idOf(e)) || ""; } catch (x) {} }
+  icEl.textContent = "";
+  if (em) { const t = D.createElement("span"); t.className = "h2em"; t.textContent = em; icEl.appendChild(t); }
+  else { const b = D.createElement("span"); b.className = "h2ini"; b.textContent = initialOf(e); icEl.appendChild(b); }
+}
 function iconState(icEl, e) {
   const JN = W.__slJN, kid = kidOf(icEl), txt = String(icEl.textContent || "").trim();
   if (!kid && (!txt || txt === "\u00b7")) return "blank";
-  if (!JN || !JN.cellOf || !JN.icons) return "";
+  if (!JN || !JN.cellOf || !JN.icons || !JN.atlas) return "";
   let c = null; try { c = JN.cellOf(e); } catch (x) {}
   if (!c) return "";
-  const st = JN.icons.sheet(c.sheet);
-  if (st === 3) return "";                                       // sheet failed: the emoji / initial stays
-  if (!kid) return "emoji";                                        // the game wrote the plain emoji, but this jutsu has an icon
+  const ps = probe(c.sheet), cls = kid ? String(kid.className || "") : "";
+  if (ps !== 2) {                                                   // the picture is not really there (yet / ever)
+    if (kid && cls.indexOf("jnS") >= 0) return "unready";          // a painted icon with no picture behind it = blank slot
+    if (kid && cls.indexOf("h2em") < 0 && cls.indexOf("h2ini") < 0 && cls.indexOf("jnF") < 0) return "unready";
+    return "";                                                      // emoji showing: fine until the sheet arrives
+  }
+  if (!kid || cls.indexOf("h2em") >= 0 || cls.indexOf("h2ini") >= 0) return "emoji";   // icon exists and is loaded
   if (kid.getAttribute && kid.getAttribute("data-jn") !== c.id) return "wrong";
-  const cls = String(kid.className || "");
-  if (cls.indexOf("jnF") >= 0) return st === 2 ? "stale" : "";     // placeholder that missed its paint
-  if (cls.indexOf("jnS") < 0) return "stale";
+  if (cls.indexOf("jnS") < 0) return "stale";                       // jnF placeholder that missed its paint
+  if (kid.getAttribute("data-h2d") !== String(c.sheet)) return "decorate";
   return "";
 }
 function draw(icEl, e) {
-  const JN = W.__slJN;
-  try { if (JN && JN.setIc) { const k = kidOf(icEl); if (k && String(k.className || "").indexOf("jnF") >= 0) icEl.textContent = ""; JN.setIc(icEl, e, e.icon); } else icEl.textContent = e.icon || ""; } catch (x) {}
-  if (!kidOf(icEl) && !String(icEl.textContent || "").trim()) {   // never blank: emoji, else the initial
-    const em = e.icon || (JN && JN.emojiOf && (function () { try { return JN.emojiOf(JN.idOf(e)); } catch (x) { return ""; } })());
-    if (em) icEl.textContent = em; else { const b = D.createElement("span"); b.className = "h2ini"; b.textContent = initialOf(e); icEl.textContent = ""; icEl.appendChild(b); }
+  const JN = W.__slJN; let c = null;
+  try { c = JN && JN.cellOf ? JN.cellOf(e) : null; } catch (x) {}
+  if (c && probe(c.sheet) === 2) {                                  // this file's copy of the sheet is loaded: draw the icon ourselves
+    let k = kidOf(icEl);
+    if (!(k && k.getAttribute && k.getAttribute("data-jn") === c.id && String(k.className || "").indexOf("jnS") >= 0)) {
+      k = D.createElement("span"); k.setAttribute("data-jn", c.id); k.setAttribute("role", "img"); if (e.icon) k.setAttribute("aria-label", e.icon);
+      icEl.textContent = ""; icEl.appendChild(k);
+    }
+    k.className = "jnIc jnS" + c.sheet; k.textContent = ""; decorate(k, c); return;
   }
+  showEmoji(icEl, e);                                               // never blank
 }
 function healSlot(b, e, viaKey) {
   const icEl = b.querySelector && b.querySelector(".ic"); if (!icEl || !e) return 0;
   const why = iconState(icEl, e); if (!why) return 0;
-  draw(icEl, e);
+  draw(icEl, e); HS.last_why = why;
+  if (why === "decorate" || why === "unready") { HS.fixes++; return 1; }   // the slot itself is right: no game redraw needed
   b.__h2n = (b.__h2n || 0) + 1; HS.quiet = now() + 400;
   if (viaKey && b.dataset && b.__h2n <= 6) b.dataset.id = "";                    // the game redraws the slot (icon, cost, title) next frame too
   HS.fixes++; return 1;
@@ -213,11 +256,32 @@ function onEvents() {
   addEventListener("load", soon); addEventListener("pageshow", soon);
   D.addEventListener("visibilitychange", () => { if (!D.hidden) soon(); });
 }
+
+// window.__SLhudDiag(): what the player's browser really shows for the hotbar (paste the output to the developer)
+function diagSlot(b, J) {
+  const cs = (el, pseudo) => { try { const s = getComputedStyle(el, pseudo || null); const o = {}; for (const k of ["display", "visibility", "opacity", "zIndex", "position", "width", "height", "fontSize", "color", "backgroundImage", "backgroundSize", "backgroundPosition", "transform", "content", "inset", "filter"]) o[k] = s[k]; return o; } catch (e) { return String(e); } };
+  const ic = b.querySelector(".ic"), k = ic && kidOf(ic), cd = b.querySelector(".cd"), id = b.dataset && b.dataset.id ? String(b.dataset.id).split("|")[0] : "";
+  let top = null; try { const r = (k || ic || b).getBoundingClientRect(); const el = D.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    top = { rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], el: el ? (el.tagName + (el.id ? "#" + el.id : "") + "." + String(el.className || "").replace(/\s+/g, ".")) : null, inSlot: !!(el && b.contains(el)) }; } catch (e) { top = String(e); }
+  let cell = null; try { cell = J && J[id] && W.__slJN.cellOf(J[id]); } catch (e) {}
+  return { id, title: b.title, ic: ic ? ic.innerHTML : null, kid: k ? String(k.className) : null, state: J && J[id] ? iconState(ic, J[id]) : "-", sheet: cell ? cell.sheet : null,
+    slot: cs(b), before: cs(b, "::before"), icStyle: ic ? cs(ic) : null, kidStyle: k ? cs(k) : null, cd: cd ? cs(cd) : null, cdInline: cd ? cd.getAttribute("style") : null, top };
+}
+function diag() {
+  const JN = W.__slJN, J = jutsuTable(), out = { url: typeof location !== "undefined" ? location.href : "", base: D.baseURI, iconBase: ICON_BASE, jn: JN ? JN.ver : null,
+    scripts: [...D.querySelectorAll("script[src],link[rel=stylesheet]")].map((s) => s.getAttribute("src") || s.getAttribute("href")).filter((x) => /hud2|jutsu_names|styles/.test(x)),
+    jnCss: !!D.getElementById("jnIcCss"), sheetsJN: JN && JN.atlas ? JN.atlas.sheets.map((s, n) => JN.icons.sheet(n)) : null, sheetsHud: PR.map((p) => p && { st: p.st, tries: p.tries, w: p.im && p.im.naturalWidth }),
+    pending: JN && JN.icons ? JN.icons.pending() : null, fixes: HS.fixes, heal: { since: HS.since, playing: HS.playing }, slots: [] };
+  for (const b of [...D.querySelectorAll("#hud .jbar .jslot"), ...D.querySelectorAll("#rinBar .jslot.rin")].slice(0, 16)) out.slots.push(diagSlot(b, J));
+  try { console.log("[SL HUD diag]", JSON.stringify(out)); } catch (e) {}
+  return out;
+}
+W.__SLhudDiag = diag;
 export function start() {
   if (timer) return;
   addEventListener("keydown", onKey, true);
   onEvents();
   timer = setInterval(tick, 100); tick();
 }
-export const __test = { onFloaters, heal, iconState, healState: HS, byTitle, soon, tick, setup, onKey, keyName, shiftLabel, relabelRin, attachRin, state: S, get ring() { return ring; }, get ping() { return ping; } };
+export const __test = { diag, probe, PR, ICON_BASE, onFloaters, heal, iconState, healState: HS, byTitle, soon, tick, setup, onKey, keyName, shiftLabel, relabelRin, attachRin, state: S, get ring() { return ring; }, get ping() { return ping; } };
 if (!W.__SLhud2NoAuto) start();
