@@ -12,13 +12,13 @@ try{ if(!W.SLOwnerAuth) await import(new URL("owk.js" + new URL(import.meta.url)
 const auth = () => W.SLOwnerAuth || null;
 const isUnlocked = () => { try{ const a = auth(); return !!(a && a.unlocked()); }catch(e){ return false; } };
 
-export const TABS = [["player", "Player", "👤"], ["items", "Items", "🎒"], ["world", "World", "🗺"], ["powers", "Powers", "👁"], ["server", "Server", "🌐"], ["debug", "Debug", "🛠"]];
+export const TABS = [["player", "Player", "👤"], ["items", "Items", "🎒"], ["world", "World", "🗺"], ["powers", "Powers", "👁"], ["server", "Server", "🌐"], ["codes", "Reward Codes", "🎁"], ["debug", "Debug", "🛠"]];
 export const SUBS = {
   player: [["overview", "Overview"], ["identity", "Identity"], ["stats", "Stats"], ["prog", "Progression"], ["jutsu", "Jutsu"]],
   items: [["spawn", "Item spawner"]],
   world: [["world", "Time, teleport & spawns"]],
   powers: [["eyes", "Eyes & bloodlines"], ["rin", "Rin Clan"], ["beasts", "Tailed Beasts"], ["marks", "Marks"], ["clans", "Clan tools"]],
-  server: [["status", "Status & server code"], ["launch", "Story Launch"], ["control", "Game control"], ["clans", "Clans & tournaments"], ["mp", "Multiplayer"], ["events", "Events"], ["keshav", "Keshav"], ["luck", "Luck"], ["testers", "Testers"]],
+  server: [["status", "Status & server code"], ["launch", "Story Launch"], ["control", "Game control"], ["clans", "Clans & tournaments"], ["mp", "Multiplayer"], ["events", "Events"], ["keshav", "Keshav"], ["luck", "Luck"], ["testers", "Testers"]], codes: [["manage", "Codes"], ["history", "Redemptions"], ["log", "Owner log"]],
   debug: [["console", "Console"], ["log", "Action log"], ["saves", "Saves"], ["security", "Security"]]
 };
 const NEED_PLAYER = new Set(["player", "items", "world", "powers"]);
@@ -57,7 +57,7 @@ const CSS = `#adminPanel .ownSub{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 
 
 export function create(SL, ops, I, shim){
   let root = null, body = null, statusEl = null, tab = "player", gate = null, gateT = 0;
-  const sub = { player: "overview", items: "spawn", world: "world", powers: "eyes", server: "status", debug: "console" };
+  const sub = { player: "overview", items: "spawn", world: "world", powers: "eyes", server: "status", codes: "manage", debug: "console" };
   const lines = [], hist = []; let hi = 0;
   const net = { api: null, apiData: null, mp: null, mpData: null };
   const X = () => { try{ return I() || {}; }catch(e){ return {}; } };
@@ -567,6 +567,8 @@ export function create(SL, ops, I, shim){
   V.server_keshav = () => [serverDep("Keshav", async () => { await probe(); const c = card("KESHAV · LIMITED ADMIN"); if(net.api === false){ c.querySelector("h3").append(need()); c.append(muted("Keshav's permissions live on the site API (/api), which only exists on the Tab site.")); return c; }
     const hint = codeHint(); if(hint){ c.append(hint); return c; }
     const md = await X().md(); c.append(muted("Keshav opens Menu → Staff and types his own code. Everything here is saved on the game's server."), md.kaOwnerBox(serverCode)); return c; })];
+  const codesView = m => [serverDep("Reward Codes", async () => { const box = el("div", { id: "adCodes" }); try{ const M = await import(new URL("codes_owner.js?v=up73", import.meta.url).href); M.view(box, m, { card, say, apiAdmin, apiErr, el, goSub: k => { sub.codes = k; render(); } }); }catch(e){ box.append(card("🎁 Reward Codes", muted("The reward code tools could not load (offline)."))); } return box; })]; /* up73 */
+  V.codes_manage = () => codesView("manage"); V.codes_history = () => codesView("history"); V.codes_log = () => codesView("log");
   V.server_luck = () => [serverDep("Luck", async () => { const box = el("div", { id: "adLuck" }); try{ const L = await X().luck(); L.view(box, { card, chips, btn, say, render, apiAdmin, apiErr, ops, F: X().LUCKF }); /* up69 */ }catch(e){ box.append(card("🍀 Luck", muted("The luck tools could not load (offline)."))); } return box; })];
   V.server_testers = () => {
     const x = X(), cur = W.SL_BLEACH_OPEN;
