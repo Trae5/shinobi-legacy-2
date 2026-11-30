@@ -1,6 +1,18 @@
 {
-  "version": "v1.160.0",
+  "version": "v1.161.0",
   "entries": [
+    {
+      "v": "v1.161.0",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Flash Step: tap Shift rapidly to chain up to 5 dodges (Standard Dodge, Quick Step, Flash Step, Phantom Step, Max Flash Step), each one faster",
+        "Flash Step: chained dodges leave afterimages in your own chakra colour, with motion streaks and camera feedback at higher stages",
+        "Dodging: now directional with WASD (no key held dodges backward) and stops at walls",
+        "Combat: dodge protection only lasts a short moment per dash, and stuns, knockback and guard breaks cancel a chain",
+        "Jutsu casting: new casting animations for each element and technique type",
+        "Fixed the Skill Tree buttons not responding to clicks"
+      ]
+    },
     {
       "v": "v1.160.0",
       "date": "Nov 30, 2026",
