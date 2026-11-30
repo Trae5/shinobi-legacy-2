@@ -1,6 +1,16 @@
 {
-  "version": "v1.162.1",
+  "version": "v1.163.0",
   "entries": [
+    {
+      "v": "v1.163.0",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Main Menu: brand-new animated main menu, with your character kneeling on a moonlit cliff above a moving sea of clouds",
+        "Main Menu: hair and cloak blow in the wind, with drifting leaves, chakra motes and your aura colour flickering",
+        "Main Menu: all the usual buttons kept, with a collapsible Update Log and a lighter version on phones and low graphics",
+        "Combat: fixed the white slash arc that showed up behind you; slashes are now a fading trail in front of your swing"
+      ]
+    },
     {
       "v": "v1.162.1",
       "date": "Nov 30, 2026",
