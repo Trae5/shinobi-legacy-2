@@ -13,11 +13,11 @@
      styles after menu3's, so the tests check the same numbers.
    Off: window.__slMenu4 = false or localStorage.slMenu4 = "0" (the up85 menu exactly as before). Skipped like menu3 /
    menu2: classic menu style, Soul Society title, or when menu3 / menu2 are off. */
-export const VERSION = "sl93.1";
+export const VERSION = "sl93.2";
 const W = typeof window !== "undefined" ? window : globalThis;
 const doc = () => W.document || globalThis.document;
 const q = (s, r) => { try { return (r || doc()).querySelector(s); } catch (e) { return null; } };
-const CSS_HREF = "menu4.css?v=up93";
+const CSS_HREF = "menu4.css?v=up93b";
 const M3 = () => W.SLMenu3 || null, M2 = () => W.SLMenu || null;
 export const COLORS = { chakra: "#5fd8ff", blue: "#3b82ff", pale: "#a8d4ff", navy: "#06102a", deep: "#020714" };
 export const AURA = { ember: "#ff5a2a", ocean: "#3fa4ff", leaf: "#4fd16a", storm: "#a46bff", sakura: "#ff8fc8" };
@@ -87,7 +87,7 @@ export function texBank(Wd = 512, H = 160, seed = 5, puff = 1) {
     let dx = x - cx; if (dx > Wd / 2) dx -= Wd; if (dx < -Wd / 2) dx += Wd;
     const det = fbm(x / Wd * 16, y / H * 5, 16, 4096, seed + 2, 3);
     const a = sm(0, .04, d) * sm(0, .22, yy / H) * (.8 + .2 * det);
-    const sph = clamp(1 - d * H / (rr * .9), 0, 1), side = clamp(.5 - dx / rr * .35, 0, 1);
+    const sl = (top[(x + 3) % Wd] - top[(x + Wd - 3) % Wd]) / 6, sph = clamp(1 - d / .42, 0, 1), side = clamp(.5 + sl * .45, 0, 1);
     const sh = clamp(.12 + .7 * Math.pow(sph, 1.4) * (.7 + .3 * side) + .18 * (det - .5), 0, 1);
     const c = sh < .5 ? [0, 1, 2].map(k => mix(lo[k], mid[k], sh * 2)) : [0, 1, 2].map(k => mix(mid[k], hi[k], (sh - .5) * 2));
     put(im, y * Wd + x, c[0], c[1], c[2], 255 * clamp(a, 0, 1));
@@ -99,7 +99,8 @@ export function texMoon(N = 256) {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const u = x / N - .5, v = y / N - .5, r = Math.hypot(u, v), r2 = Math.hypot(u - .13, v + .07);
     const disk = sm(.3, .292, r), cut = sm(.27, .282, r2), a = disk * cut, cr = .9 + .1 * fbm(u * 9, v * 9, 4096, 4096, 7, 3);
-    put(im, y * N + x, 236 * cr, 246 * cr, 255, 255 * a);
+    const lit = clamp((r2 - .27) / .03, 0, 1), es = disk * (1 - cut) * .1;  // earthshine on the dark side
+    put(im, y * N + x, (200 + 30 * lit) * cr, (226 + 20 * lit) * cr, 255, 255 * clamp(a + es, 0, 1));
   }
   return im;
 }
@@ -128,10 +129,10 @@ export function texLeaf(N = 32) {
 }
 
 /* ================================================================== layout (pure: px rects, no DOM) */
-export function layout4(vw, vh, ins) {
-  ins = ins || { l: 0, r: 0, t: 0, b: 0 };
+export function layout4(vw, vh, ins, n) {
+  ins = ins || { l: 0, r: 0, t: 0, b: 0 }; n = Math.max(2, Math.round(n || NAV_ORDER.length)); const rows1 = n - 1, rows2 = Math.ceil((n - 1) / 2);
   const W0 = Math.max(240, vw), H0 = Math.max(240, vh), ox = ins.l || 0, oy = ins.t || 0, Wd = W0 - ox - (ins.r || 0), Hd = H0 - oy - (ins.b || 0);
-  const portrait = H0 > W0 * 1.1, out = { portrait, vw: W0, vh: H0, cols: 1 };
+  const portrait = H0 > W0 * 1.1, out = { portrait, vw: W0, vh: H0, cols: 1, n };
   if (!portrait) {
     const s = clamp(Math.min(Wd / 1366, Hd / 768), .48, 1.45); out.s = +s.toFixed(3);
     const p = Math.round(clamp(18 * s, 8, 26)); let g = Math.round(clamp(7 * s, 3, 10));
@@ -139,12 +140,13 @@ export function layout4(vw, vh, ins) {
     const plateH = Math.round(clamp(20 * s, 16, 26)), rowH = Math.round(clamp(32 * s, 24, 40)), pk = 1.3;
     let logoH = Math.round(clamp(rw * .36, 64, 150));
     out.plate = R(rx, oy + Hd - p - plateH, rw, plateH);
-    const fit = (cols, lh, bh) => { const top = oy + p + lh + g * 2, lim = out.plate.y - g - bh - Math.round(g * 1.5); const rows = cols === 1 ? 8 : 4; return { b: (lim - top - rows * g) / (rows + pk), top }; };
+    const fit = (cols, lh, bh) => { const top = oy + p + lh + g * 2, lim = out.plate.y - g - bh - Math.round(g * 1.5); const rows = cols === 1 ? rows1 : rows2; return { b: (lim - top - rows * g) / (rows + pk), top }; };
     let barH = 2 * rowH + g, f = fit(1, logoH, barH);
     if (f.b < 26) { logoH = Math.round(clamp(logoH * .8, 54, 150)); f = fit(1, logoH, barH); }
     if (f.b < 25) { out.cols = 2; barH = rowH; f = fit(2, logoH, barH); }
     if (out.cols === 2 && f.b < 24) { g = 3; f = fit(2, logoH, barH); }
-    const b = Math.floor(clamp(f.b, 22, clamp(46 * s, 30, 54))), P = Math.round(b * pk), rows = out.cols === 1 ? 8 : 4;
+    if (f.b < 22) { logoH = Math.round(clamp(logoH * .72, 40, 150)); f = fit(out.cols, logoH, barH); }
+    const b = Math.floor(Math.min(clamp(46 * s, 30, 54), Math.max(14, f.b))), P = Math.round(b * pk), rows = out.cols === 1 ? rows1 : rows2;
     out.b = b; out.p = P; out.gap = g; out.rowH = rowH;
     out.logo = R(rx, oy + p, rw, logoH);
     const nW = out.cols === 1 ? navW : rw, nx = rx + (rw - nW) / 2;
@@ -180,7 +182,7 @@ export function layout4(vw, vh, ins) {
     out.bar = R(ox + p + own + g, oy + Hd - p - barH, Wd - 2 * p - own - g, barH); out.rowH = barH;
     out.plate = R(ox + p, out.bar.y - g - plateH, Wd - 2 * p, plateH);
     const b = Math.round(clamp(40 * s, 32, 50)), P = Math.round(b * 1.25); out.b = b; out.p = P;
-    const navH = P + 4 * b + 4 * g;
+    const navH = P + rows2 * b + rows2 * g;
     out.nav = R(ox + p, out.plate.y - g - navH, Wd - 2 * p, navH);
     // middle band: character on the left, a narrow column on the right (log chip, Story panel, Players Online, Redeem)
     const top = out.logo.y + lh + g, bot = out.nav.y - g, rw = Math.round(Math.min(Wd * .4, 172 * s));
@@ -194,6 +196,11 @@ export function layout4(vw, vh, ins) {
     out.char = R(ox + p + (aw - cw) / 2, bot - ch, cw, ch);
   }
   return out;
+}
+export function navCount(m) {
+  const nav = m && q(".mm3Nav", m); if (!nav || !nav.querySelectorAll) return NAV_ORDER.length;
+  let n = 0; for (const b of Array.from(nav.querySelectorAll(".mm3B"))) { if (b.hidden || (b.style && b.style.display === "none")) continue; let cs = null; try { cs = W.getComputedStyle ? W.getComputedStyle(b) : null; } catch (e) {} if (cs && cs.display === "none") continue; n++; }
+  return n || NAV_ORDER.length;
 }
 export function rectList4(L, open) {
   const r = [];
@@ -248,6 +255,24 @@ export function modelBox(model, V) {
   });
   return { min: mn, max: mx, center: [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2], size: [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]] };
 }
+/* the character's own body (torso, head, arms, legs): auras, orbs, trails or big effect meshes on the model never
+   drive the camera; null when the result is not a plausible person (camera then uses CAM.target / CAM.height) */
+export function bodyBox(model, V) {
+  const s = (model && model.parts) || {}, roots = [s.torso, s.head, s.legL && s.legL.hp, s.legR && s.legR.hp, s.armL && s.armL.sh, s.armR && s.armR.sh].filter(Boolean);
+  if (!roots.length) return null;
+  const v = new V(), mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  model.root.updateMatrixWorld(true);
+  for (const R0 of roots) R0.traverse(o => {
+    if (!o.isMesh || !o.geometry || o.visible === false) return; for (let p = o; p && p !== model.root; p = p.parent) if (p.visible === false) return;
+    const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (mt && mt.transparent && (mt.blending === 2 || mt.opacity < .5)) return;
+    const g = o.geometry; if (!g.boundingBox && g.computeBoundingBox) g.computeBoundingBox(); const b = g.boundingBox; if (!b || !isFinite(b.min.x)) return;
+    const sc = o.matrixWorld && o.matrixWorld.getMaxScaleOnAxis ? o.matrixWorld.getMaxScaleOnAxis() : 1; if (Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) * sc > 1.6) return;
+    for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld); mn[0] = Math.min(mn[0], v.x); mn[1] = Math.min(mn[1], v.y); mn[2] = Math.min(mn[2], v.z); mx[0] = Math.max(mx[0], v.x); mx[1] = Math.max(mx[1], v.y); mx[2] = Math.max(mx[2], v.z); }
+  });
+  const size = [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]], center = [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2];
+  if (!(size[1] > .5 && size[1] < 3.2 && size[0] < 3 && size[2] < 3 && Math.abs(center[0]) < 2 && Math.abs(center[2]) < 2 && center[1] > -.5 && center[1] < 2.5)) return null;
+  return { min: mn, max: mx, center, size };
+}
 /* lowest point of the legs (world y), from the leg meshes' bounding boxes */
 export function legsMinY(model, V) {
   let mn = Infinity; const v = new V();
@@ -280,6 +305,11 @@ const REPEAT = 1000; /* THREE.RepeatWrapping */
 /* the game's T3 kit has no BufferGeometry / Float32BufferAttribute: take them from a geometry it does have */
 const BG = T => T.BufferGeometry || Object.getPrototypeOf(T.SphereGeometry.prototype).constructor;
 let _fa = null; const FA = T => T.Float32BufferAttribute || _fa || (_fa = new T.SphereGeometry(1, 3, 2).attributes.position.constructor);
+export function fadeGeo(T, geo, ex, ey, radial) {
+  const P = geo.attributes.position; if (!geo.boundingBox) geo.computeBoundingBox(); const b = geo.boundingBox, sx = (b.max.x - b.min.x) || 1, sy = (b.max.y - b.min.y) || 1, col = new Float32Array(P.count * 4);
+  for (let i = 0; i < P.count; i++) { const u = (P.getX(i) - b.min.x) / sx, v = (P.getY(i) - b.min.y) / sy; let a = radial ? sm(1, .62, Math.hypot(u - .5, v - .5) * 2) : sm(0, ex, u) * sm(1, 1 - ex, u) * (ey ? sm(0, ey, v) * sm(1, 1 - ey, v) : 1); col[i * 4] = col[i * 4 + 1] = col[i * 4 + 2] = 1; col[i * 4 + 3] = a; }
+  geo.setAttribute("color", new (FA(T))(col, 4)); return geo;
+}
 export function buildWorld(T, opt = {}) {
   const tr = opt.tier || "high", low = tr === "low", texOf = opt.tex, CC = h => new T.Color(h);
   const g = new T.Group(); g.name = "m4World";
@@ -311,9 +341,9 @@ export function buildWorld(T, opt = {}) {
   // ---- moon: crescent + halo (+ light rays on the full path)
   {
     const at = mdir.clone().multiplyScalar(420), grp = new T.Group(); grp.position.copy(at); grp.name = "m4Moon"; g.add(grp); W_.moon = grp;
-    const halo = new T.Mesh(new T.PlaneGeometry(260, 260), mat({ map: tx(texGlow(128, 2.4)), color: CC(0x5fb4ff), transparent: true, opacity: .55, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
-    const halo2 = new T.Mesh(new T.PlaneGeometry(90, 90), mat({ map: tx(texGlow(128, 1.6)), color: CC(0xbfe2ff), transparent: true, opacity: .7, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
-    const disc = new T.Mesh(new T.PlaneGeometry(52, 52), mat({ map: tx(texMoon(256)), transparent: true, depthWrite: false, fog: false, color: CC(0xeef7ff) }));
+    const halo = new T.Mesh(new T.PlaneGeometry(260, 260), mat({ map: tx(texGlow(128, 2.4)), color: CC(0x3f86d8), transparent: true, opacity: .4, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, toneMapped: false }));
+    const halo2 = new T.Mesh(new T.PlaneGeometry(90, 90), mat({ map: tx(texGlow(128, 2.6)), color: CC(0x8fc4ff), transparent: true, opacity: .38, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, fog: false, toneMapped: false }));
+    const disc = new T.Mesh(new T.PlaneGeometry(52, 52), mat({ map: tx(texMoon(256)), transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false, color: CC(0xffffff) }));
     halo.renderOrder = -8; halo2.renderOrder = -7; disc.renderOrder = -6; grp.add(halo, halo2, disc); W_.halo = halo; W_.halo2 = halo2; W_.disc = disc;
     if (tr === "high") for (let i = 0; i < 2; i++) {
       const r = new T.Mesh(new T.PlaneGeometry(80 + i * 40, 300), mat({ map: tx(texRays(256)), color: CC(i ? 0x5fd8ff : 0xa8d4ff), transparent: true, opacity: .16, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
@@ -322,13 +352,23 @@ export function buildWorld(T, opt = {}) {
   }
   // ---- distant peaks poking out of the cloud sea (fog turns them blue)
   {
-    const pk = [[-150, 300, 70, 46], [140, 360, 90, 58], [-20, 420, 60, 40], [280, 260, 60, 34], [-320, 220, 80, 40], [60, 240, 40, 22]];
-    const mtl = new T.MeshToonMaterial({ color: CC(0x16264a), vertexColors: false }); W_.mats.push(mtl);
-    pk.slice(0, low ? 4 : 6).forEach(([x, z, r, h], i) => {
-      const geo = new T.ConeGeometry(r, h, 9, 6, true), P = geo.attributes.position;
-      for (let k = 0; k < P.count; k++) { const yy = P.getY(k), f = (yy / h + .5); const n = fbm(P.getX(k) * .08 + i, P.getZ(k) * .08, 4096, 4096, 21 + i, 3) - .5; P.setX(k, P.getX(k) * (1 + n * .5 * (1 - f))); P.setZ(k, P.getZ(k) * (1 + n * .5 * (1 - f))); P.setY(k, yy + n * h * .08); }
-      geo.computeVertexNormals();
-      const m = new T.Mesh(geo, mtl); m.position.set(-z, -14 + h * .5 - 6, -x); m.name = "m4Peak"; g.add(m);
+    const near = [[-150, 300, 70, 46], [140, 360, 90, 58], [-20, 420, 60, 40], [280, 260, 60, 34], [-320, 220, 80, 40], [60, 240, 40, 22]], far = [[-60, 540, 130, 54], [230, 580, 150, 66], [-270, 520, 120, 46], [420, 500, 100, 42]];
+    const pk = near.slice(0, low ? 4 : 6).concat(low ? [] : far);
+    const mtl = new T.MeshToonMaterial({ color: CC(0xffffff), vertexColors: true }); W_.mats.push(mtl);
+    const base = CC(0x0b1631), mid = CC(0x1b2f5c), rimc = CC(0x6f9de6), snow = CC(0xd6e8ff), c = new T.Color(), mh = Math.hypot(mdir.x, mdir.z) || 1, mx = mdir.x / mh, mz = mdir.z / mh;
+    pk.forEach(([x, z, r, h], i) => {
+      const geo = new T.ConeGeometry(r, h, low ? 18 : 30, low ? 8 : 14, true), P = geo.attributes.position, col = new Float32Array(P.count * 3);
+      for (let k = 0; k < P.count; k++) {
+        const X = P.getX(k), Y = P.getY(k), Z = P.getZ(k), f = Y / h + .5, rad = Math.hypot(X, Z), cx = rad > 1e-6 ? X / rad : 0, cz = rad > 1e-6 ? Z / rad : 0;
+        const n = fbm(cx * 1.7 + i * 3.1, cz * 1.7 + f * 2.2, 4096, 4096, 21 + i, 4) - .5, rg = 1 - Math.abs(2 * fbm(cx * 2.6 + 9 + i, cz * 2.6 + f * 1.3, 4096, 4096, 61 + i, 3) - 1);
+        const k2 = 1 + (n * .7 + (rg - .5) * .42) * (1 - f * .55);
+        P.setXYZ(k, X * k2, Y + n * h * .1 * (1 - f) + (rg - .5) * h * .05 * f, Z * k2);
+        const lit = Math.max(0, cx * mx + cz * mz), sn = sm(.56, .72, f + (rg - .5) * .22 + n * .2);
+        c.copy(base).lerp(mid, clamp(.35 + rg * .5 + n * .6, 0, 1)).lerp(rimc, lit * lit * (.25 + .5 * f)).lerp(snow, sn * (.55 + .45 * lit));
+        col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
+      }
+      geo.setAttribute("color", new (FA(T))(col, 3)); geo.computeVertexNormals();
+      const m = new T.Mesh(geo, mtl); m.position.set(-z, -14 + h * .5 - 6, -x); m.name = "m4Peak"; m.userData.far = i >= (low ? 4 : 6); g.add(m);
     });
   }
   // ---- cloud sea: stacked horizontal sheets scrolling at different speeds
@@ -337,7 +377,7 @@ export function buildWorld(T, opt = {}) {
     const seaIm = texSea(low ? 192 : 256, 3), seaIm2 = low ? seaIm : texSea(256, 8);
     L.forEach(([y, , op, sp, col], i) => {
       const t = tx(i % 2 ? seaIm2 : seaIm, true); t.repeat.set(9 + i * 2, 9 + i * 2);
-      const m = new T.Mesh(new T.PlaneGeometry(900, 900), mat({ map: t, color: CC(col), transparent: true, opacity: op, depthWrite: false, fog: true, side: T.DoubleSide }));
+      const m = new T.Mesh(fadeGeo(T, new T.PlaneGeometry(900, 900, 12, 12), 0, 0, true), mat({ map: t, color: CC(col), transparent: true, opacity: op, depthWrite: false, fog: true, side: T.DoubleSide, vertexColors: true }));
       m.rotation.x = -Math.PI / 2; m.position.set(-160, y, 0); m.renderOrder = -4 + i * .01; m.name = "m4Sea"; m.userData = { sp, y, ph: i * 1.7 }; g.add(m); W_.sea.push(m);
     });
   }
@@ -347,20 +387,20 @@ export function buildWorld(T, opt = {}) {
     const banks = low ? [[260, -10, 600, 50, .018, 0x6f9ae6, .9]] : [[220, -9, 640, 44, .022, 0x88b4ff, .9], [340, -12, 900, 66, .011, 0x4f7cd0, .95], [130, -7.5, 420, 20, .035, 0xb9d8ff, .6]];
     banks.forEach(([z, y, w, h, sp, col, op], i) => {
       const t = tx(bankIm, true); t.repeat.set(w / 160, 1); t.wrapT = 1001; /* clamp */
-      const m = new T.Mesh(new T.PlaneGeometry(w, h), mat({ map: t, color: CC(col), transparent: true, opacity: op, depthWrite: false, fog: true }));
+      const m = new T.Mesh(fadeGeo(T, new T.PlaneGeometry(w, h, 24, 1), .16, 0), mat({ map: t, color: CC(col), transparent: true, opacity: op, depthWrite: false, fog: true, vertexColors: true }));
       m.position.set(-z, y + h * .32, 30); m.rotation.y = Math.PI / 2 + Math.PI * .02 * (i - 1); m.renderOrder = -3.5 + i * .01; m.name = "m4Bank"; m.userData = { sp, op }; g.add(m); W_.banks.push(m);
     });
     const wisps = low ? 2 : 5;
     for (let i = 0; i < wisps; i++) {
       const t = tx(wispIm, true); t.repeat.set(1.6, 1); t.wrapT = 1001;
       const w = 18 + hash(i, 4, 3) * 14, h = w * .3;
-      const m = new T.Mesh(new T.PlaneGeometry(w, h), mat({ map: t, color: CC(i % 2 ? 0xa8d4ff : 0xd8ecff), transparent: true, opacity: .35, depthWrite: false, fog: true }));
+      const m = new T.Mesh(fadeGeo(T, new T.PlaneGeometry(w, h, 12, 1), .3, 0), mat({ map: t, color: CC(i % 2 ? 0xa8d4ff : 0xd8ecff), transparent: true, opacity: .35, depthWrite: false, fog: true, vertexColors: true }));
       m.position.set(-6 - i * 4.5, -3.2 - hash(i, 5, 3) * 3, -30 + i * 14); m.renderOrder = -1 + i * .01; m.name = "m4Wisp"; m.userData = { sp: .9 + hash(i, 6, 3) * 1.2, op: .22 + hash(i, 7, 3) * .2, ph: i * 2.3, w }; g.add(m); W_.wisps.push(m);
     }
     const highs = low ? 2 : 4;
     for (let i = 0; i < highs; i++) {
       const t = tx(highIm, true); t.repeat.set(1, 1); t.wrapT = 1001;
-      const w = 160 + i * 60, m = new T.Mesh(new T.PlaneGeometry(w, w * .16), mat({ map: t, color: CC(0x7fa6e8), transparent: true, opacity: .32, depthWrite: false, fog: false }));
+      const w = 160 + i * 60, m = new T.Mesh(fadeGeo(T, new T.PlaneGeometry(w, w * .16, 12, 1), .3, 0), mat({ map: t, color: CC(0x7fa6e8), transparent: true, opacity: .32, depthWrite: false, fog: false, vertexColors: true }));
       m.position.set(-300 + i * 20, 26 + i * 13, -180 + i * 140); m.renderOrder = -4.5; m.name = "m4High"; m.userData = { sp: 1.2 + i * .6, x0: m.position.x, w }; g.add(m); W_.high.push(m);
     }
   }
@@ -490,7 +530,7 @@ function T3() { try { const c = W.__SL2cctx && W.__SL2cctx(); return c && c.T3; 
 function texMaker(T) {
   return im => {
     let cv = null; try { cv = doc().createElement("canvas"); cv.width = im.w; cv.height = im.h; const x = cv.getContext && cv.getContext("2d"); if (x && x.createImageData) { const d = x.createImageData(im.w, im.h); d.data.set(im.data); x.putImageData(d, 0, 0); } } catch (e) {}
-    const t = new T.CanvasTexture(cv || { width: im.w, height: im.h }); t.colorSpace = "srgb"; t.userData = { px: im }; t.needsUpdate = true; return t;
+    const t = new T.CanvasTexture(cv || { width: im.w, height: im.h }); t.colorSpace = T.SRGBColorSpace || "srgb"; t.userData = { px: im }; t.needsUpdate = true; return t;
   };
 }
 export function saveInfo() {
@@ -556,23 +596,39 @@ function wrap(S4, rd) {
   };
   S4.unwrap = () => { rd.render = orig; };
 }
+/* where the canvas really is on screen (viewport px). OT sizes its stage to a small box on every resize; menu4 keeps
+   it full-screen, and if anything shrinks it again the camera still draws the right slice of the full frame */
+function canvasRect(S4, L) {
+  const cv = S4.st && S4.st.el; let r = null;
+  try { r = cv && cv.getBoundingClientRect ? cv.getBoundingClientRect() : null; } catch (e) {}
+  if (!r || !(r.width > 8) || !(r.height > 8)) return { x: 0, y: 0, w: L.vw, h: L.vh };
+  if ((Math.abs(r.width - L.vw) > 2 || Math.abs(r.height - L.vh) > 2 || Math.abs(r.left) > 2 || Math.abs(r.top) > 2) && (!S4.fixAt || now() - S4.fixAt > 1)) {
+    S4.fixAt = now(); S4.fixes = (S4.fixes || 0) + 1; const stg = cv.parentNode;
+    if (stg && stg.style) setStyle(stg, { position: "absolute", left: "0", top: "0", right: "auto", bottom: "auto", width: "100%", height: "100%", transform: "none" });
+    setStyle(cv, { width: "100%", height: "100%" });
+  }
+  return { x: r.left, y: r.top, w: r.width, h: r.height };
+}
+export function debug() { const s4 = S.stage; return { version: VERSION, err: s4 && s4.err ? String(s4.err && s4.err.stack || s4.err) : null, box: s4 && s4.box, tgt: s4 && s4.tgt, noBox: s4 && s4.noBox, fixes: s4 && s4.fixes, cam: s4 && s4.cam ? s4.cam.position.toArray() : null, canvas: s4 && s4.st && s4.st.el && s4.st.el.getBoundingClientRect ? s4.st.el.getBoundingClientRect() : null, navN: S.navN, layout: S.last, frames: S.frames }; }
 function frame(S4, rd) {
   try { const A = M2(); if (A && A.S && A.S.fx && A.S.fx.m === S4.menu) A.S.fx = null; } catch (e) {}  // menu2's 2D motes / sway: the scene replaces them
   const t = now() - S4.t0, dt = Math.min(.05, S4.last ? t - S4.last : .016), still = S.tier === "still"; S4.last = t; S.frames++;
-  const L = S.last || layout4(W.innerWidth || 1280, W.innerHeight || 720);
+  const L = S.last || layout4(W.innerWidth || 1280, W.innerHeight || 720, undefined, S.navN);
+  if (S4.st.model && S4.st.model !== S4.model && S4.st.model.root) { S4.model = S4.st.model; S4.ground = null; S4.box = null; S4.reground = 0; S4.boxAt = -1; }
   const model = S4.model, cam = S4.cam;
+  if (model.root && model.root.parent !== S4.scene && S4.scene.add) S4.scene.add(model.root);
   // pose: kneel + breathing / weight shift / head turns, then ground it on the ledge
   const P = kneelPose(still ? 0 : t, still);
   setPose(model, P, S4.rest);
   model.root.rotation.set(0, .42, 0);
   if (S4.ground == null || (t > 1.2 && !S4.reground)) { if (S4.ground != null) S4.reground = 1; const p0 = { ...KNEEL }; setPose(model, p0, S4.rest); model.root.position.set(0, 0, 0); const mn = legsMinY(model, S4.V); S4.ground = isFinite(mn) ? -mn + .01 : -.45; setPose(model, P, S4.rest); }
   model.root.position.set(0, S4.ground, -.05);
-  if (!S4.box || S4.boxAt !== S4.reground) { const bx = modelBox(model, S4.V); if (isFinite(bx.center[0])) { S4.box = bx; S4.tgt = [bx.center[0], bx.center[1] + .04, bx.center[2]]; } S4.boxAt = S4.reground; }
+  if (!S4.box || S4.boxAt !== S4.reground) { const bx = bodyBox(model, S4.V); if (bx) { S4.box = bx; S4.tgt = [bx.center[0], bx.center[1] + .04, bx.center[2]]; } else { S4.box = null; S4.tgt = null; S4.noBox = (S4.noBox || 0) + 1; } S4.boxAt = S4.reground; }
   flutter(model, t, still);
   // camera
-  const ia = S.introAt ? (now() - S.introAt) / 3.2 : 1, c = camSolve(L, t, S.introDone ? ia : 0, still, S4.tgt, S4.box ? Math.max(S4.box.size[1], Math.max(S4.box.size[0], S4.box.size[2]) * L.char.h / L.char.w) * 1.15 : 0);
+  const ia = S.introAt ? (now() - S.introAt) / 3.2 : 1, c = camSolve(L, t, S.introDone ? ia : 0, still, S4.tgt, S4.box ? clamp(Math.max(S4.box.size[1], Math.max(S4.box.size[0], S4.box.size[2]) * L.char.h / L.char.w) * 1.15, 1.1, 2.6) : 0);
   cam.fov = c.fov; cam.near = .1; cam.far = 1200; cam.position.set(...c.pos); cam.lookAt(c.at[0], c.at[1], c.at[2]);
-  if (cam.setViewOffset) cam.setViewOffset(L.vw, L.vh, c.off[0], c.off[1], L.vw, L.vh);
+  const cr = canvasRect(S4, L); if (cam.setViewOffset) cam.setViewOffset(L.vw, L.vh, c.off[0] + cr.x, c.off[1] + cr.y, cr.w, cr.h);
   cam.aspect = L.vw / L.vh; cam.updateProjectionMatrix && cam.updateProjectionMatrix();
   const Wd = S.world;
   // the moon sits at a fixed spot of the frame (upper left of the character), whatever the screen shape
@@ -619,14 +675,14 @@ export function apply(m) {
   m = m || q("#mainMenu");
   if (!eligible(m)) { if (m && m.__m4) unapply(m); return false; }
   if (!m.__m4) { ensureCss(); m.__m4 = 1; m.classList.add("m4"); m.setAttribute("data-m4q", S.tier); decorate(m); intro(m); place(m); }
-  else decorate(m);
+  else { decorate(m); if (navCount(m) !== S.navN || (S.last && (S.last.vw !== Math.max(240, W.innerWidth || 1280) || S.last.vh !== Math.max(240, W.innerHeight || 720)))) place(m); }
   if (!(m.__stage && m.__stage.__m4)) attach(m);
   return true;
 }
 function unapply(m) { m.__m4 = 0; m.classList.remove("m4", "m4Live", "m4Intro"); }
 export function place(m) {
   m = m || q("#mainMenu"); if (!m || !m.__m4) return null;
-  const A = M3(), L = layout4(W.innerWidth || 1280, W.innerHeight || 720, (A && A.S && A.S.ins) || undefined);
+  const A = M3(); S.navN = navCount(m); const L = layout4(W.innerWidth || 1280, W.innerHeight || 720, (A && A.S && A.S.ins) || undefined, S.navN);
   S.last = L;
   const open = isOpen();
   m.setAttribute("data-m4", L.portrait ? "portrait" : "landscape"); m.setAttribute("data-m4cols", String(L.cols));
@@ -692,6 +748,6 @@ export function stopAll() {
   S.listeners.forEach(([t, e, f]) => { try { t.removeEventListener(e, f); } catch (x) {} }); S.listeners = [];
   S.started = false;
 }
-export const api = { VERSION, LOGO, start, stop: stopAll, apply, place, layout4, rectList4, overlap, tier, off, attach, buildWorld, updateWorld, kneelPose, setPose, legsMinY, modelBox, moonNdc, camSolve, saveInfo, flicker, gust, NAV_ORDER, BAR_ORDER, COLORS, AURA, KNEEL, CAM, S };
+export const api = { VERSION, LOGO, start, stop: stopAll, apply, place, layout4, rectList4, overlap, tier, off, attach, buildWorld, updateWorld, kneelPose, setPose, legsMinY, modelBox, bodyBox, navCount, fadeGeo, debug, moonNdc, camSolve, saveInfo, flicker, gust, NAV_ORDER, BAR_ORDER, COLORS, AURA, KNEEL, CAM, S };
 W.SLMenu4 = api;
 if (W.__slMenu4Auto !== false && (W.document || globalThis.document) && !off()) start();

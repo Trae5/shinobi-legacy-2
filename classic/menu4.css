@@ -77,3 +77,13 @@
 #mainMenu.m3.m85.m4[data-m4q=low] .mm3Nav .mm3B{background:linear-gradient(90deg,rgba(20,52,120,.78),rgba(8,20,52,.7) 60%,rgba(6,14,36,.6))!important}
 @media (prefers-reduced-motion:reduce){#mainMenu.m3.m85.m4 *,#mainMenu.m3.m85.m4 .mm3Stage{animation:none!important;transition:none!important}#mainMenu.m3.m85.m4 .mm3Nav .mm3B:hover{transform:none}}
 #mainMenu.m3.m85.m4[data-m4q=still] *,#mainMenu.m3.m85.m4[data-m4q=still] .mm3Stage{animation:none!important}
+/* ---------- up93b hotfix */
+#mainMenu.m3.m85.m4 .m85Glow,#mainMenu.m3.m85.m4 .m85Shadow{display:none!important}
+#mainMenu.m3.m85.m4 .mm3Nav{grid-template-rows:var(--m3p)!important;grid-auto-rows:var(--m3b)!important;overflow:visible!important}
+#mainMenu.m3.m85.m4 .mm3Nav .mm3B:not(.play){font-size:clamp(10px,calc(var(--m3b) * .4),calc(16px * var(--m3s)))!important;padding-top:0!important;padding-bottom:0!important;overflow:hidden!important}
+#mainMenu.m3.m85.m4 .mm3Nav #btnRewards{border-left-color:#ffd25a!important}
+#mainMenu.m3.m85.m4 .mm3Foot,#mainMenu.m3.m85.m4 .mm3Foot.m3Plate{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-end!important;gap:.6em!important;padding:0!important;font-size:max(9px,calc(10px * var(--m3s)))!important;line-height:1!important;color:#8fa3cf}
+#mainMenu.m3.m85.m4 .mm3Foot .m3PlateT{display:none!important}
+#mainMenu.m3.m85.m4 .mm3Foot #gameVersion,#mainMenu.m3.m85.m4 .mm3Foot.m3Plate #gameVersion{position:static!important;width:auto!important;height:auto!important;clip:auto!important;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mainMenu.m3.m85.m4 .mm3Foot .mm2Build{flex:none;white-space:nowrap}
+#mainMenu.m3.m85.m4 .mm3Foot .mm2By{display:none!important}
