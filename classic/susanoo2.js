@@ -1410,10 +1410,10 @@ function hud(sus){
       b.addEventListener("click", ev => { try{ ev.preventDefault(); }catch(x){} }); H.mb[i] = b; H.bar.append(b); }
     const m = mv[i];
     b.style.display = m ? "" : "none"; if(!m) continue;
-    b.setAttribute("data-sus2", m.id); b.setAttribute("aria-label", m.name); b.title = m.name;
+    b.setAttribute("data-sus2", m.id); b.setAttribute("aria-label", m.name); b.title = m.desc ? m.name + ": " + m.desc : m.name;
     const q = b.querySelectorAll ? b.querySelectorAll("span") : b.children;
     if(q[0]) q[0].textContent = touch ? "" : keys[slot[i]] && DEPS.pn ? DEPS.pn(keys[slot[i]]) : String(i + 1);
-    if(q[1]) q[1].textContent = m.icon; if(q[2]) q[2].textContent = m.name; if(q[3]) q[3].textContent = cds[i] > 0 ? cds[i] : "";
+    if(q[1]){ if(globalThis.__slJN) globalThis.__slJN.setIc(q[1], m, m.icon); else q[1].textContent = m.icon; } if(q[2]) q[2].textContent = m.name; if(q[3]) q[3].textContent = cds[i] > 0 ? cds[i] : "";
     b.classList.toggle("cdOn", cds[i] > 0); b.classList.toggle("on", m.kind === "guard" && sus.guardT > 0);
   }
   try{ const X = W.SLHud; X && X.transform && X.transform.set({ id: "susanoo2", name: "Susanoo · " + I.name, color: pal.dark ? pal.rim : pal.core, remaining: I.full, duration: I.full != null ? num(sus.s2 && sus.s2.fullLim, 22) : null, sub: `strain ${I.strain}% · −${I.drain}/s`, active: true }, "susanoo2"); }catch(x){}
@@ -1433,7 +1433,7 @@ export function card(app, u){
   const o = s2(p), cap = maxStage(p), th = themeFor(p);
   const ladder = el("div", { class: "sus2Ladder" });
   for(let i = 1; i <= 5; i++){ const S0 = STAGES[i]; ladder.append(el("div", { class: "sus2St" + (i <= cap ? " on" : " lk"), "data-sus2st": String(i) },
-    el("b", {}, `${i <= cap ? "✓" : "🔒"} ${i}. ${S0.name}`), el("small", {}, ` ${S0.title} · enter ${Math.round(S0.enter * 100)}% · −${Math.round(S0.drainPct * 1000) / 10}% +${S0.drainFlat}/s · ${Math.round(S0.dr * 100)}% less damage · ${WEAPON_NAMES[weaponFor(th.variant, i)]}`))); }
+    el("b", {}, `${i <= cap ? "✓" : "🔒"} ${i}. ${S0.full || S0.name}`), el("small", {}, ` ${S0.full && S0.desc ? S0.desc : S0.title} · enter ${Math.round(S0.enter * 100)}% · −${Math.round(S0.drainPct * 1000) / 10}% +${S0.drainFlat}/s · ${Math.round(S0.dr * 100)}% less damage · ${WEAPON_NAMES[weaponFor(th.variant, i)]}`))); }
   box.append(el("div", { class: "susLab" }, "Stages"), ladder);
   if(cap < 5){ const rows = reqRows(p, cap + 1); const ul = el("ul", { class: "sus2Req", "data-sus2": "req" });
     for(const r of rows) ul.append(el("li", { class: r.ok ? "ok" : "" }, `${r.ok ? "✓" : "○"} ${r.txt} (${fmtN(Math.min(r.have, r.need))}/${fmtN(r.need)})`));
@@ -1474,4 +1474,4 @@ export function remoteEnd(n){ try{ if(n && n.sus2V){ n.sus2V.dispose(); n.sus2V 
 /* ================================================================ public api */
 export const API = { VER, STAGES, MOVES, ATK, REQ, THEMES, VARIANTS, ANIMS, attach, card, remote, remoteMove, remoteEnd, hudInfo, themeFor, paletteFor, weaponFor,
   maxStage, reqRows, checkUnlocks, migrate, s2, gateOk, emsEquipped, native, acqMul, build, rigData, buildRig, animList, inShape, shakeScale, setShake, menuLab, last: null };
-export default API;
+try{ globalThis.__slJN && globalThis.__slJN.mod("susanoo2", { STAGES, MOVES, ATK }); }catch(e){} export default API;

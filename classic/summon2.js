@@ -80,7 +80,7 @@ export const ROSTER = [
   { id: "dragons", name: "Dragons", icon: "\u{1F432}", rarity: "Legendary", elem: "fire", desc: "The old kings of sky and flame. Contracts sworn in fire.", abil: { name: "Elemental Breath", kind: "dmg" }, passive: "Dragon Will \u2014 raw power",
     role: "Heavy damage", roleText: "Hovers, bites and burns everything in front of it.", color: 0xd8442e, rt: { cost: 100, cd: 120, dur: 45, aCost: 30, aCd: 14, dmg: 1.7, speed: 10, reach: 3.4, range: 14 } }
 ];
-export const RID = Object.fromEntries(ROSTER.map(r => [r.id, r]));
+export const RID = Object.fromEntries(ROSTER.map(r => [r.id, r])); try{ globalThis.__slJN && globalThis.__slJN.mod("summon2", { ROSTER }); }catch(e){}
 export const RARITY_COLOR = { Common: "#8fd2a0", Uncommon: "#7fd0ff", Rare: "#5fb0ff", Mythic: "#c58bff", Legendary: "#ffb347" };
 
 /* ---------- mastery ---------- */
@@ -2132,7 +2132,7 @@ export function uiSign(){
   css(); rm("sm2Sign");
   const prof = profile(); const R = RID[id];
   const wrap = el("div", { id: "sm2Sign" }, el("div", { class: "sc" },
-    el("div", { style: { fontSize: "34px" } }, R.icon),
+    el("div", { style: { fontSize: "34px" } }, globalThis.__slJN ? globalThis.__slJN.ic(R, R.icon) : R.icon),
     el("div", { style: { fontWeight: "700", fontSize: "18px" } }, "Contract of the " + R.name),
     el("div", null, PATHS[id].place),
     el("p", null, "Five fragments, joined. Write your name in blood, and the " + R.name.toLowerCase() + " will answer your call."),
@@ -2196,8 +2196,8 @@ export function renderMenu(){
   for(const R of ROSTER){
     const r = rec(R.id), unk = !r.disc && !r.signed;
     const card = el("div", { class: "sm2Card" + (unk ? " unk" : ""), onclick: () => { S.ui.page = R.id; renderMenu(); } },
-      el("span", { class: "ic" }, R.icon),
-      el("div", { class: "nm", style: { color: RARITY_COLOR[R.rarity] } }, R.name),
+      el("span", { class: "ic" }, globalThis.__slJN ? globalThis.__slJN.ic(R, R.icon) : R.icon),
+      el("div", { class: "nm", style: { color: RARITY_COLOR[R.rarity] } }, R.title || R.name),
       el("div", { class: "mu", style: { color: "#999", fontSize: "11px" } }, R.rarity + " \u00b7 " + R.elem + " \u00b7 " + R.role),
       el("div", null, chips(R.id)),
       unk ? el("div", { style: { color: "#aaa", fontSize: "11.5px", marginTop: "5px" } }, "\u201C" + PATHS[R.id].rumor + "\u201D") : null,
@@ -2212,11 +2212,11 @@ export function renderMenu(){
 }
 export function renderDetail(id){
   const pan = S.ui.host, R = RID[id], r = rec(id), p = PATHS[id], m = st(), unk = !r.disc && !r.signed, rt = rtOf(id);
-  pan.appendChild(el("h2", null, R.icon + " " + R.name + " ", chips(id)));
+  pan.appendChild(el("h2", null, R.icon + " " + (R.title || R.name) + " ", chips(id)));
   pan.appendChild(el("div", { style: { color: "#bbb" } }, R.desc));
   pan.appendChild(el("div", { class: "sm2Sec" }, el("h3", null, "In battle"),
     el("div", { class: "sm2Row" }, el("span", null, "Role"), el("span", { class: "mu" }, R.role + ": " + R.roleText)),
-    el("div", { class: "sm2Row" }, el("span", null, "Ability"), el("span", { class: "mu" }, R.abil.name)),
+    el("div", { class: "sm2Row" }, el("span", null, "Ability"), el("span", { class: "mu", title: R.abil.desc || null }, R.abil.name)),
     el("div", { class: "sm2Row" }, el("span", null, "Passive"), el("span", { class: "mu" }, R.passive)),
     el("div", { class: "sm2Row" }, el("span", null, "Chakra / cooldown / time"), el("span", { class: "mu" }, rt.cost + " / " + Math.round(rt.cd) + " s / " + Math.round(rt.dur) + " s")),
     el("div", { class: "sm2Row" }, el("span", null, "Ability chakra / cooldown"), el("span", { class: "mu" }, rt.aCost + " / " + rt.aCd + " s"))));
