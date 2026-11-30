@@ -1,6 +1,18 @@
 {
-  "version": "v1.170.2",
+  "version": "v1.171.0",
   "entries": [
+    {
+      "v": "v1.171.0",
+      "date": "Nov 30, 2026",
+      "items": [
+        "New Legacy system: open it with \\ or the 🏛 Legacy tile in the menu.",
+        "Reputation in 6 areas (Village, Clan, Faction, Combat, World, Criminal), with ranks from Unknown to Legendary, or Infamous.",
+        "35 Legendary Titles and 32 new Legacy achievements. Your earlier titles and achievements carry over.",
+        "Hall of Legends: a temple where the top players get statues in 6 categories.",
+        "World events: invasions with commanders, world bosses, a traveling merchant, and 5 legendary beasts that roam the world.",
+        "Nemesis rivals who remember you, get stronger and come back for revenge."
+      ]
+    },
     {
       "v": "v1.170.2",
       "date": "Nov 30, 2026",
