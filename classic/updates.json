@@ -1,6 +1,17 @@
 {
-  "version": "v1.163.0",
+  "version": "v1.164.0",
   "entries": [
+    {
+      "v": "v1.164.0",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Loading: PLAY now shows a loading screen that waits until the world, villagers, effects and shaders are fully ready, for smoother first fights",
+        "Loading: the welcome intro no longer plays when you enter the world (you can still replay intros from Settings)",
+        "Cosmetics: cloaks, coats and sleeves now fit every body and follow your pose, covering the shoulders without clipping into your legs",
+        "Cosmetics: masks sit flush on the face, headbands wrap the whole head, and a new porcelain animal mask look",
+        "Cosmetics: your cloak and mask now hide during every transformation and come back when it ends"
+      ]
+    },
     {
       "v": "v1.163.0",
       "date": "Nov 30, 2026",
