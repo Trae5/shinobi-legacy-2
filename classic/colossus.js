@@ -15,16 +15,17 @@
             colossus_site.js the hangar in the world (tree clearing, floors, aboard HUD)   colossus_cmd.js  command bar parser
    Off switch: window.__slColossus = false, or localStorage slColossus = "0".
    Saves only under profile.colossus (and a localStorage mirror "slColossus_v1"); never touches anything else. */
-import * as L from "./colossus_lay.js?v=up59";
-import * as C from "./colossus_core.js?v=up59";
-import * as N from "./colossus_nav.js?v=up59";
-import * as G from "./colossus_gfx.js?v=up59";
-import * as U from "./colossus_ui.js?v=up59";
-import * as ST from "./colossus_site.js?v=up59";
-import * as K from "./colossus_cmd.js?v=up59";
-import * as X from "./colossus_int.js?v=up59";
-import * as DG from "./colossus_deckgfx.js?v=up59";
-import * as KR from "./colossus_crew.js?v=up59";
+import * as L from "./colossus_lay.js?v=up61";
+import * as C from "./colossus_core.js?v=up61";
+import * as N from "./colossus_nav.js?v=up61";
+import * as G from "./colossus_gfx.js?v=up61";
+import * as U from "./colossus_ui.js?v=up61";
+import * as ST from "./colossus_site.js?v=up61";
+import * as K from "./colossus_cmd.js?v=up61";
+import * as X from "./colossus_int.js?v=up61";
+import * as DG from "./colossus_deckgfx.js?v=up61";
+import * as KR from "./colossus_crew.js?v=up61";
+import * as CM from "./colossus_cam.js?v=up61";   // up61: the third-person walking camera aboard (collides with walls)
 
 export const BUILD = "up51";
 /* the hidden hangar, on real Shinobi terrain, checked by up41/test/site_check.mjs (villages, Leaf wall, exam arenas, map spots,
@@ -352,7 +353,7 @@ export function create(api, env = {}){
     R.stepHatch(dt);
     if(R.me.where === "in"){
       const t = (R.touch && R.touch.take()) || { pressed: {}, held: {} };
-      const inp = { move: { ...m.move }, look: { ...m.look }, pressed: { ...(m.pressed || {}), ...t.pressed }, held: { ...(m.held || {}), ...t.held }, dt };
+      const inp = { move: { ...m.move }, look: { ...m.look }, pressed: { ...(m.pressed || {}), ...t.pressed }, held: { ...(m.held || {}), ...t.held }, dt, zoom: m.zoom || 0 };
       // the game must not act on this input (no attacks / movement of the hidden body)
       m.move = { x: 0, y: 0 }; m.pressed = {}; m.held = {}; m.look = { x: 0, y: 0 }; m.zoom = 0;
       R.inside(dt, inp, m.sens || 1);
@@ -655,6 +656,7 @@ export function create(api, env = {}){
       const run = !!hd.dodge;
       L.walk(W, I, dt, { mx: inp.move.x, my: inp.move.y, yaw: me.yaw, run });
       W.yaw = me.yaw;
+      if(inp.zoom){ me.camD = CM.zoomDist(me.camD == null ? CM.loadDist() : me.camD, inp.zoom); CM.saveDist(me.camD); }   // up61: wheel / pinch: first person .. 4 m
       L.rescue(W, I);
       // the lift car: number keys pick a floor
       const car = L.carOf(W, I); if(car){ for(let i = 0; i < car.stops.length; i++) if(pr["jutsu" + (i + 1)]) R.callLift(car.id, i); }
@@ -938,9 +940,13 @@ export function create(api, env = {}){
       for(const c of M.staff || []) want.set(c.id, { W: c.W, col: c.col || 0xdddddd, seat: false, anim: KR.anim(c), name: c.name, pose: KR.posePoint(c) });
       for(const r of R.crewIn()) want.set("pl:" + r.id, { W: r.W, col: 0xffffff, seat: r.W.mode === "seat" }); }
     else if(me.on){ const r = R.remotes.get(me.on); if(r && r.S) L.ST_IDS.forEach(id => { const v = r.S.st[id]; if(v && v[0] === "@"){ const s = L.STATION[id]; want.set("ai:" + id, { W: { p: [...s.seat], yaw: s.yaw, room: s.room, mode: "seat" }, col: parseInt(s.col.slice(1), 16), seat: true }); } }); }
+    // up61: yourself, while the walking camera is behind you (not in first person, not seated)
+    if(me.W && me.where === "in" && R.camFP === false && me.W.mode !== "seat"){ const W = me.W, mv = W.moved - (me.avMoved == null ? W.moved : me.avMoved); me.avMoved = W.moved;
+      me.avWalk = mv > 0.004 ? 0.15 : Math.max(0, (me.avWalk || 0) - 1 / 60);
+      want.set("me", { W, col: 0xdfe6ee, seat: false, anim: W.mode === "ride" ? "idle" : me.avWalk > 0 ? "walk" : "idle" }); }
     for(const [id, a] of R.crewAv) if(!want.has(id)){ a.parent && a.parent.remove(a); R.crewAv.delete(id); }
     for(const [id, o] of want){
-      let a = R.crewAv.get(id); if(!a){ a = G.buildAvatar(T, o.col); R.crewAv.set(id, a); }
+      let a = R.crewAv.get(id); if(!a){ a = G.buildAvatar(T, o.col); a.userData.czAv = 1; R.crewAv.set(id, a); }
       const arm = L.armOfRoom(o.W.room), g = arm ? R.IN.arms[arm] : R.IN.body; if(a.parent !== g) g.add(a);
       // up52: crew in rooms you can't see cost nothing to draw (no pose, no move)
       const shown = !R.visRooms || R.visRooms.has(o.W.room); a.visible = shown; if(!shown){ a.userData.anim = o.anim || (o.seat ? "seat" : o.W.nav ? "walk" : "idle"); continue; }
@@ -981,13 +987,24 @@ export function create(api, env = {}){
     if(st){ const s = L.STATION[st]; eye = [s.seat[0], s.seat[1] + 1.25, s.seat[2] + 0.1]; dirYaw = s.yaw + me.yaw;
       const A = me.seatAnim; if(A){ A.t += 1 / 60; const k = Math.min(1, A.t / 0.6), e2 = k * k * (3 - 2 * k); eye = eye.map((v, i) => A.from[i] + (v - A.from[i]) * e2); if(k >= 1) me.seatAnim = null; } }
     else { eye = [W.p[0], W.p[1] + L.BODY.eye, W.p[2]]; dirYaw = me.yaw; }
-    const e = g.localToWorld(new V(eye[0] + jx, eye[1] + jy, eye[2]));
     const f = [Math.sin(dirYaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(dirYaw) * Math.cos(pitch)];
-    const l = g.localToWorld(new V(eye[0] + f[0] * 10, eye[1] + f[1] * 10, eye[2] + f[2] * 10));
+    let lk = [eye[0] + f[0] * 10, eye[1] + f[1] * 10, eye[2] + f[2] * 10];
+    // up61: walking, the camera sits behind you and never goes through a wall (first person only where nothing else fits)
+    if(!st){ const c = R.walkCam(W, g); eye = c.eye; lk = c.look; R.camFP = !!c.fp; } else R.camFP = null;
+    const e = g.localToWorld(new V(eye[0] + jx, eye[1] + jy, eye[2]));
+    const l = g.localToWorld(new V(lk[0], lk[1], lk[2]));
     cam.position.copy ? cam.position.copy(e) : cam.position.set(e.x, e.y, e.z); cam.lookAt(l.x, l.y, l.z); R.restoreFog();
     if(cam.near !== 0.08 && cam.updateProjectionMatrix){ R._near = R._near || cam.near; cam.near = 0.08; cam.updateProjectionMatrix(); }
     api.state && (api.state.camOv = [[e.x, e.y, e.z], [l.x, l.y, l.z]]);
     void t;
+  };
+  /* up61: the walking camera (colossus_cam.js): the boom from your head, walked through the layout's air and cast against what is drawn */
+  R.walkCam = (W, g) => {
+    const me = R.me, I = R.interior(); if(me.camD == null) me.camD = CM.loadDist();
+    let ms = null; try{ ms = CM.solidMeshes(g, o => !!(o.userData && o.userData.czAv)); }catch(e){ ms = null; }
+    let c; try{ c = CM.solve(W, I, me.yaw, me.pitch, me.camD, ms); }catch(e){ c = null; }
+    if(!c || !c.eye.every(Number.isFinite)){ const f = [Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), Math.cos(me.yaw) * Math.cos(me.pitch)], e = [W.p[0], W.p[1] + L.BODY.eye, W.p[2]]; return { eye: e, look: [e[0] + f[0] * 10, e[1] + f[1] * 10, e[2] + f[2] * 10], fp: true }; }
+    return CM.follow(R.camSt || (R.camSt = { d: 0 }), c, 1 / 60);
   };
   R.restoreNear = () => { const cam = api.camera; if(R._near && cam && cam.updateProjectionMatrix){ cam.near = R._near; cam.updateProjectionMatrix(); R._near = 0; } };
   R.portrait = () => { try{ return typeof window !== "undefined" && window.innerHeight > window.innerWidth; }catch(e){ return false; } };

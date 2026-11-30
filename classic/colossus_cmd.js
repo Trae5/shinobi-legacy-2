@@ -2,9 +2,9 @@
    Pure logic, no DOM: parse(text) -> { intent, arg, conf } is forgiving (typos, slang, several words for one thing);
    exec(M, intent, arg, o) carries it out on the simulation and returns an in-character reply { who, text, ok }.
    colossus.js owns the input box (only while you are aboard, keys never leak to the game) and the log. */
-import * as C from "./colossus_core.js?v=up59";
-import * as L from "./colossus_lay.js?v=up59";
-import * as KR from "./colossus_crew.js?v=up59";
+import * as C from "./colossus_core.js?v=up61";
+import * as L from "./colossus_lay.js?v=up61";
+import * as KR from "./colossus_crew.js?v=up61";
 
 /* each intent: words that trigger it (whole words or stems, checked after a light clean-up), most specific first */
 export const INTENTS = [
