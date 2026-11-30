@@ -36,7 +36,7 @@
 //   while the game still reports speed (movement locked). lastAnim(model) lets mv.js spot a model the game stopped
 //   animating (menus, exam freezes) and settle it to idle on the ground.
 
-export const VERSION = "a2.4";
+export const VERSION = "a2.5";
 const TAU = Math.PI * 2, PI = Math.PI;
 
 /* ------------------------------------------------------------------ channels */
@@ -467,6 +467,84 @@ DEFS.cast = { nom: .56, fix: .56, strike: .38, fin: .07, rec: .22, lower: .8, ke
   [.56, { Lsx: -1.45, Lez: .1, Rsx: -1.45, Rez: -.1, trx: .16, bx: .06, spz: 0 }],
   [.8, { Lsx: .05, Lsz: 0, Lex: -.25, Lez: 0, Rsx: .05, Rsz: 0, Rex: -.25, Rez: 0, trx: 0, bx: 0, bpy: 0, Rlx: 0, Rkx: .08, Llx: 0, Lkx: .08, spz: 0, Llz: 0, Rlz: 0, hdx: 0 }]] };
 
+
+/* ---- a2.5 jutsu cast archetypes: same .56 s timeline as DEFS.cast (release on .38), one pose family per element/type ---- */
+const CREST = DEFS.cast.keys[DEFS.cast.keys.length - 1][1];
+const castDef = keys => { // every channel the move touches starts and ends at neutral (the key compiler would otherwise hold a late channel from t=0)
+  const k0 = Object.assign({}, keys[0][1]), kE = Object.assign({}, CREST);
+  for(const k of keys) for(const n in k[1]){ if(!(n in k0)) k0[n] = 0; if(!(n in kE)) kE[n] = 0; }
+  return { nom: .56, fix: .56, strike: .38, fin: .07, rec: .24, lower: .8, keys: [[0, k0]].concat(keys.slice(1), [[.84, kE]]) }; };
+// fire: two quick seals, hands to the mouth, chest swells back, then the breath snaps out
+const FACE = { Lsx: -2.0, Lsz: .2, Lex: -1.7, Lez: .1, Rsx: -2.0, Rsz: -.2, Rex: -1.7, Rez: -.1, Llx: .15, Lkx: .3, Rlx: -.15, Rkx: .3 };
+DEFS.cFire = castDef([
+  [0, seal(0, { trx: .08, bpy: -.04, Lkx: .25, Rkx: .25 })], [.1, seal(1, { trx: .06, bpy: -.06 })],
+  [.22, G(FACE, { trx: -.2, bx: -.06, hdx: -.2, bpy: -.04, bsy: .03 })], [.32, G(FACE, { trx: -.3, bx: -.12, hdx: -.28, bsy: .05, bpy: -.03 })],
+  [.4, { Lsx: -.95, Lsz: -.45, Lex: -.4, Lez: 0, Rsx: -.95, Rsz: .45, Rex: -.4, Rez: 0, trx: .5, bx: .2, hdx: .25, bpy: -.14, bpz: .1, bsy: -.02, Rlx: -.5, Rkx: .5, Llx: .3, Lkx: .3, spz: 0 }],
+  [.56, { Lsx: -.7, Lsz: -.35, Lex: -.5, Rsx: -.7, Rsz: .35, Rex: -.5, trx: .4, bx: .15, hdx: .15, bpy: -.1, bpz: .08, Rlx: -.4, Rkx: .45, Llx: .25, Lkx: .3, spz: 0 }]]);
+// lightning: left hand grips the right wrist low at the hip, crouch and crackle, then a lunging thrust
+DEFS.cLightning = castDef([
+  [0, seal(0, { trx: .1, bpy: -.05, Lkx: .3, Rkx: .3 })],
+  [.14, { Lsx: -.5, Lsz: .35, Lex: -1.3, Rsx: -.35, Rsz: -.15, Rex: -1.0, Rez: 0, Lez: 0, trx: .12, try: -.35, hry: .3, bpy: -.1, Llx: .3, Lkx: .5, Rlx: -.3, Rkx: .4, hdy: .2, spz: 0 }],
+  [.3, { Lsx: -.35, Lsz: .4, Lex: -1.4, Rsx: .1, Rsz: -.3, Rex: -1.1, trx: .2, try: -.5, hry: .4, bpy: -.16, Llx: .35, Lkx: .65, Rlx: -.25, Rkx: .45, hdy: .25, bx: .05 }],
+  [.4, { Lsx: -.9, Lsz: .5, Lex: -.5, Rsx: -1.55, Rsz: -.08, Rex: -.05, trx: .3, try: .3, hry: -.15, bx: .2, bpy: -.14, bpz: .28, Rlx: -.85, Rkx: .7, Llx: .55, Lkx: .15, hdy: -.1 }],
+  [.56, { Lsx: -.7, Lsz: .5, Lex: -.5, Rsx: -1.5, Rsz: -.05, Rex: -.08, trx: .26, try: .25, bx: .16, bpy: -.12, bpz: .3, Rlx: -.8, Rkx: .65, Llx: .5, Lkx: .15 }]]);
+// water: arms flow low-left to high-right like a wave, torso follows, palms push out on release
+DEFS.cWater = castDef([
+  [0, seal(0, { trx: .08, bpy: -.04, Lkx: .25, Rkx: .25 })],
+  [.14, { Lsx: -.3, Lsz: .25, Lex: -.7, Lez: 0, Rsx: -.45, Rsz: -.3, Rex: -.8, Rez: 0, try: -.55, hry: .35, trx: .14, bpy: -.1, bz: -.05, Llx: .3, Lkx: .45, Rlx: -.3, Rkx: .35, spz: 0 }],
+  [.28, { Lsx: -1.45, Lsz: -.35, Lex: -.35, Rsx: -1.8, Rsz: .5, Rex: -.3, try: .55, hry: -.3, trx: -.05, bz: .06, bpy: -.06, Llx: -.2, Lkx: .35, Rlx: .1, Rkx: .45 }],
+  [.4, { Lsx: -1.55, Lsz: .12, Lex: -.1, Rsx: -1.55, Rsz: -.12, Rex: -.1, try: -.1, hry: 0, trx: .24, bx: .12, bz: 0, bpy: -.1, bpz: .14, Rlx: -.5, Rkx: .5, Llx: .3, Lkx: .35 }],
+  [.56, { Lsx: -1.4, Lsz: .05, Lex: -.15, Rsx: -1.4, Rsz: -.05, Rex: -.15, trx: .2, bx: .1, bpy: -.08, bpz: .12, Rlx: -.4, Rkx: .45 }]]);
+// wind: crossed forearms at the chest, then both arms cut outward flat with a torso whip
+DEFS.cWind = castDef([
+  [0, seal(0, { trx: .06, bpy: -.04, Lkx: .25, Rkx: .25 })],
+  [.16, { Lsx: -1.3, Lsz: .75, Lex: -1.5, Rsx: -1.3, Rsz: -.75, Rex: -1.5, Lez: 0, Rez: 0, try: .3, trx: .1, bpy: -.08, Llx: .25, Lkx: .4, Rlx: -.25, Rkx: .4, spz: 0 }],
+  [.3, { Lsx: -1.5, Lsz: .95, Lex: -1.6, Rsx: -1.5, Rsz: -.95, Rex: -1.6, try: .55, trx: .06, bpy: -.1, Llx: .3, Lkx: .5, Rlx: -.3, Rkx: .45, hdy: -.2 }],
+  [.4, { Lsx: -1.45, Lsz: -1.15, Lex: -.1, Rsx: -1.45, Rsz: 1.15, Rex: -.1, try: -.65, hry: -.2, trx: .22, bx: .12, bpy: -.12, bpz: .1, Rlx: -.55, Rkx: .5, Llx: .35, Lkx: .35, hdy: .2 }],
+  [.56, { Lsx: -1.4, Lsz: -1.05, Lex: -.15, Rsx: -1.4, Rsz: 1.05, Rex: -.15, try: -.4, trx: .18, bpy: -.08, Rlx: -.4, Rkx: .45 }]]);
+// earth: both hands raised high, then a deep crouch and a double-handed slam into the ground
+DEFS.cEarth = castDef([
+  [0, seal(0, { trx: .1, bpy: -.05, Lkx: .3, Rkx: .3 })],
+  [.16, { Lsx: -2.2, Lsz: .25, Lex: -.6, Rsx: -2.2, Rsz: -.25, Rex: -.6, trx: -.15, bx: -.05, bpy: -.04, Llx: .1, Lkx: .25, Rlx: .05, Rkx: .25, spz: 0 }],
+  [.3, { Lsx: -2.95, Lsz: .15, Lex: -.4, Rsx: -2.95, Rsz: -.15, Rex: -.4, trx: -.3, bx: -.1, hdx: -.15, bpy: .02, Llx: -.1, Lkx: .2, Rlx: -.1, Rkx: .2 }],
+  [.4, { Lsx: -.15, Lsz: .1, Lex: -.1, Rsx: -.15, Rsz: -.1, Rex: -.1, trx: .7, bx: .4, hdx: .2, bpy: -.38, bpz: .12, Llx: -.9, Lkx: 1.3, Rlx: -.7, Rkx: 1.25 }],
+  [.56, { Lsx: -.1, Lsz: .12, Lex: -.15, Rsx: -.1, Rsz: -.12, Rex: -.15, trx: .65, bx: .36, hdx: .15, bpy: -.36, bpz: .1, Llx: -.85, Lkx: 1.25, Rlx: -.65, Rkx: 1.2 }]]);
+// shadow / yin: ram-seal at the chest, head bowed, a slow lean, then the hand reaches out low
+DEFS.cYin = castDef([
+  [0, seal(0, { trx: .12, bpy: -.05, Lkx: .3, Rkx: .3 })],
+  [.2, { Lsx: -1.5, Lsz: .35, Lex: -1.45, Lez: .6, Rsx: -1.5, Rsz: -.35, Rex: -1.45, Rez: -.6, trx: .22, hdx: .25, bpy: -.1, Llx: .25, Lkx: .45, Rlx: -.2, Rkx: .4, spz: 0 }],
+  [.34, { Lsx: -1.5, Lsz: .3, Lex: -1.5, Lez: .65, Rsx: -1.5, Rsz: -.3, Rex: -1.5, Rez: -.65, trx: .3, hdx: .32, bpy: -.14, Llx: .3, Lkx: .5, Rlx: -.2, Rkx: .45 }],
+  [.42, { Lsx: -.9, Lsz: .5, Lex: -.5, Lez: 0, Rsx: -1.35, Rsz: -.1, Rex: -.1, Rez: 0, trx: .3, try: .25, bx: .15, bpy: -.18, bpz: .14, hdx: .12, Rlx: -.55, Rkx: .6, Llx: .35, Lkx: .4 }],
+  [.56, { Lsx: -.7, Lsz: .5, Lex: -.5, Rsx: -1.3, Rsz: -.1, Rex: -.12, trx: .26, try: .2, bx: .12, bpy: -.14, bpz: .12, Rlx: -.5, Rkx: .55 }]]);
+// void / light (space, gravity, holy): arms sweep wide and high, hold the charge, palms snap together forward
+DEFS.cVoid = castDef([
+  [0, seal(0, { trx: .05, bpy: -.03, Lkx: .2, Rkx: .2 })],
+  [.16, { Lsx: -1.2, Lsz: -.7, Lex: -.4, Lez: 0, Rsx: -1.2, Rsz: .7, Rex: -.4, Rez: 0, trx: -.05, bpy: -.02, Llx: .1, Lkx: .2, Rlx: -.1, Rkx: .2, spz: 0 }],
+  [.3, { Lsx: -2.0, Lsz: -1.25, Lex: -.25, Rsx: -2.0, Rsz: 1.25, Rex: -.25, trx: -.22, bx: -.06, hdx: -.18, bpy: .03, Llx: .1, Lkx: .15, Rlx: .05, Rkx: .15 }],
+  [.4, { Lsx: -1.6, Lsz: .12, Lex: -.1, Rsx: -1.6, Rsz: -.12, Rex: -.1, trx: .25, bx: .12, hdx: .1, bpy: -.08, bpz: .12, Rlx: -.4, Rkx: .45, Llx: .25, Lkx: .3 }],
+  [.56, { Lsx: -1.5, Lsz: .1, Lex: -.12, Rsx: -1.5, Rsz: -.1, Rex: -.12, trx: .2, bx: .1, bpy: -.06, bpz: .1, Rlx: -.35, Rkx: .4 }]]);
+// clan / body techniques (blood, beast, bone, steel): coil the striking arm back, lunge and drive the palm out
+DEFS.cStrike = castDef([
+  [0, seal(0, { trx: .1, bpy: -.05, Lkx: .3, Rkx: .3 })],
+  [.16, { Lsx: -.9, Lsz: .35, Lex: -1.1, Rsx: .2, Rsz: -.5, Rex: -1.5, Lez: 0, Rez: 0, try: .55, hry: .3, trx: .12, bpy: -.12, Llx: .3, Lkx: .5, Rlx: -.35, Rkx: .4, hdy: -.15, spz: 0 }],
+  [.32, { Lsx: -1.0, Lsz: .4, Lex: -1.0, Rsx: .45, Rsz: -.55, Rex: -1.6, try: .75, hry: .4, trx: .16, bpy: -.17, Llx: .35, Lkx: .6, Rlx: -.3, Rkx: .45, hdy: -.25, bpz: -.06 }],
+  [.4, { Lsx: .35, Lsz: -.3, Lex: -.4, Rsx: -1.55, Rsz: -.05, Rex: -.04, try: -.4, hry: -.25, trx: .3, bx: .22, bpy: -.16, bpz: .3, Rlx: -.85, Rkx: .7, Llx: .55, Lkx: .15, hdy: .1 }],
+  [.56, { Lsx: .25, Lsz: -.3, Lex: -.4, Rsx: -1.5, Rsz: -.05, Rex: -.06, try: -.3, trx: .26, bx: .18, bpy: -.13, bpz: .3, Rlx: -.8, Rkx: .65, Llx: .5, Lkx: .15 }]]);
+// summon: thumb bitten at the mouth, then a crouching palm slam into the ground
+DEFS.cSummon = castDef([
+  [0, seal(0, { trx: .1, bpy: -.05, Lkx: .3, Rkx: .3 })],
+  [.14, { Lsx: -.6, Lsz: .3, Lex: -1.0, Rsx: -2.1, Rsz: -.2, Rex: -1.9, Rez: 0, trx: .15, hdx: .18, bpy: -.1, Llx: .25, Lkx: .45, Rlx: -.25, Rkx: .4, spz: 0 }],
+  [.26, { Lsx: -.6, Lsz: .3, Lex: -1.0, Rsx: -2.2, Rsz: -.15, Rex: -1.95, trx: .18, hdx: .22, bpy: -.14, Llx: .3, Lkx: .55, Rlx: -.3, Rkx: .5 }],
+  [.4, { Lsx: .3, Lsz: .45, Lex: -.4, Rsx: -.2, Rsz: -.05, Rex: -.08, trx: .8, bx: .42, hdx: -.1, bpy: -.46, bpz: .1, Llx: -1.1, Lkx: 1.5, Rlx: -.25, Rkx: 1.9, try: -.2 }],
+  [.56, { Lsx: .25, Lsz: .45, Lex: -.4, Rsx: -.15, Rsz: -.05, Rex: -.1, trx: .75, bx: .38, hdx: -.05, bpy: -.44, Llx: -1.05, Lkx: 1.45, Rlx: -.2, Rkx: 1.85 }]]);
+// eye / dojutsu: one hand to the eye, head lifts, stillness, then the hand drops and the stare locks forward
+DEFS.cEye = castDef([
+  [0, seal(0, { trx: .06, bpy: -.03, Lkx: .25, Rkx: .25 })],
+  [.16, { Lsx: -.5, Lsz: .35, Lex: -1.0, Rsx: -2.25, Rsz: -.25, Rex: -1.95, Rez: 0, trx: -.05, hdx: -.12, bpy: -.04, Llx: .15, Lkx: .3, Rlx: -.15, Rkx: .3, spz: 0 }],
+  [.34, { Lsx: -.5, Lsz: .35, Lex: -1.0, Rsx: -2.3, Rsz: -.3, Rex: -2.0, trx: -.1, hdx: -.2, bx: -.04, bpy: -.03 }],
+  [.42, { Lsx: -1.0, Lsz: .4, Lex: -.5, Rsx: -1.3, Rsz: -.3, Rex: -.4, trx: .12, hdx: .05, bx: .06, bpy: -.08, bpz: .06, Rlx: -.3, Rkx: .4 }],
+  [.56, { Lsx: -.8, Lsz: .35, Lex: -.5, Rsx: -1.1, Rsz: -.3, Rex: -.45, trx: .1, bx: .04, bpy: -.06, Rlx: -.25, Rkx: .35 }]]);
+
 const MOVES = {}; for(const k in DEFS) MOVES[k] = compile(DEFS[k], k);
 export const MOVE_NAMES = Object.keys(MOVES);
 export const moveInfo = n => MOVES[n] && { name: n, nom: MOVES[n].nom, end: MOVES[n].end, strike: MOVES[n].strike, fix: MOVES[n].fix };
@@ -566,6 +644,7 @@ function unswapBlades(S){
 /* ------------------------------------------------------------------ main step */
 function step(S, dt, H, m){
   const st = H.state || "idle", T = H.t || 0, ent = H.ent && typeof H.ent === "object" ? H.ent : null;
+  if(ent && globalThis.__slCastAnim !== false){ loadFlavor(); if(!ent.__ccw) hookCast(ent); }
   const r = S.root, yaw = r.rotation.y;
   S.clock += dt;
   // ---- motion estimate from the root (works for local entities, remote players and anything else)
@@ -635,6 +714,7 @@ function step(S, dt, H, m){
   actionLayer(S, out, dt, st, grounded);
   reactLayer(S, out, dt, st, ent);
   injuryLayer(S, out, dt, st);
+  if(globalThis.__slDashPose) globalThis.__slDashPose(S, out, dt, st, ent, C);   // up87 dash pose layer
 }
 
 function onState(S, st, prev, T, ent, grounded){
@@ -648,6 +728,32 @@ function onState(S, st, prev, T, ent, grounded){
   else if(st === "stunned") startReact(S, prev === "block" ? "guardbreak" : "stun", ent, 0);
   else if(st === "dead") startReact(S, "dead", ent, 0);
   if(st === "idle" && S.rx && S.rx.kind === "stun") S.rx.end = true;
+}
+
+/* ------------------------------------------------------------------ jutsu -> cast archetype (a2.5) */
+// The jutsu id comes from the local player's castId() (wrapped once, below). Its element/type comes from the game's own
+// classifier (jx.js flavorOf, loaded lazily with the same ?v=), so every technique, clan ones included, picks a family.
+// Dev hooks: window.__slCastAnim = false -> original cast for all;  window.__slCastFlavor = id => "fire" overrides the classifier.
+let FLAVOR = null, FLAVOR_TRIED = false;
+function loadFlavor(){
+  if(FLAVOR_TRIED) return; FLAVOR_TRIED = true;
+  try { const u = new URL("jx.js" + (new URL(import.meta.url).search || ""), import.meta.url).href; import(u).then(m => { if(m && typeof m.flavorOf === "function") FLAVOR = m.flavorOf; }).catch(() => {}); } catch (e) {}
+}
+const CAST_BY_FLAVOR = { fire: "cFire", lightning: "cLightning", water: "cWater", wind: "cWind", earth: "cEarth", yin: "cYin", void: "cVoid", light: "cVoid",
+  blood: "cStrike", beast: "cStrike", bone: "cStrike", steel: "cStrike", melee: "cStrike" };
+function castMoveFor(S, ent){
+  if(globalThis.__slCastAnim === false || !ent) return "cast";
+  const id = ent.__castId; if(!id || now() - (ent.__castAt || 0) > 2500) return "cast";
+  let fl = null;
+  try { const o = globalThis.__slCastFlavor; fl = typeof o === "function" ? o(id) : (FLAVOR ? FLAVOR(id) : null); } catch (e) { fl = null; }
+  const sid = String(id);
+  if(/^summon/.test(sid)) return "cSummon";
+  if(/^eye/.test(sid) || /dojutsu|sharingan|byakugan|rinnegan/i.test(sid)) return "cEye";
+  return CAST_BY_FLAVOR[fl] || "cast";
+}
+function hookCast(ent){ // the player's castId(id) records which technique is being cast; nothing else about it changes
+  if(!ent || ent.__ccw || typeof ent.castId !== "function") return;
+  try { const f = ent.castId; ent.__ccw = 1; ent.castId = function(id){ try { this.__castId = id; this.__castAt = now(); } catch (e) {} return f.apply(this, arguments); }; } catch (e) {}
 }
 function pickMove(S, st, grounded, ent){
   const sw = S.wc === "sword" || S.wc === "zan";
@@ -680,9 +786,10 @@ function pickMove(S, st, grounded, ent){
     return !grounded ? "dPlunge" : "dHeavy";
   }
   if(st === "block") return oh ? O("oBlock") : sw ? "sBlock" : "dBlock";
-  if(st === "cast") return "cast";
+  if(st === "cast") return castMoveFor(S, ent);
   if(st === "throw") return "dThrow";
   if(st === "dodge"){
+    if(globalThis.__slDashPick){ const dq = globalThis.__slDashPick(S, ent); if(dq !== undefined) return dq; }   // up87 chain dash poses
     const back = S.fwd < -.3 || (ent && ent.dashDir && (ent.dashDir.x * Math.sin(S.yaw) + ent.dashDir.z * Math.cos(S.yaw)) < -.3);
     if(oh) return O(back ? "oDodgeBack" : "oDodge");
     if(sw || legBad) return back ? "sDodgeBack" : "sDodge";             // a bad leg steps out instead of rolling

@@ -1,5 +1,5 @@
 // skilltree.js - Shinobi Legacy: Remastered, up86 "Skill Tree" (replaces the old STR / CHAKRA / AGI / VIT point spending).
-// Loaded from index.html as <script type="module" src="skilltree.js?v=up86">. Installs globalThis.SLSkills, which a few
+// Loaded from index.html as <script type="module" src="skilltree.js?v=up86b">. Installs globalThis.SLSkills, which a few
 // small, unique hooks in game.js call (each falls back to the old behaviour when this module is missing):
 //   sync(profile)                 end of bs() (the save sanitizer): migration, validation, attributes from the tree
 //   stat(derived, profile)        in Oo() (the stat builder), after gear / clan / eyes / jx, before owner overrides
@@ -12,9 +12,9 @@
 // backup of the old stat block in profile.statsLegacy. profile.attrs and profile.points keep their meaning (attrs are
 // now derived from the tree, points are the unspent Skill Points), so every formula, the up84 aura, PvP, cloud saves
 // and the server keep working on the same fields.
-import * as D from "./skilltree_data.js?v=up86";
+import * as D from "./skilltree_data.js?v=up86b";
 export { D as DATA };
-export const VERSION = "sk86.1";
+export const VERSION = "sk86.2";   // up86b: the window takes the mouse (pointer-events / pointer lock)
 const W = globalThis;
 const { TREES, NODES, EFFECTS, ECON, ATTR_LADDER, ATTR_NAMES, parseReq, JUTSU_LIMITS, SAVE_V } = D;
 const ATTRS = ["str", "chk", "agi", "vit"];
@@ -309,6 +309,17 @@ function el(tag, a, ...kids){
   for(const c of kids.flat()) if(c != null && c !== false) e.append(typeof c === "string" || typeof c === "number" ? String(c) : c);
   return e;
 }
+// up86b: while the window is open the game counts it as a menu (SL.menuOpen, input off) and the cursor is free.
+// The game's controls refuse to (re)lock the canvas while SL.menuOpen is set, and drop a lock that appears anyway.
+function claim(){
+  if(!isOpen()) return;
+  const SL = W.SL; if(!SL) return;
+  SL.menuOpen = true;
+  try { if(SL.input){ if(SL.input.enabled) SL.input.enabled = false; SL.input.dragging = false; SL.input.wantLock = false; SL.input.releaseLock && SL.input.releaseLock(); } } catch (e) {}
+  try { const d = DOC(); if(d && d.pointerLockElement && d.exitPointerLock) d.exitPointerLock(); } catch (e) {}
+  try { const h = DOC().getElementById("lookHint"); h && h.classList && h.classList.remove("show"); } catch (e) {}
+}
+function onLock(){ if(isOpen()) claim(); }
 const SVGNS = "http://www.w3.org/2000/svg";
 function sv(tag, a){ const e = DOC().createElementNS(SVGNS, tag); for(const [k, v] of Object.entries(a || {})) e.setAttribute(k, String(v)); return e; }
 const isBw = () => { try { const SL = W.SL; return !!(SL && SL.bw && SL.bw.active) || !!(DOC().body && DOC().body.classList && DOC().body.classList.contains("bwOn")); } catch (e) { return false; } };
@@ -319,7 +330,7 @@ export const tile = String.fromCodePoint(127795);   // the tree emoji used by th
 
 function ensureCss(){
   const d = DOC(); if(!d || !d.head || d.getElementById("skCss")) return;
-  let href = "skilltree.css?v=up86"; try { href = new URL("skilltree.css?v=up86", import.meta.url).href; } catch (e) {}
+  let href = "skilltree.css?v=up86b"; try { href = new URL("skilltree.css?v=up86b", import.meta.url).href; } catch (e) {}
   d.head.append(el("link", { id: "skCss", rel: "stylesheet", href }));
 }
 
@@ -336,9 +347,10 @@ export function open(cat){
   UI = { open: true, cat: cat || (UI && UI.cat) || "tai", sel: null, s: 1, tx: 0, ty: 0, ptr: new Map(), confirm: 0 };
   if(!TREES.some(T => T.id === UI.cat)) UI.cat = "tai";
   build();
-  SL.menuOpen = true; try { if(SL.input){ SL.input.enabled = false; SL.input.releaseLock && SL.input.releaseLock(); } } catch (e) {}
+  claim();
   for(const t of ["keydown", "keyup", "keypress"]) W.addEventListener(t, onKey, true);
   W.addEventListener("resize", onResize);
+  DOC().addEventListener("pointerlockchange", onLock);
   hookBus();
   return true;
 }
@@ -347,6 +359,7 @@ export function close(){
   UI.open = false; try { UI.root.remove(); } catch (e) {}
   for(const t of ["keydown", "keyup", "keypress"]) W.removeEventListener(t, onKey, true);
   W.removeEventListener("resize", onResize);
+  try { DOC().removeEventListener("pointerlockchange", onLock); } catch (e) {}
   const SL = W.SL;
   if(SL){ SL.menuOpen = false; try { if(SL.input && !DOC().querySelector(".modal.show")) SL.input.enabled = true; } catch (e) {} after(SL.profile); }
   return true;
@@ -362,6 +375,7 @@ export function key(){
 function statsKeyCode(){ try { const k = W.SL && W.SL.settings && W.SL.settings.keys; return (k && k.stats) || "KeyC"; } catch (e) { return "KeyC"; } }
 function onKey(ev){
   if(!isOpen()) return;
+  claim();
   ev.stopImmediatePropagation && ev.stopImmediatePropagation(); ev.stopPropagation && ev.stopPropagation();
   if(ev.type !== "keydown") return;
   const k = ev.key, c = ev.code;
@@ -381,7 +395,11 @@ function hookBus(){
 
 function build(){
   const T = curTree();
-  const root = el("div", { id: "slSkills", class: "sk" + (reduced() ? " skReduced" : ""), role: "dialog", "aria-label": "Skill Tree", "data-cat": UI.cat });
+  const root = el("div", { id: "slSkills", class: "sk" + (reduced() ? " skReduced" : ""), role: "dialog", "aria-modal": "true", "aria-label": "Skill Tree", "data-cat": UI.cat });
+  // up86b: #ui (the HUD layer this mounts in) is pointer-events:none, which every child inherits; set it inline so the
+  // window takes clicks even before skilltree.css has loaded. A press anywhere in it also re-claims the mouse.
+  root.style.pointerEvents = "auto";
+  root.addEventListener("pointerdown", claim, true); root.addEventListener("mousedown", claim, true);
   UI.mobile = mobileNow(); root.classList.toggle("skMobile", UI.mobile);
   const fx = el("div", { class: "skFx", "aria-hidden": "true" });
   if(!reduced()) for(let i = 0; i < 26; i++) fx.append(el("i", { style: { left: ((i * 37 + 11) % 97) + "%", top: ((i * 53 + 7) % 93) + "%", animationDelay: (-(i * .71) % 9).toFixed(2) + "s", animationDuration: (7 + i % 5) + "s" } }));
@@ -546,7 +564,7 @@ export function statsPanel(){
 }
 
 // ---------------------------------------------------------------- install
-const API = { VERSION, DATA: D, stats, sync, stat, jutsu, xp, ryo, mxp, mod, raw, available, earned, canBuy, buy, buyAttr, respec, respecCost, revert, nodeState, fxText,
+const API = { VERSION, DATA: D, stats, claim, sync, stat, jutsu, xp, ryo, mxp, mod, raw, available, earned, canBuy, buy, buyAttr, respec, respecCost, revert, nodeState, fxText,
   open, close, toggle, key, isOpen, select, statsPanel, installBlock, tile, _ui: () => UI };
 W.SLSkills = API;
 try { const p = profile(); if(p){ sync(p); const pl = W.SL.game && W.SL.game.player; pl && pl.refreshStats && pl.refreshStats(false); } } catch (e) {}
