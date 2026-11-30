@@ -1,6 +1,15 @@
 {
-  "version": "v1.173.0",
+  "version": "v1.173.1",
   "entries": [
+    {
+      "v": "v1.173.1",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Weapon Spirits (Living Weapon partners) have been taken out of the game for now so Shinobi Legacy stays focused on its ninja roots.",
+        "Partner menus, summons, weapon forms, partner keybinds and Pact Seal drops are gone.",
+        "Your partner progress is still saved and will be there if they ever return."
+      ]
+    },
     {
       "v": "v1.173.0",
       "date": "Nov 30, 2026",
