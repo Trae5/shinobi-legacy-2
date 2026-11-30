@@ -1,0 +1,121 @@
+/* menu2.css (up85): polish for the up65 main menu (#mainMenu.m3). Paint only, same blue / navy / gold identity.
+   Positions stay menu3.js's (inline styles); this file never moves a panel. Scoped to #mainMenu.m3.m85 (set by menu2.js). */
+#mainMenu.m3.m85{--m85ease:cubic-bezier(.2,.8,.2,1)}
+/* ---------- buttons: responsiveness, readability, feedback */
+#mainMenu.m3.m85 button,#mainMenu.m3.m85 .m3W,.rcChip{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#mainMenu.m3.m85 .mm3B{position:relative;overflow:hidden;font-size:max(10.5px,calc(15px * var(--m3s)))!important;text-shadow:0 1px 2px rgba(0,8,30,.7);transition:transform .16s var(--m85ease),box-shadow .16s,border-color .16s,background .16s,filter .16s!important}
+#mainMenu.m3.m85 .mm3B .mm3L{line-height:1.15}
+#mainMenu.m3.m85 .mm3B .mm2I{width:max(14px,calc(22px * var(--m3s)))!important;height:max(14px,calc(22px * var(--m3s)))!important}
+#mainMenu.m3.m85 .mm3B .m85Ic svg{width:100%;height:100%;fill:none!important;stroke:var(--m3hi)}
+#mainMenu.m3.m85 #btnStore .m85Ic svg{stroke:#ffd25a!important}
+#mainMenu.m3.m85 .mm3Cont{font-size:max(9px,calc(10.5px * var(--m3s)))!important}
+/* hover sheen (light passing across the button) */
+#mainMenu.m3.m85 .m85Btn:before{content:"";position:absolute;top:0;bottom:0;left:0;width:60%;pointer-events:none;background:linear-gradient(100deg,transparent,rgba(190,225,255,.16) 45%,rgba(255,255,255,.22) 50%,rgba(190,225,255,.16) 55%,transparent);transform:translateX(-140%);opacity:0}
+#mainMenu.m3.m85 .m85Btn:hover:before,#mainMenu.m3.m85 .m85Btn:focus-visible:before{animation:m85sheen .7s var(--m85ease) both}
+/* press ripple at the pointer (Enter / Space: from the middle) */
+#mainMenu.m3.m85 .m85Btn:after{content:"";position:absolute;left:var(--m85x,50%);top:var(--m85y,50%);width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(220,240,255,.55),rgba(120,190,255,.2) 55%,transparent 70%);opacity:0;transform:scale(0)}
+#mainMenu.m3.m85 .m85Btn.m85Press:after{animation:m85ripple .42s ease-out both}
+#mainMenu.m3.m85 .mm3B.m85Press{filter:brightness(1.12)}
+.m85Soft.m85Press,#mainMenu.m3.m85 .m85Soft.m85Press{filter:brightness(1.2);transition:filter .12s}
+/* PLAY stays the hero: biggest row (menu3), brightest, a slow ambient sheen */
+#mainMenu.m3.m85 .mm3Nav #btnPlay.mm3B.play{font-size:max(15px,calc(24px * var(--m3s)))!important;letter-spacing:.08em!important}
+#mainMenu.m3.m85 #btnPlay.m85Hero:before{opacity:1;width:45%;animation:m85hero 6s ease-in-out 2.5s infinite}
+#mainMenu.m3.m85 #btnPlay.m85Hero:hover{filter:brightness(1.08)}
+/* cat row + store + story locked: same rhythm */
+#mainMenu.m3.m85 .mm3CatRow .mm3B .mm3L{font-size:max(9px,calc(11.5px * var(--m3s)))!important}
+#mainMenu.m3.m85[data-m3=portrait] .mm3CatRow .mm3B .mm3L{font-size:max(9px,calc(9.5px * var(--m3s)))!important}
+#mainMenu.m3.m85 .mm3CatRow{overflow:hidden}
+#mainMenu.m3.m85 .mm3CatRow .mm3B:hover,#mainMenu.m3.m85 .mm3CatRow .mm3B:focus-visible{background:rgba(40,80,170,.5)!important;box-shadow:inset 0 0 12px rgba(59,130,255,.35)!important}
+#mainMenu.m3.m85 #btnStory .m3Soon{font-size:max(12px,calc(17px * var(--m3s)))}
+/* card mini buttons (SLOT / NEW) */
+#mainMenu.m3.m85 .m3Mini{font-size:max(9.5px,calc(10.5px * var(--m3s)))!important;transition:border-color .14s,box-shadow .14s,background .14s}
+#mainMenu.m3.m85 .m3Mini:hover{background:rgba(22,46,104,.92)!important}
+#mainMenu.m3.m85 .m3Mini:active{transform:translateY(1px)!important}
+/* ---------- panels: cleaner edge, depth */
+#mainMenu.m3.m85 .mm3Card,#mainMenu.m3.m85 .mm3News,#mainMenu.m3.m85 .m3W,#mainMenu.m3.m85 .mm3Bar,#mainMenu.m3.m85 .mm3Foot,#mainMenu.m3.m85 #mpStatus,#mainMenu.m3.m85 #btnLogChip{box-shadow:0 0 0 1px rgba(120,180,255,.08) inset,0 1px 0 rgba(190,225,255,.10) inset,0 0 12px rgba(59,130,255,.32),0 10px 28px rgba(0,0,0,.55)!important}
+#mainMenu.m3.m85 .mm3Name{text-shadow:0 1px 3px rgba(0,8,30,.8);font-size:max(12px,calc(17px * var(--m3s)))!important}
+#mainMenu.m3.m85 .mm3Lv{font-size:max(10px,calc(12.5px * var(--m3s)))!important}
+#mainMenu.m3.m85 .mm3Rank{font-size:max(9.5px,calc(12px * var(--m3s)))!important}
+/* ---------- Update Log */
+#mainMenu.m3.m85 .mm3News h3{font-size:max(13px,calc(19px * var(--m3s)))!important}
+#mainMenu.m3.m85 .mm3NewsV{display:inline-block;align-self:flex-start;padding:.15em .55em;border:1px solid rgba(88,166,255,.45);border-radius:2px;background:rgba(20,44,100,.45);font-size:max(9.5px,calc(11.5px * var(--m3s)))!important;letter-spacing:.06em}
+#mainMenu.m3.m85 .mm3News ul{gap:calc(7px * var(--m3s))!important;scrollbar-width:thin;scrollbar-color:rgba(88,166,255,.55) transparent;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-behavior:smooth}
+#mainMenu.m3.m85 .mm3News ul::-webkit-scrollbar{width:5px}
+#mainMenu.m3.m85 .mm3News ul::-webkit-scrollbar-thumb{background:rgba(88,166,255,.55);border-radius:3px}
+#mainMenu.m3.m85 .mm3News ul.m85Scroll{-webkit-mask-image:linear-gradient(#000 calc(100% - 18px),transparent);mask-image:linear-gradient(#000 calc(100% - 18px),transparent)}
+#mainMenu.m3.m85 .mm3News li{font-size:max(10px,calc(11.5px * var(--m3s)))!important;line-height:1.38;padding-left:1.05em;color:#e4ecff}
+#mainMenu.m3.m85 .mm3News li b{color:#fff;font-weight:800}
+#mainMenu.m3.m85 .mm3News li.m85Fix:before{content:"•"!important;color:#7dffa0!important}
+#mainMenu.m3.m85 .m85LogFoot{flex:none;display:flex;margin:calc(8px * var(--m3s)) calc(-12px * var(--m3s)) 0;border-top:1px solid rgba(59,130,255,.5)}
+#mainMenu.m3.m85 .m85LogFoot>.mm3More{flex:1 1 0;width:auto!important;min-width:0;margin:0!important;border-top:0!important;padding:calc(8px * var(--m3s)) .6em!important;font-size:max(10px,calc(12px * var(--m3s)))!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mainMenu.m3.m85 .m85LogFoot>.mm3More+.mm3More{border-left:1px solid rgba(59,130,255,.5)!important}
+#mainMenu.m3.m85 .m85LogFoot>.rcBtn{margin-left:0!important;color:#ffd58a!important}
+#mainMenu.m3.m85 .m85LogFoot .m3Chev{right:calc(8px * var(--m3s))}
+/* ---------- Story panel (look only) */
+#mainMenu.m3.m85 .m3WEm{animation:m85emb 7s ease-in-out infinite}
+#mainMenu.m3.m85 .m3WTx b{font-size:max(10px,calc(14px * var(--m3s)))}
+#mainMenu.m3.m85 .m3WLine{font-size:max(9.5px,calc(11.5px * var(--m3s)))}
+#mainMenu.m3.m85 .m3WPeek{font-size:max(9px,calc(9.5px * var(--m3s)));transition:border-color .14s,box-shadow .14s,background .14s}
+#mainMenu.m3.m85 .m3WPeek:hover{background:rgba(26,56,128,.9)}
+#mainMenu.m3.m85.m3Tiny .m3WPeek{display:inline-block;padding:2px 6px}
+/* ---------- Players Online + plate + bar */
+#mainMenu.m3.m85 #mpStatus{font-size:max(10px,calc(11px * var(--m3s)))!important}
+#mainMenu.m3.m85 #mpStatus.on>i{animation:m85live 2.4s ease-in-out infinite}
+#mainMenu.m3.m85 #mpStatus.m85Tick{border-color:#a8d4ff!important}
+#mainMenu.m3.m85 .m3PlateT b{font-size:max(11px,calc(15px * var(--m3s)))}
+#mainMenu.m3.m85 .m3PlateT small{font-size:max(9.5px,calc(11px * var(--m3s)))}
+#mainMenu.m3.m85 .mm3Bar .mm3S{position:relative;overflow:hidden;font-size:max(10.5px,calc(13px * var(--m3s)))!important;transition:background .14s,box-shadow .14s}
+#mainMenu.m3.m85 .mm3Bar .mm3S .m85Ic svg{fill:none!important;stroke:var(--m3hi)}
+#mainMenu.m3.m85 .mm3Bar .m85Btn:after{background:radial-gradient(circle,rgba(220,240,255,.5),transparent 70%)}
+/* phones: Redeem chip gets its own row under Players Online (positions from menu2.js layout2) */
+body.m85Menu.m85Rc #rcChip.show{position:fixed;left:var(--m85rcX)!important;top:var(--m85rcY)!important;right:auto!important;width:var(--m85rcW);height:var(--m85rcH);box-sizing:border-box;justify-content:center;padding:0 .6em;border-color:rgba(255,200,90,.55);background:rgba(8,14,32,.82);font-size:11px}
+/* ---------- background atmosphere (between the painted village and the character / panels) */
+#mainMenu.m3.m85 .m85Atmo{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+#mainMenu.m3.m85 .m85Atmo>*{position:absolute;display:block;pointer-events:none}
+#mainMenu.m3.m85 .m85Light{left:0;right:0;top:-8%;height:72%;background:radial-gradient(ellipse 60% 60% at 60% 0%,rgba(150,200,255,.16),rgba(150,200,255,0) 70%);mix-blend-mode:screen;animation:m85breathe 14s ease-in-out infinite alternate}
+#mainMenu.m3.m85 .m85Fog{left:-12%;right:-12%;will-change:translate}
+#mainMenu.m3.m85 .m85Fog.f1{bottom:-6%;height:36%;background:radial-gradient(ellipse 40% 60% at 28% 70%,rgba(120,165,230,.17),transparent 72%),radial-gradient(ellipse 38% 55% at 76% 78%,rgba(110,150,215,.14),transparent 72%);animation:m85drift 52s ease-in-out infinite alternate}
+#mainMenu.m3.m85 .m85Fog.f2{bottom:14%;height:24%;opacity:.75;background:radial-gradient(ellipse 34% 50% at 55% 60%,rgba(140,180,240,.10),transparent 72%),radial-gradient(ellipse 30% 45% at 12% 50%,rgba(140,180,240,.09),transparent 72%);animation:m85drift 76s ease-in-out infinite alternate-reverse}
+#mainMenu.m3.m85 .m85Vig{inset:0;background:radial-gradient(ellipse 75% 70% at 50% 52%,transparent 58%,rgba(2,6,18,.38) 100%)}
+#mainMenu.m3.m85 .m85Glow{background:radial-gradient(closest-side,rgba(90,170,255,.2),rgba(90,170,255,.07) 55%,transparent);animation:m85breathe 9s ease-in-out infinite alternate}
+#mainMenu.m3.m85 .m85Shadow{background:radial-gradient(closest-side,rgba(0,4,14,.6),rgba(0,4,14,.28) 55%,transparent)}
+#mainMenu.m3.m85 .m85Fx{inset:0;width:100%;height:100%}
+#mainMenu.m3.m85[data-m85q=low] .m85Fog.f2{display:none}
+/* character: soft fade-in whenever the preview canvas appears (first load, after a re-render, a new look) */
+#mainMenu.m3.m85 .mm3Stage canvas{animation:m85fade .7s ease both}
+/* ---------- load sequence: interface fades in once the loading screen is gone */
+#mainMenu.m3.m85.m85Wait>:is(.mm3Stage,.mm3Card,.mm3Nav,.mm3News,.m3W,.mm3Bar,.mm3Foot,#mpStatus,#btnOwner,#btnLogChip){animation:m85fade .3s ease 25s both}
+#mainMenu.m3.m85.m85Intro>.mm3Stage{animation:m85fade .8s ease both}
+#mainMenu.m3.m85.m85Intro>.mm3Card{animation:m85inL .55s var(--m85ease) .05s both}
+#mainMenu.m3.m85.m85Intro>.mm3Nav>*{animation:m85inL .5s var(--m85ease) both}
+#mainMenu.m3.m85.m85Intro>.mm3Nav>:nth-child(1){animation-delay:.12s}
+#mainMenu.m3.m85.m85Intro>.mm3Nav>:nth-child(2){animation-delay:.17s}
+#mainMenu.m3.m85.m85Intro>.mm3Nav>:nth-child(3){animation-delay:.22s}
+#mainMenu.m3.m85.m85Intro>.mm3Nav>:nth-child(4){animation-delay:.27s}
+#mainMenu.m3.m85.m85Intro>.mm3Nav>:nth-child(5){animation-delay:.32s}
+#mainMenu.m3.m85.m85Intro>.mm3Nav>:nth-child(6){animation-delay:.37s}
+#mainMenu.m3.m85.m85Intro>.mm3Nav>:nth-child(7){animation-delay:.42s}
+#mainMenu.m3.m85.m85Intro>.mm3Nav>:nth-child(n+8){animation-delay:.47s}
+#mainMenu.m3.m85.m85Intro>:is(.mm3News,.m3W,#btnLogChip){animation:m85inR .55s var(--m85ease) .2s both}
+#mainMenu.m3.m85.m85Intro>:is(.mm3Bar,.mm3Foot,#mpStatus,#btnOwner){animation:m85inB .5s var(--m85ease) .32s both}
+/* panels opened from the menu: a short fade + rise (in-game windows are untouched) */
+body.m85Menu .modal.show>.card,body.m85Menu #rcModal.show .rcCard{animation:m85card .2s cubic-bezier(.2,.9,.3,1) both}
+/* ---------- keyframes */
+@keyframes m85sheen{0%{transform:translateX(-140%);opacity:1}100%{transform:translateX(260%);opacity:1}}
+@keyframes m85hero{0%,78%{transform:translateX(-140%)}100%{transform:translateX(320%)}}
+@keyframes m85ripple{0%{opacity:.9;transform:scale(0)}100%{opacity:0;transform:scale(14)}}
+@keyframes m85breathe{0%{opacity:.62}100%{opacity:1}}
+@keyframes m85drift{0%{translate:-3% 0}100%{translate:3% 0}}
+@keyframes m85emb{0%,100%{filter:drop-shadow(0 0 7px rgba(59,130,255,.75))}50%{filter:drop-shadow(0 0 12px rgba(120,190,255,.95))}}
+@keyframes m85live{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes m85fade{from{opacity:0}to{opacity:1}}
+@keyframes m85inL{from{opacity:0;translate:-14px 0}to{opacity:1;translate:0 0}}
+@keyframes m85inR{from{opacity:0;translate:14px 0}to{opacity:1;translate:0 0}}
+@keyframes m85inB{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}
+@keyframes m85card{from{opacity:0;translate:0 8px;scale:.985}to{opacity:1;translate:0 0;scale:1}}
+/* ---------- reduced motion / still tier: nothing moves */
+#mainMenu.m3.m85[data-m85q=still] :is(.m85Atmo>*,.m3WEm,#mpStatus>i,.mm3Stage canvas,.mm3Stage,.mm3Nav>*,.mm3Card,.mm3News,.m3W,.mm3Bar,.mm3Foot,#mpStatus,#btnOwner,#btnLogChip){animation:none!important}
+#mainMenu.m3.m85[data-m85q=still] .m85Btn:before,#mainMenu.m3.m85[data-m85q=still] .m85Btn:after{animation:none!important}
+#mainMenu.m3.m85[data-m85q=still] .m85Fx{display:none}
+@media(prefers-reduced-motion:reduce){#mainMenu.m3.m85 :is(.m85Atmo>*,.m3WEm,#mpStatus>i,.mm3Stage canvas,.mm3Stage,.mm3Nav>*,.mm3Card,.mm3News,.m3W,.mm3Bar,.mm3Foot,#mpStatus,#btnOwner,#btnLogChip),body.m85Menu .modal.show>.card,body.m85Menu #rcModal.show .rcCard{animation:none!important}#mainMenu.m3.m85 .m85Btn:before,#mainMenu.m3.m85 .m85Btn:after{animation:none!important}#mainMenu.m3.m85 .m85Fx{display:none}#mainMenu.m3.m85 .mm3B{transition:none!important}}
+#mainMenu.m3.m85 .m85Btn{position:relative;overflow:hidden}
