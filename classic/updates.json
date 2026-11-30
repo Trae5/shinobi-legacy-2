@@ -1,6 +1,16 @@
 {
-  "version": "v1.172.0",
+  "version": "v1.173.0",
   "entries": [
+    {
+      "v": "v1.173.0",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Combat sounds remade: swings, hits, crits, blocks, dodges, jumps, landings, jutsu, heals, level ups, coins and menus all sound fuller and punchier.",
+        "Eye activation moment: turning your eyes on now plays its own sound, flashes the screen edge in your eye's colour with a new sigil, and bursts chakra around you.",
+        "While your eyes are active, a soft glow in their colour stays around the screen edge.",
+        "UI polish: buttons react on hover and press, keyboard/controller focus rings, softer cards, glossy HP/Chakra/Stamina/XP bars, accent stripes on toasts, tactile jutsu slots and thin scrollbars."
+      ]
+    },
     {
       "v": "v1.172.0",
       "date": "Nov 30, 2026",
