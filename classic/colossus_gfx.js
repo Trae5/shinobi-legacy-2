@@ -6,8 +6,9 @@
    - the hangar (blast doors, lift platform, terminal) and the four seal stones
    - a small effects pool: shockwave rings, sparks, smoke, the energy beam, arm thruster trails
    T is the game's THREE subset (hr().T3, plus BufferGeometry / BufferAttribute taken from it by colossus.js three()). */
-import * as L from "./colossus_lay.js?v=up52";
-import * as DG from "./colossus_deckgfx.js?v=up52";
+import * as L from "./colossus_lay.js?v=up59";
+import * as DG from "./colossus_deckgfx.js?v=up59";
+import * as LF from "./colossus_lifts.js?v=up59";   // up56: lift, shaft and service platform models
 
 const COL = { iron: 0x2b2f37, plate: 0x3d424c, dark: 0x1a1c21, gold: 0xc9a24a, glow: 0x2ee8c8, red: 0xd2323c, white: 0xd8dde4, floor: 0x40454e, wall: 0x2e333b, trim: 0x59606b, panel: 0x232830 };
 export { COL };
@@ -226,7 +227,7 @@ export function pose(X, S, t){
 /* ------------------------------------------------------------------ interior */
 const ROOM_COL = { head: 0x313a46, chestLo: 0x2c3138, hip: 0x30343a, lfoot: 0x2f3338, rfoot: 0x2f3338, lknee: 0x30353b, rknee: 0x30353b, lshoulder: 0x2f343c, rshoulder: 0x2f343c, lfore: 0x30363e, rfore: 0x30363e };
 /* holes in a room's walls: [face, u0, u1, v0, v1] */
-function roomHoles(r){
+export function roomHoles(r){
   const b = r.box, holes = { px: [], nx: [], pz: [], nz: [], py: [], ny: [] };
   for(const d of L.DOORS){
     if(d.kind === "elev") continue;
@@ -245,6 +246,11 @@ function roomHoles(r){
     if(lo < b[1] - 0.01 && hi > b[1] + 0.01) holes.ny.push([ex0, ex1, ez0, ez1]);
     if(lo < b[4] - 0.01 && hi > b[4] + 0.01) holes.py.push([ex0, ex1, ez0, ez1]);
   }
+  // up56: service platform columns running through this room's floor or ceiling cut an opening there too (the deck rides through it)
+  for(const P of L.PLATS){ const h = LF.platHoleRect(P); if(!h || h[1] <= b[0] || h[0] >= b[3] || h[3] <= b[2] || h[2] >= b[5]) continue;
+    const lo = P.y0, hi = P.y1 + 2.4;
+    if(lo < b[1] - 0.01 && hi > b[1] + 0.01) holes.ny.push(h);
+    if(lo < b[4] - 0.01 && hi > b[4] + 0.01) holes.py.push(h); }
   return holes;
 }
 function shell(g, r, col){
@@ -256,6 +262,22 @@ function shell(g, r, col){
   g.box([x0 + 0.02, y0, z0 + 0.02, x1 - 0.02, y0 + 0.12, z0 + 0.08], COL.trim, { skip: { nz: true } });
 }
 function railing(g, x0, z0, x1, z1, y){ const c = COL.gold; g.box([x0, y + 1.0, z0, x1, y + 1.08, z1], c); }
+/* up56: the upper deck catwalks as drawn: each slab [x0, x1, z0, z1] pieces at its height, cut round the spine shaft and round the
+   openings of the service platforms that come up through them (the old slabs ran straight through the shaft: the car floor
+   flickered against them and the car passed through them) */
+export function catwalkRects(){
+  const cuts = [];
+  for(const e of L.ELEVS){ const lo = e.stops[0].y - 0.4, hi = e.stops[e.stops.length - 1].y + 2.95; if(lo < 53.7 && hi > 54) cuts.push([e.x - e.w / 2, e.x + e.w / 2, e.z - e.d / 2, e.z + e.d / 2]); }
+  for(const P of L.PLATS){ const h = LF.platHoleRect(P); if(h && P.y0 < 53.7 && P.y1 + 2.4 > 54) cuts.push(h); }
+  return L.ROOM.chestUp.slabs.map(s => ({ y: s[4], rects: cut([[s[0], s[2], s[1], s[3]]], cuts) }));
+}
+/* up56: the neck access bay of the Main Cockpit: a portal frame (its two pillars are colliders in colossus_lay.js) round the
+   spine lift door and the service lift up from the Command Deck, a hazard line across the floor and a lit lintel */
+function neckBay(g, lite){
+  for(const x of [1.6, 5.5]) g.box([x, 62, -1.5, x + 0.3, 65.3, -1.2], 0x4b525c);
+  g.box([1.6, 65.0, -1.55, 5.8, 65.35, -1.15], 0x353a42); g.box([1.9, 64.94, -1.2, 5.5, 65.0, -1.15], COL.glow, { flat: true });
+  const n = lite ? 4 : 8; for(let i = 0; i < n; i++){ const x = 1.9 + i * 3.6 / n; g.box([x, 62, -1.5, x + 3.6 / n, 62.012, -1.2], i % 2 ? 0x16181c : 0xe0b23a, { flat: true, skip: { px: true, nx: true, ny: true, pz: true, nz: true } }); }
+}
 
 export function buildInterior(T, opts = {}){
   const lite = !!opts.lite;
@@ -267,41 +289,20 @@ export function buildInterior(T, opts = {}){
     const g = new Geo(); shell(g, r, ROOM_COL[r.id] || COL.wall);
     // furniture per room
     furnish(g, r, lite);
+    if(r.id === "head") neckBay(g, lite);
     const mat = new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff });
     roomMats[r.id] = mat; const m = g.mesh(T, mat); roomMesh[r.id] = m;
     const arm = L.armOfRoom(r.id); (arm ? arms[arm] : body).add(m);
   }
   roomMats.chestUp = roomMats.chestLo; let catwalk = null;
   // catwalks of the upper reactor deck
-  { const g = new Geo(), r = L.ROOM.chestUp; for(const s of r.slabs){ g.box([s[0], s[4] - 0.3, s[1], s[2], s[4], s[3]], 0x4a4f58); }
-    railing(g, -6.6, -3.2, 6.6, -3.1, 54); railing(g, -6.7, -3.2, -6.6, 4.8, 54); railing(g, 6.6, -3.2, 6.7, 4.8, 54); railing(g, -6.6, 4.8, 6.6, 4.9, 54);
+  { const g = new Geo(); for(const s of catwalkRects()) for(const [x0, x1, z0, z1] of s.rects) g.box([x0, s.y - 0.3, z0, x1, s.y, z1], 0x4a4f58);
+    // up56: the railings follow the real edge of the gallery: round the lift landing pad, never across the spine shaft or its door
+    railing(g, -6.6, -3.2, -1.6, -3.1, 54); railing(g, 4.4, -3.2, 6.6, -3.1, 54); railing(g, 4.4, -3.2, 4.5, -1.4, 54); railing(g, 1.6, -1.5, 4.5, -1.4, 54);
+    railing(g, -6.7, -3.2, -6.6, 4.8, 54); railing(g, 6.6, -3.2, 6.7, 4.8, 54); railing(g, -6.6, 4.8, 6.6, 4.9, 54);
     const m = g.mesh(T, roomMats.chestLo); body.add(m); catwalk = m; }
-  // lift shafts (outer pillar with door openings, inner walls), cars and doors
-  const lifts = {};
-  for(const e of L.ELEVS){
-    const lo = e.stops[0].y - 0.4, hi = e.stops[e.stops.length - 1].y + 2.95, x0 = e.x - e.w / 2, x1 = e.x + e.w / 2, z0 = e.z - e.d / 2, z1 = e.z + e.d / 2;
-    const g = new Geo(), col = 0x3a4048, holes = e.stops.map(st => face2(e, st.y));
-    const fh = f => holes.filter(h => h.f === f).map(h => h.r);
-    g.wall("x", x1, z0, z1, lo, hi, fh("px"), col, false); g.wall("x", x0, z0, z1, lo, hi, fh("nx"), mul(col, 0.9), true);
-    g.wall("z", z1, x0, x1, lo, hi, fh("pz"), mul(col, 0.95), false); g.wall("z", z0, x0, x1, lo, hi, fh("nz"), mul(col, 0.85), true);
-    // the inside of the shaft (seen from the car)
-    const ix0 = x0 + 0.05, ix1 = x1 - 0.05, iz0 = z0 + 0.05, iz1 = z1 - 0.05;
-    g.wall("x", ix1, iz0, iz1, lo, hi, fh("px"), 0x262a30, true); g.wall("x", ix0, iz0, iz1, lo, hi, fh("nx"), 0x262a30, false);
-    g.wall("z", iz1, ix0, ix1, lo, hi, fh("pz"), 0x24282e, true); g.wall("z", iz0, ix0, ix1, lo, hi, fh("nz"), 0x24282e, false);
-    for(const st of e.stops) g.box([e.x - 0.6, st.y + 2.6, (e.face === "+z" ? z1 + 0.02 : e.z - 0.3), e.x + 0.6, st.y + 2.75, (e.face === "+z" ? z1 + 0.06 : e.z + 0.3)], COL.glow, { flat: true });
-    const m = g.mesh(T, new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff }));
-    const arm = L.armOf(e.part); (arm ? arms[arm] : body).add(m);
-    // car
-    const cg = new Geo(), cw = 0x4b525c; cg.box([x0 + 0.1, -0.1, z0 + 0.1, x1 - 0.1, 0, z1 - 0.1], 0x555c66, { skip: { ny: true } });
-    cg.wall("y", 2.65, x0 + 0.1, x1 - 0.1, z0 + 0.1, z1 - 0.1, [], 0x6a737e, true);
-    cg.box([x0 + 0.3, 2.55, e.z - 0.3, x1 - 0.3, 2.62, e.z + 0.3], 0xeef6ff, { flat: true });
-    // car walls except the door face
-    const side = (f, a) => { if(e.face !== f) a(); };
-    side("+x", () => cg.wall("x", x1 - 0.12, z0 + 0.1, z1 - 0.1, 0, 2.65, [], cw, true)); side("-x", () => cg.wall("x", x0 + 0.12, z0 + 0.1, z1 - 0.1, 0, 2.65, [], cw, false));
-    side("+z", () => cg.wall("z", z1 - 0.12, x0 + 0.1, x1 - 0.1, 0, 2.65, [], cw, true)); side("-z", () => cg.wall("z", z0 + 0.12, x0 + 0.1, x1 - 0.1, 0, 2.65, [], cw, false));
-    const car = cg.mesh(T, new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff })); (arm ? arms[arm] : body).add(car);
-    lifts[e.id] = { car, mesh: m };
-  }
+  // lift shafts and cars (up56: the full models live in colossus_lifts.js; same objects: lifts[id] = { car, mesh })
+  const lifts = LF.buildLifts(T, lite, (e, car, mesh) => { const arm = L.armOf(e.part); (arm ? arms[arm] : body).add(mesh, car); });
   // sliding doors (every door, lift doors included): two panels each
   const doors = {};
   for(const d of L.DOORS){
@@ -320,28 +321,12 @@ export function buildInterior(T, opts = {}){
     const arm = L.armOf(d.part) || (d.kind === "elev" ? L.armOf(L.ELEV[d.elev].part) : null);
     (arm ? arms[arm] : body).add(grp); doors[d.id] = grp;
   }
-  // service platform lifts (up49): an open shaft frame with rails, a moving deck with a glowing edge and handrails
+  // service platform lifts (up49; up56 models in colossus_lifts.js): guide posts, hazard frame, enclosure, and the moving deck
   const plats = {};
-  { const g = new Geo(), ga = { L: new Geo(), R: new Geo() };
-    for(const P of L.PLATS){ const arm = L.armOf(P.part), gg = arm ? ga[arm] : g, x = P.x, z = P.z, h = P.hs + 0.12;
-      // four corner guide rails, from the lower floor to above the upper one
-      for(const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) gg.box([x + sx * h - 0.06, P.y0, z + sz * h - 0.06, x + sx * h + 0.06, P.y1 + 2.4, z + sz * h + 0.06], 0x8a6a2a);
-      // the opening in the upper floor: a yellow-black hazard frame
-      for(let i = 0; i < 8; i++){ const c = i % 2 ? 0x16181c : 0xe0b23a, u = -h + i * h / 4;
-        gg.box([x + u, P.y1 - 0.01, z - h - 0.18, x + u + h / 4, P.y1 + 0.03, z - h], c, { flat: true }); gg.box([x + u, P.y1 - 0.01, z + h, x + u + h / 4, P.y1 + 0.03, z + h + 0.18], c, { flat: true }); }
-      // a mesh tube between the floors so the hull between rooms stays out of sight
-      gg.wall("x", x + h + 0.02, z - h, z + h, P.y0 + 2.6, P.y1 - 0.05, [], 0x23272d, true); gg.wall("x", x - h - 0.02, z - h, z + h, P.y0 + 2.6, P.y1 - 0.05, [], 0x23272d, false);
-      gg.wall("z", z + h + 0.02, x - h, x + h, P.y0 + 2.6, P.y1 - 0.05, [], 0x202429, true); gg.wall("z", z - h - 0.02, x - h, x + h, P.y0 + 2.6, P.y1 - 0.05, [], 0x202429, false);
-      // call buttons at both floors
-      for(const y of [P.y0, P.y1]) gg.box([x + h + 0.05, y + 1.1, z - 0.12, x + h + 0.12, y + 1.35, z + 0.12], 0x2ee8c8, { flat: true });
-      // the moving deck (its own mesh, raised and lowered each frame)
-      const dg = new Geo(), hs = P.hs;
-      dg.box([-hs, -0.12, -hs, hs, 0, hs], 0x5d646e);
-      dg.box([-hs, 0, -hs, hs, 0.03, -hs + 0.08], 0x2ee8c8, { flat: true }); dg.box([-hs, 0, hs - 0.08, hs, 0.03, hs], 0x2ee8c8, { flat: true });
-      dg.box([-hs, 0, -hs, -hs + 0.05, 1.0, -hs + 0.05], 0xc9a24a); dg.box([hs - 0.05, 0, -hs, hs, 1.0, -hs + 0.05], 0xc9a24a); dg.box([-hs, 0.95, -hs, hs, 1.0, -hs + 0.05], 0xc9a24a);
-      const deck = dg.mesh(T, new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff })); deck.position.set(x, P.y0, z); deck.name = "cz_plat_" + P.id;
-      (arm ? arms[arm] : body).add(deck); plats[P.id] = { deck, P };
-    }
+  { const g = new Geo(), ga = { L: new Geo(), R: new Geo() }, dmat = new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff });
+    for(const P of L.PLATS){ const arm = L.armOf(P.part); LF.buildPlatStatic(arm ? ga[arm] : g, P, lite);
+      const dg = new Geo(); LF.buildPlatDeck(dg, P, lite); const deck = dg.mesh(T, dmat); deck.position.set(P.x, P.y0, P.z); deck.name = "cz_plat_" + P.id;
+      (arm ? arms[arm] : body).add(deck); plats[P.id] = { deck, P }; }
     const mt = new T.MeshBasicMaterial({ vertexColors: true, color: 0xffffff });
     body.add(g.mesh(T, mt)); arms.L.add(ga.L.mesh(T, mt)); arms.R.add(ga.R.mesh(T, mt)); }
   // stations (seats + consoles) and panels
@@ -373,7 +358,7 @@ export function buildInterior(T, opts = {}){
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = 256;
     const tex = new T.CanvasTexture(cv), sm = new T.MeshBasicMaterial({ map: tex, color: 0xffffff });
     const mk = (w, h, x, y, z, ry) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), sm); m.position.set(x, y, z); m.rotation.y = ry; body.add(m); return m; };
-    mk(3.2, 1.6, 0, 64.6, -5.25, 0); mk(2.4, 1.2, -5.75, 64.2, -1.5, Math.PI / 2); mk(2.4, 1.2, 5.75, 64.2, -1.5, -Math.PI / 2);
+    mk(3.2, 1.6, 0, 64.6, -5.25, 0); mk(2.4, 1.2, -5.75, 64.2, -1.5, Math.PI / 2); mk(2.4, 1.2, 5.75, 64.6, 0.95, -Math.PI / 2);   // up56: the right one moved clear of the neck bay portal
     mk(1.6, 0.8, -6.38 + 0, 44.2, 6.55, Math.PI);     // reactor station screen
     screen = { cv, tex, ctx: cv.getContext("2d") };
   }

@@ -6,8 +6,8 @@
      W.ground(x, z) -> terrain height      W.foes() -> [{id, pos:{x,y,z}, hp, dead, radius}]
      W.hit(foe, dmg, o) -> deal damage      W.bounds -> map half size
    Every number is metres / seconds. Rest pose: soles at y 0, facing +z, left side +x (see colossus_lay.js). */
-import * as L from "./colossus_lay.js?v=up52";
-import * as NV from "./colossus_nav.js?v=up52";
+import * as L from "./colossus_lay.js?v=up59";
+import * as NV from "./colossus_nav.js?v=up59";
 
 export const VERSION = 1;
 export const SEC = L.SEC;

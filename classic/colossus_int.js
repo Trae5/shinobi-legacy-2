@@ -7,9 +7,9 @@
    - damage-coupled interior effects (which rooms flicker, steam, spark, which deck sounds the alarm)
    - the deck map data (decks, rooms, where you are, lifts, damage, lockdown) and walking directions between rooms
    - per-room visibility (only the rooms around you are drawn) */
-import * as L from "./colossus_lay.js?v=up52";
-import * as C from "./colossus_core.js?v=up52";
-import * as D from "./colossus_decks.js?v=up52";
+import * as L from "./colossus_lay.js?v=up59";
+import * as C from "./colossus_core.js?v=up59";
+import * as D from "./colossus_decks.js?v=up59";
 
 export const LOCK = { at: 0.35, max: 40, cd: 120, override: 4 };
 export const SEC_DECK = { head: "cmd", reactor: "eng", chest: "ops", lleg: "lower", rleg: "lower", larm: null, rarm: null };

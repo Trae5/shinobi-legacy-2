@@ -10,9 +10,9 @@
    up53 (art pass, visual only): the rooms are dressed by colossus_deckart.js (hull ribs, colour-coded pipe runs through the
    bulkheads, layered deck lighting, textured armour skins, glowing reactor conduits); furnish keeps only the functional
    props, decluttered and grounded; the flywheel and boiler pistons are real round machinery. */
-import * as L from "./colossus_lay.js?v=up52";
-import * as D from "./colossus_decks.js?v=up52";
-import * as ART from "./colossus_deckart.js?v=up52";
+import * as L from "./colossus_lay.js?v=up59";
+import * as D from "./colossus_decks.js?v=up59";
+import * as ART from "./colossus_deckart.js?v=up59";
 
 const K = { metal: 0x4a515c, dark: 0x262a31, steel: 0x6b737d, brass: 0xb08a3a, glow: 0x2ee8c8, red: 0xff4a4a, amber: 0xffb44a, white: 0xeaf4ff,
   wood: 0x6a4a32, cloth: 0x37505e, green: 0x8fffb0, blue: 0x7fd4ff, pipe: 0x59606a, hazard: 0xe0b23a, black: 0x16181c };
@@ -179,7 +179,7 @@ function buildSigns(T, dk, body){
   const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 1024; const c = cv.getContext && cv.getContext("2d"); if(!c) return;
   const CW = 256, CH = 64, cells = []; let n = 0;
   const cell = (text, color) => { const i = n++, cx = (i % 4) * CW, cy = Math.floor(i / 4) * CH; c.fillStyle = "rgba(10,14,18,0.92)"; c.fillRect(cx, cy, CW, CH); c.strokeStyle = color; c.lineWidth = 3; c.strokeRect(cx + 2, cy + 2, CW - 4, CH - 4);
-    c.fillStyle = color; c.font = "bold 26px system-ui,sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text.length > 18 ? text.slice(0, 17) + "…" : text, cx + CW / 2, cy + CH / 2 + 1);
+    c.fillStyle = color; c.font = "bold 26px system-ui,sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text.length > 24 ? text.slice(0, 23) + "…" : text, cx + CW / 2, cy + CH / 2 + 1, CW - 14);   // up56: long names squeeze to fit
     return [cx / 1024, 1 - (cy + CH) / 1024, (cx + CW) / 1024, 1 - cy / 1024]; };
   const byDeck = {};
   const quad = (deck, uv, x0, y0, x1, y1, z, face) => { const a = byDeck[deck] = byDeck[deck] || { p: [], u: [] }; const [u0, v0, u1, v1] = uv;
@@ -191,10 +191,22 @@ function buildSigns(T, dk, body){
     const back = d.box[2] < -9.8 && d.box[5] > -9.8, uv = cell(R.name.replace(/ Room$/, "").toUpperCase(), D.LEVEL[dc].col), cx = (d.box[0] + d.box[3]) / 2, y = d.box[1] + 2.75;
     if(back) quad(dc, uv, cx - 0.8, y, cx + 0.8, y + 0.4, -9.8 + 0.035, 1); else quad(dc, uv, cx - 0.8, y, cx + 0.8, y + 0.4, -6.8 - 0.035, -1); }
   // the deck's own name, on the corridor's outer wall, facing in
-  for(const lv of D.LEVELS){ const uv = cell(lv.name.toUpperCase(), lv.col); for(const x of [-6, 6]) quad(lv.id, uv, x - 1.2, lv.y + 1.9, x + 1.2, lv.y + 2.5, -6.8 - 0.035, -1); }
+  for(const lv of D.LEVELS){ const uv = cell(lv.name.toUpperCase() + " · " + Math.round(lv.y), lv.col); for(const x of [-6, 6]) quad(lv.id, uv, x - 1.2, lv.y + 1.9, x + 1.2, lv.y + 2.5, -6.8 - 0.035, -1); }
+  // up56: the way from the Main Cockpit to the Command Deck reads at a glance: the deck and arrows where you arrive
+  { const cmd = D.LEVEL.cmd, col = cmd.col, y = cmd.y, deck = cell("COMMAND DECK · " + Math.round(y), col), left = cell("◄ COMMAND CENTER", col), right = cell("COMMS · RADAR · NAV ►", col);
+    // reactor gallery side of the hall door (the spine lift and the service lifts land on this gallery)
+    quad("room:chestUp", deck, -4.3, y + 2.62, -2.7, y + 3.02, -6.6 + 0.035, 1);
+    quad("room:chestUp", cell("◄ COMMAND DECK · " + Math.round(y), col), 2.0, y + 1.9, 4.0, y + 2.4, -6.6 + 0.035, 1);
+    // inside the Command Deck corridor, over the hall door: which way to each room
+    quad(cmd.id, left, -6.1, y + 2.55, -4.6, y + 2.9, -6.8 - 0.035, -1); quad(cmd.id, right, -2.4, y + 2.55, -0.9, y + 2.9, -6.8 - 0.035, -1);
+    // the Main Cockpit's neck access bay: on the lintel, and inside the bay looking back
+    quad("room:head", cell("▼ COMMAND DECK · " + Math.round(y), col), 2.75, 65.4, 4.65, 65.85, -1.15 + 0.02, 1);
+    quad("room:head", cell("▲ MAIN COCKPIT", col), 2.85, 65.4, 4.55, 65.85, -1.55 - 0.02, -1); }
   const tex = new T.CanvasTexture(cv), m = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
   for(const deck in byDeck){ const a = byDeck[deck], geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(new Float32Array(a.p), 3)); geo.setAttribute("uv", new T.BufferAttribute(new Float32Array(a.u), 2));
-    const me = new T.Mesh(geo, m); me.userData.deck = deck; body.add(me); dk.signs[deck] = me; dk.tris += a.p.length / 9; }
+    const me = new T.Mesh(geo, m); body.add(me); dk.tris += a.p.length / 9;
+    if(deck.startsWith("room:")){ const room = deck.slice(5); me.userData.room = room; (dk.byRoom[room] = dk.byRoom[room] || []).push(me); continue; }   // up56: signs that belong to one room
+    me.userData.deck = deck; dk.signs[deck] = me; }
 }
 
 /* ------------------------------------------------------------------ culling: only the rooms around you */

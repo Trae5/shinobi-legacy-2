@@ -5,7 +5,7 @@
    Rooms are boxes you can stand in. Doors are passage boxes that join two rooms (blocked while closed).
    Elevators and service platform lifts join rooms vertically (up49: no ladders left). Nothing is decorative: every room is reachable (see graph()). */
 
-import * as D from "./colossus_decks.js?v=up52";
+import * as D from "./colossus_decks.js?v=up59";
 
 export const PARTS = {
   // pivot = the part's joint in the rest pose (root-local); parent = the part it hangs from
@@ -59,7 +59,7 @@ for(const s of [-1, 1]){
 ROOMS.push(R("head", "head", "head", [-5.8, 62, -5.3, 5.8, 69.6, 6.3],
   { name: "Main Cockpit", spawn: [-3, 62, -3.6], sign: "COMMAND",
     slabs: [[-2.2, -0.9, 2.2, 2.4, 62.8], [-2.2, 2.4, 2.2, 2.9, 62.4]],
-    solids: [[-1.2, 62, 4.9, 1.2, 63.0, 5.9]],                 // pilot console
+    solids: [[-1.2, 62, 4.9, 1.2, 63.0, 5.9], [1.6, 62, -1.5, 1.9, 65.3, -1.2], [5.5, 62, -1.5, 5.8, 65.3, -1.2]],   // pilot console; up56: the neck access bay portal (two pillars)
     win: [{ axis: "z", at: 6.3, u0: -5.0, u1: 5.0, v0: 62.7, v1: 68.4 }, { axis: "x", at: -5.8, u0: -3.5, u1: 5.5, v0: 64.0, v1: 68.4 }, { axis: "x", at: 5.8, u0: -3.5, u1: 5.5, v0: 64.0, v1: 68.4 }] }));
 ROOMS.push(...D.XROOMS);   // up51: the deck rooms
 export const ROOM = Object.fromEntries(ROOMS.map(r => [r.id, r]));
@@ -94,16 +94,16 @@ export function carBox(e, y){ return [e.x - e.w / 2, y, e.z - e.d / 2, e.x + e.w
    to the other floor and you step off. They run on their own hydraulics, so they keep working (slowly) when a section is
    wrecked or the reactor is down: the backup to every main lift, so nobody is ever stuck. hs = half size of the deck. */
 export const PLATS = [
-  { id: "spineLo", sec: "chest", part: "torso", x: 3.0, z: -5.9, y0: 35, y1: 42, a: "hip", b: "chestLo", yaw: Math.PI },
-  { id: "spineMid", sec: "chest", part: "torso", x: -9.8, z: -5.9, y0: 42, y1: 54, a: "chestLo", b: "chestUp", yaw: Math.PI },
-  { id: "spineMidR", sec: "chest", part: "torso", x: 9.8, z: -5.9, y0: 42, y1: 54, a: "chestLo", b: "chestUp", yaw: Math.PI },
-  { id: "spineHi", sec: "head", part: "torso", x: 3.0, z: -4.6, y0: 54, y1: 62, a: "chestUp", b: "head", yaw: Math.PI },
+  { id: "spineLo", sec: "chest", part: "torso", x: 4.2, z: -4.3, y0: 35, y1: 42, a: "hip", b: "chestLo", yaw: Math.PI },
+  { id: "spineMid", sec: "chest", part: "torso", x: -9.8, z: -5.8, y0: 42, y1: 54, a: "chestLo", b: "chestUp", yaw: Math.PI },
+  { id: "spineMidR", sec: "chest", part: "torso", x: 9.8, z: -5.8, y0: 42, y1: 54, a: "chestLo", b: "chestUp", yaw: Math.PI },
+  { id: "spineHi", sec: "head", part: "torso", x: 3.6, z: -4.2, y0: 54, y1: 62, a: "chestUp", b: "head", yaw: Math.PI },
   { id: "rshin", sec: "rleg", part: "rshin", x: -7, z: -1.9, y0: 0.6, y1: 16, a: "rfoot", b: "rknee", yaw: Math.PI },
   { id: "rthigh", sec: "rleg", part: "rthigh", x: -7.2, z: -1.9, y0: 16, y1: 35, a: "rknee", b: "hip", yaw: Math.PI },
   { id: "lshin", sec: "lleg", part: "lshin", x: 7, z: -1.9, y0: 0.6, y1: 16, a: "lfoot", b: "lknee", yaw: Math.PI },
   { id: "lthigh", sec: "lleg", part: "lthigh", x: 7.2, z: -1.9, y0: 16, y1: 35, a: "lknee", b: "hip", yaw: Math.PI },
-  { id: "rarm", sec: "rarm", part: "rsh", x: -12.8, z: -2.2, y0: 33, y1: 54, a: "rfore", b: "rshoulder", yaw: Math.PI },
-  { id: "larm", sec: "larm", part: "lsh", x: 12.8, z: -2.2, y0: 33, y1: 54, a: "lfore", b: "lshoulder", yaw: Math.PI }
+  { id: "rarm", sec: "rarm", part: "rsh", x: -12.85, z: -2.15, y0: 33, y1: 54, a: "rfore", b: "rshoulder", yaw: Math.PI },
+  { id: "larm", sec: "larm", part: "lsh", x: 12.85, z: -2.15, y0: 33, y1: 54, a: "lfore", b: "lshoulder", yaw: Math.PI }
 ];
 const PLAT_NAME = { spineLo: "Hip service lift", spineMid: "Reactor west service lift", spineMidR: "Reactor east service lift", spineHi: "Command service lift",
   rshin: "Right shin service lift", rthigh: "Right thigh service lift", lshin: "Left shin service lift", lthigh: "Left thigh service lift", rarm: "Right arm service lift", larm: "Left arm service lift" };
@@ -111,6 +111,55 @@ PLATS.push(...D.XPLATS);
 for(const P of PLATS){ P.hs = 0.75; P.speed = 4.2; P.slowSpeed = 1.2; P.name = PLAT_NAME[P.id] || P.name || "Service lift"; }
 export const PLAT = Object.fromEntries(PLATS.map(l => [l.id, l]));
 export const PLAT_ACC = 3.5;
+/* up56: the service platform structure, shared by the renderer and the walker so what you see is what stops you.
+   - platPosts(P): the four corner guide posts (centre x, z; half size PP), kept inside the rooms the column serves and clear of lift shafts.
+   - platOpen(P): the sides you board from (where platAccess puts you, top and bottom) and the sides opposite (the deck is a walk-through); the other sides get railings.
+   - the deck carries railings on the closed sides; nobody can step into the opening in the upper floor while the deck is away
+     (it is a hole in the floor, marked by a hazard frame). */
+export const PP = 0.06, PLAT_RAIL_IN = 0.04, PLAT_RAIL_OUT = 0.1, PLAT_HOLE = 0.04;
+/* platforms that fill a corridor or a narrow strip (the deck corridor lifts pk*, the leg columns in the knee strip) are part of the
+   walkway: their guide rails run up the wall behind them (inside the wall, so the wall's own collider stands for them) and the deck
+   stays open all round. */
+export const platInCorridor = P => /^pk|shin$|thigh$/.test(P.id);
+/* no opening is cut (and nobody is kept off the spot) where the column's top is a walkway: the leg columns stand end to end in
+   the knee strip, and the deck corridor lifts sit in the corridor in front of room doors (as before up56) */
+export const platNoHole = P => platInCorridor(P);
+const _posts = {};
+export function platPosts(P){
+  if(_posts[P.id]) return _posts[P.id];
+  if(platInCorridor(P)) return (_posts[P.id] = []);
+  const A = ROOM[P.a].box, B = ROOM[P.b].box, h = P.hs + 0.2, m = PP + 0.02;
+  const bx0 = Math.max(A[0], B[0]) + m, bx1 = Math.min(A[3], B[3]) - m, bz0 = Math.max(A[2], B[2]) + m, bz1 = Math.min(A[5], B[5]) - m;
+  const out = [];
+  for(const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]){
+    let x = Math.max(bx0, Math.min(bx1, P.x + sx * h)), z = Math.max(bz0, Math.min(bz1, P.z + sz * h));
+    // keep clear of lift shafts: step toward the deck centre on the axis that frees it
+    for(const e of ELEVS){ const lo = e.stops[0].y - 0.5, hi = e.stops[e.stops.length - 1].y + 2.95; if(P.y1 + 2.4 < lo || P.y0 > hi) continue;
+      const ex0 = e.x - e.w / 2 - PP - 0.01, ex1 = e.x + e.w / 2 + PP + 0.01, ez0 = e.z - e.d / 2 - PP - 0.01, ez1 = e.z + e.d / 2 + PP + 0.01;
+      if(x > ex0 && x < ex1 && z > ez0 && z < ez1){ const dx = sx > 0 ? x - ex0 : ex1 - x, dz = sz > 0 ? z - ez0 : ez1 - z; if(dx < dz) x -= sx * dx; else z -= sz * dz; } }
+    out.push([x, z]);
+  }
+  return (_posts[P.id] = out);
+}
+const _open = {};
+export function platOpen(P){
+  if(_open[P.id]) return _open[P.id];
+  const o = {};
+  for(const top of [false, true]){ const a = platAccess(P, top), dx = a[0] - P.x, dz = a[2] - P.z;
+    // the deck is a walk-through: open on the side you board from and the side opposite, railed on the other two
+    if(Math.abs(dx) >= Math.abs(dz)){ o["+x"] = o["-x"] = true; } else { o["+z"] = o["-z"] = true; } }
+  return (_open[P.id] = o);
+}
+/* the railing strips of a platform's closed sides at distance d from its centre: [x0, z0, x1, z1] each */
+export function platRails(P, d){
+  if(platInCorridor(P)) return [];
+  const op = platOpen(P), hs = P.hs, t = 0.025, out = [];
+  if(!op["+x"]) out.push([P.x + d - t, P.z - hs, P.x + d + t, P.z + hs]);
+  if(!op["-x"]) out.push([P.x - d - t, P.z - hs, P.x - d + t, P.z + hs]);
+  if(!op["+z"]) out.push([P.x - hs, P.z + d - t, P.x + hs, P.z + d + t]);
+  if(!op["-z"]) out.push([P.x - hs, P.z - d - t, P.x + hs, P.z - d + t]);
+  return out;
+}
 
 /* ------------------------------------------------------------------ doors: passage boxes [x0,y0,z0,x1,y1,z1] between rooms */
 export const DOORS = [
@@ -286,6 +335,15 @@ function floorAt(I, V, x, y, z){
 function blockedBySolid(x, y, z, I){
   for(const r of ROOMS) for(const s of r.solids)
     if(y + BODY.h > s[1] && y < s[4] - 0.05 && x > s[0] - BODY.r && x < s[3] + BODY.r && z > s[2] - BODY.r && z < s[5] + BODY.r) return true;
+  // up56: service platform guide posts (always) and the deck's own railings where the deck is
+  const r = BODY.r;
+  for(const P of PLATS){
+    if(y + BODY.h < P.y0 || y > P.y1 + 2.4) continue;
+    if(Math.abs(x - P.x) > P.hs + 1.0 || Math.abs(z - P.z) > P.hs + 1.0) continue;
+    for(const [px, pz] of platPosts(P)) if(x > px - PP - r && x < px + PP + r && z > pz - PP - r && z < pz + PP + r) return true;
+    const hit = s => x > s[0] - r && x < s[2] + r && z > s[1] - r && z < s[3] + r;
+    if(I && I.plats && I.plats[P.id]){ const dy = I.plats[P.id].y; if(y + BODY.h > dy && y < dy + 1.05) for(const s of platRails(P, P.hs - PLAT_RAIL_IN)) if(hit(s)) return true; }
+  }
   // lift shafts are solid from outside; you get in and out only through an open lift door
   for(const e of ELEVS){
     const lo = e.stops[0].y - 0.5, hi = e.stops[e.stops.length - 1].y + 2.9;
@@ -303,9 +361,21 @@ export function inside(V, x, y, z){
   return false;
 }
 /* can a walker standing at height y stand at (x,z)? -> {f: floor y, room} or null. Same rules as walk(). */
-export function probe(I, V, y, x, z){
+/* up56: the opening a service platform leaves in its upper floor while the deck is away: you can't step into it.
+   from = where the walker stands now: someone already over it (the deck just left under them) may walk out. */
+export function platHole(I, x, y, z){
+  if(!I || !I.plats) return null;
+  for(const P of PLATS){ if(platNoHole(P) || Math.abs(y - P.y1) > 0.3) continue; const s = I.plats[P.id]; if(!s || Math.abs(s.y - P.y1) < 0.03) continue;
+    const g = P.hs + PLAT_HOLE + 0.1; if(!(Math.abs(x - P.x) < g && Math.abs(z - P.z) < g)) continue;
+    // another column's deck standing here at this floor fills the opening (the shin column's top is the thigh column's bottom)
+    let filled = false; for(const Q of PLATS){ if(Q === P) continue; const q = I.plats[Q.id]; if(q && Math.abs(q.y - y) < 0.3 && Math.abs(x - Q.x) < Q.hs + 0.15 && Math.abs(z - Q.z) < Q.hs + 0.15){ filled = true; break; } }
+    if(!filled) return P; }
+  return null;
+}
+export function probe(I, V, y, x, z, from){
   if(!inside(V, x, y + 0.05, z)) return null;
   if(blockedBySolid(x, y, z, I)) return null;
+  { const hP = platHole(I, x, y, z); if(hP && !(from && platHole(I, from[0], y, from[1]) === hP)) return null; }
   const fl = floorAt(I, V, x, y, z); if(fl.f < -1e8) return null;
   if(fl.f < y - BODY.drop) return null;            // railings: never walk off an edge
   if(fl.f > y + BODY.step) return null;
@@ -342,7 +412,7 @@ export function walk(W, I, dt, inp){
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -Math.cos(yaw), rz = Math.sin(yaw);
     let dx = (fx * my + rx * mx) / Math.max(1, Math.hypot(mx, my)) * sp * dt, dz = (fz * my + rz * mx) / Math.max(1, Math.hypot(mx, my)) * sp * dt;
     const try1 = (x, z) => {
-      const fl = probe(I, V, W.p[1], x, z); if(!fl) return false;
+      const fl = probe(I, V, W.p[1], x, z, [W.p[0], W.p[2]]); if(!fl) return false;
       W.p[0] = x; W.p[2] = z; W.p[1] = fl.f; W.room = fl.room; return true;
     };
     const x0 = W.p[0], z0 = W.p[2];
@@ -372,6 +442,8 @@ export function platAccess(L, top){
     if(room.noFloor && !room.slabs.some(sl => x > sl[0] && x < sl[2] && z > sl[1] && z < sl[3] && Math.abs(sl[4] - y) < 0.05)) return false;
     // not on the platform deck itself
     if(Math.abs(x - L.x) < L.hs + BODY.r && Math.abs(z - L.z) < L.hs + BODY.r) return false;
+    // up56: not against a guide post of any platform
+    for(const Q of PLATS){ if(y + BODY.h < Q.y0 || y > Q.y1 + 2.4) continue; for(const [px, pz] of platPosts(Q)) if(Math.abs(x - px) < PP + BODY.r + 0.05 && Math.abs(z - pz) < PP + BODY.r + 0.05) return false; }
     return true;
   };
   for(const rad of [1.25, 1.5, 1.1, 1.9]) for(let i = 0; i < 16; i++){

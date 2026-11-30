@@ -2,9 +2,9 @@
    Pure logic, no DOM: parse(text) -> { intent, arg, conf } is forgiving (typos, slang, several words for one thing);
    exec(M, intent, arg, o) carries it out on the simulation and returns an in-character reply { who, text, ok }.
    colossus.js owns the input box (only while you are aboard, keys never leak to the game) and the log. */
-import * as C from "./colossus_core.js?v=up52";
-import * as L from "./colossus_lay.js?v=up52";
-import * as KR from "./colossus_crew.js?v=up52";
+import * as C from "./colossus_core.js?v=up59";
+import * as L from "./colossus_lay.js?v=up59";
+import * as KR from "./colossus_crew.js?v=up59";
 
 /* each intent: words that trigger it (whole words or stems, checked after a light clean-up), most specific first */
 export const INTENTS = [
@@ -20,7 +20,7 @@ export const INTENTS = [
   { id: "attack",  w: ["attack", "fire", "shoot", "kill", "engage", "hit", "punch", "fight", "destroy", "nearest", "get them", "go get"] },
   { id: "scan",    w: ["scan", "radar", "enemies", "anyone around", "threats", "look around", "search", "where are"] },
   { id: "follow",  w: ["follow me", "follow", "come with", "come here", "escort"] },
-  { id: "hold",    w: ["hold", "stop", "stay", "wait", "halt", "freeze", "stand still", "park"] },
+  { id: "hold",    w: ["hold", "stop", "stay", "wait", "halt", "freeze", "stand still"] },
   { id: "power",   w: ["mobility mode", "weapons mode", "defense mode", "defence mode", "balanced mode", "power mode", "mode"] },
   { id: "kneel",   w: ["kneel", "crouch", "stand up", "get up"] },
   { id: "crew",    w: ["crew", "ai on", "ai off", "autopilot", "deck hands", "who is aboard", "team"] },
@@ -58,10 +58,15 @@ export function crewParse(text){
   if(/^(crew |everyone |all )?(rest|stand down|at ease|back to routine|all clear|relax|routine)( crew| everyone)?$/.test(text) || /\b(stand down|at ease|back to routine)\b/.test(text)) return { intent: "rest", arg: "" };
   return null;
 }
+/* up58: put the Colossus back in its hangar (stow / park / put it away / hide / store), checked before the word lists so
+   "stow it in the hangar" is a stow, not the "go to hangar" autopilot */
+export const STOW_RE = /\b(stow\w*|park|parking|hide|store|put (?:\w+ ){0,2}away|put (?:\w+ ){0,2}(?:back )?in(?:to)? (?:the )?hangar|lower (?:\w+ )?(?:into|in) (?:the )?hangar)\b/;
+export function stowParse(text){ return STOW_RE.test(text) && !/\b(unpark|unstow|unhide|restore)\b/.test(text) ? { intent: "stow", arg: "" } : null; }
 /* text -> { intent, arg, conf }. intent "unknown" when nothing fits. */
 export function parse(input){
   const text = clean(input), words = text.split(" ").filter(Boolean);
   if(!text) return { intent: "none", arg: "", conf: 0 };
+  const sw = stowParse(text); if(sw) return { ...sw, conf: 1, text };
   const cr = crewParse(text); if(cr) return { ...cr, conf: 1, text };
   let best = null;
   for(const I of INTENTS){
@@ -77,9 +82,9 @@ export function parse(input){
   return { intent: best.intent, arg, conf: Math.min(1, best.score / 8), text };
 }
 
-export const HELP = "Try: where is Rin · send Botan to the kitchen · battle stations · rest · crew status · status · repair (reactor / left arm…) · full power · shields up · attack nearest · cannon · slam · scan · follow me · hold · go to hangar · vent · mobility/weapons/defense mode · crew on/off · eject";
+export const HELP = "Try: where is Rin · send Botan to the kitchen · battle stations · rest · crew status · status · repair (reactor / left arm…) · full power · shields up · attack nearest · cannon · slam · scan · follow me · hold · go to hangar · stow (back in the hangar) · vent · mobility/weapons/defense mode · crew on/off · eject";
 const pct = v => Math.round(v * 100) + "%";
-const COOL = { attack: 0.8, cannon: 1, slam: 1, boost: 1, shield: 1, scan: 2, status: 1, repair: 2, hangar: 2, follow: 1, hold: 0.5, vent: 1, power: 0.5, kneel: 0.5, crew: 1, where: 0.3, send: 0.5, battle: 1, rest: 1, crewstatus: 1, help: 0.3, eject: 0.3, unknown: 0.3 };
+const COOL = { attack: 0.8, cannon: 1, slam: 1, boost: 1, shield: 1, scan: 2, status: 1, repair: 2, hangar: 2, stow: 1, follow: 1, hold: 0.5, vent: 1, power: 0.5, kneel: 0.5, crew: 1, where: 0.3, send: 0.5, battle: 1, rest: 1, crewstatus: 1, help: 0.3, eject: 0.3, unknown: 0.3 };
 
 /* run an intent on the mech. o = { W (combat bridge), ownerPos, site:[x,z], leave(), now } -> { who, text, ok, act } */
 export function exec(M, intent, arg, o = {}){
@@ -134,8 +139,15 @@ export function exec(M, intent, arg, o = {}){
     case "hangar": {
       if(dead) return say("Reactor's offline, I can't walk.", false);
       const s = o.site; if(!s) return say("I don't know where the hangar is from here.", false);
-      if(Math.hypot(M.x - s[0], M.z - s[1]) < 25) return say("We're already at the hangar.");
-      C.setAuto(M, s[0], s[1], { r: 20, why: "hangar" }); M.order = "hold"; return say("Autopilot set for the hangar. Touch the controls to take over.", true, "TETSUGAMI", "auto");
+      if(Math.hypot(M.x - s[0], M.z - s[1]) < 9) return say("We're on the hangar lift. Say stow (or press E) to put me away.");
+      C.setAuto(M, s[0], s[1], { r: 9, why: "hangar" }); M.order = "hold"; return say("Autopilot set for the hangar lift. Touch the controls to take over.", true, "TETSUGAMI", "auto");   // up58: r 9 parks it on the lift
+    }
+    case "stow": {   // up58: o.stow() from colossus.js: "" started, "far" = not on the lift yet, else why not
+      if(!o.stow) return say("Stowing works from the cockpit of your own Colossus, or at the hangar terminal.", false);
+      const why = o.stow();
+      if(why === "far"){ if(dead) return say("Reactor's offline, I can't walk to the hangar.", false); const s = o.site; if(!s) return say("I don't know where the hangar is from here.", false);
+        C.setAuto(M, s[0], s[1], { r: 9, why: "hangar" }); M.order = "hold"; return say("Not on the lift yet. Autopilot set for the hangar: press E to stow once we dock.", true, "TETSUGAMI", "auto"); }
+      return why ? say("Can't stow: " + why + ".", false) : say("Stowing. Everyone off at the pad; the lift takes me down.", true, "TETSUGAMI", "stow");
     }
     case "power": C.setPower(M, arg || "balanced"); M._powerLock = true; return say("Power to " + (arg || "balanced").toUpperCase() + ".");
     case "kneel": return arg === "stand" ? (M.state === "kneel" ? (M.state = "stand", say("Standing.")) : say("Already standing.")) : (C.kneel(M) ? say("Can't kneel now.", false) : say("Kneeling."));

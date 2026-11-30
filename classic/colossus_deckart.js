@@ -11,8 +11,8 @@
      dk.byRoom, so the up51 per-room culling switches them with the room.
    - animate(IN, t, dt, ctx): flows the conduits with the reactor and keeps the art's tint in step with the room lighting.
    - prune(IN): takes out the old back-wall posts (full mode) that stood across a doorway. */
-import * as L from "./colossus_lay.js?v=up52";
-import * as D from "./colossus_decks.js?v=up52";
+import * as L from "./colossus_lay.js?v=up59";
+import * as D from "./colossus_decks.js?v=up59";
 
 export const ART_VERSION = "up53";
 const STATS = { pipes: 0, elbows: 0, flanges: 0, collars: 0, ribs: 0, rooms: 0 };

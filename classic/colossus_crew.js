@@ -19,10 +19,10 @@
           the radar scans farther, the boiler cools the frame, the drill gets a sparring partner, repair jobs go faster.
    Cost:  crew outside the rooms you can see tick their walk every third frame and think three times less often; the
           renderer skips them. Counts are capped (CREW.maxStaff, 12 people in all). */
-import * as L from "./colossus_lay.js?v=up52";
-import * as NV from "./colossus_nav.js?v=up52";
-import * as C from "./colossus_core.js?v=up52";
-import * as D from "./colossus_decks.js?v=up52";
+import * as L from "./colossus_lay.js?v=up59";
+import * as NV from "./colossus_nav.js?v=up59";
+import * as C from "./colossus_core.js?v=up59";
+import * as D from "./colossus_decks.js?v=up59";
 
 export const CREW = { calmFirst: 45, calmNeed: 20, foeR: 220, maxStaff: 3, liteStaff: 2, maxTotal: 12, think: 0.5, farThink: 1.5, farEvery: 3,
   chatGap: 4, chatEach: 30, sealHelp: 0.75, boilerCool: 0.8, orderT: 90, waitRetry: 2 };

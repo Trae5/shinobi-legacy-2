@@ -1477,7 +1477,7 @@ export class I2Audio {
     const g = this.ac.createGain(), o = []; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(P[1], t + 1.5); g.connect(this.bus);
     for(const k of [1, 1.5, 2.01]){ const x = this.ac.createOscillator(); x.type = k === 1 ? "sawtooth" : "sine"; x.frequency.value = P[0] * k; const f = this.ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 600; x.connect(f); f.connect(g); x.start(t); o.push(x); }
     const pat = PATTERN[sec] || [0, 4], m0 = this.dir ? this.dir.mt : 0, q = this.sync ? this.sync.beat : .36;
-    this.music = { g, o, rate: P[2], pat, start: Math.round(m0 / q) * q, k: null };
+    this.music = { g, o, lvl: P[1], rate: P[2], pat, start: Math.round(m0 / q) * q, k: null };
   }
   tick(){
     if(!this.ok) return; const now = this.clock(); if(now == null) return; const ahead = now + .6;   // queue 0.6 s ahead: a frame hitch shorter than that never makes an impact late
@@ -1527,9 +1527,15 @@ export function play(ctx, done){
   try{ R = new T.WebGLRenderer({ canvas, antialias: !lite, powerPreference: "high-performance", preserveDrawingBuffer: rec }); }
   catch(e){ root.remove(); D.body.classList.remove("introOn"); done && done(); return null; }
   try{ R.outputColorSpace = T.SRGBColorSpace; R.setPixelRatio(Math.min(W.devicePixelRatio || 1, lite ? 1 : 1.5)); if(!lite && R.shadowMap){ R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; } }catch(e){}
+  // up55: declared before the Sound pill's state check, which reads `ended` (it threw a ReferenceError when the
+  // AudioContext started suspended, i.e. an autoplayed intro with no gesture yet)
+  let dir = null, raf = 0, last = 0, ended = false, finished = false, slowFrames = 0, quality = 1;
   const audio = new I2Audio(ctx.settings, base);
-  if(audio.ok){ audio.load(["clang1", "clang2", "boom", "dash", "whoosh", "fire", "crackle", "dl1b", "dl2b", "dl3b", "dl4b", "dl5b", "dl6b", "dl7b", "dl8b"]); const st = () => { snd.style.display = audio.running || ended ? "none" : ""; }; try{ audio.ac.onstatechange = st; }catch(e){} st(); }
-  snd.addEventListener("click", e => { e.stopPropagation(); audio.resume(); });
+  // up55: spoken voices (h_voice.js). null when there is no speechSynthesis or voices are off: then nothing changes.
+  let voice = null; const vMode = voiceMode(W);
+  const st = () => { snd.style.display = (audio.ok ? audio.running : true) && !(voice && voice.blocked) || ended ? "none" : ""; };
+  if(audio.ok){ audio.load(["clang1", "clang2", "boom", "dash", "whoosh", "fire", "crackle"].concat(vMode === "tts" && hasSpeech(W) ? [] : ["dl1b", "dl2b", "dl3b", "dl4b", "dl5b", "dl6b", "dl7b", "dl8b"])); try{ audio.ac.onstatechange = st; }catch(e){} st(); }
+  snd.addEventListener("click", e => { e.stopPropagation(); audio.resume(); try{ voice && voice.unlock(); }catch(x){} st(); });
   // ---------------- modules: anim (already booted by game.js), swords, the fox, the Susanoo
   const mods = { anim: W.__slA2 || null, eqm: null, bx: null, sus2: null };
   const pG3 = Promise.resolve().then(() => ctx.loadG3 ? ctx.loadG3() : null).then(g => g && g.loadEqm ? g.loadEqm() : null).then(m => { mods.eqm = m; }).catch(e => console.warn("intro2 swords", e));
@@ -1539,11 +1545,10 @@ export function play(ctx, done){
     : (ctx.loadSus2 ? Promise.resolve().then(() => ctx.loadSus2()) : import(new URL("susanoo2.js" + (() => { try{ return new URL(import.meta.url).search; }catch(e){ return ""; } })(), import.meta.url).href))
     .then(m => { if(m && m.build){ m.setDeps && m.setDeps({ T3: T, softDot: ctx.softDot }); mods.sus2 = m; } }).catch(e => console.warn("intro2 susanoo2", e));
   const wait = s => new Promise(r => setTimeout(r, s * 1000));
-  let dir = null, raf = 0, last = 0, ended = false, finished = false, slowFrames = 0, quality = 1;
   const resize = () => { const w = W.innerWidth || 1280, h = W.innerHeight || 720; try{ R.setSize(w, h, false); }catch(e){} if(dir){ dir.cam.aspect = w / h; dir.cam.updateProjectionMatrix(); const pr = (R.getPixelRatio ? R.getPixelRatio() : 1); for(const k in dir.pools) dir.pools[k].uni.uS.value = h * pr * .5 / Math.tan(dir.cam.fov * D2R / 2); }
     const bar = Math.max(0, (h - w / 2.39) / 2); barT.style.height = barB.style.height = (dir && dir.ui.bars ? Math.min(bar, h * .12) : 0) + "px"; };
   const ui = () => { const u = dir.ui;
-    if(u.sub){ const sp = SPEAKERS[u.sub.who] || ["", "#fff"]; if(sub.__t !== u.sub.text){ sub.__t = u.sub.text; sub.innerHTML = ""; const n = el("span", "color:" + sp[1] + ";font-weight:800;margin-right:.5em;letter-spacing:.08em", sub); n.textContent = sp[0]; const tx = el("span", "", sub); tx.textContent = u.sub.text; } sub.style.opacity = ctx.settings && ctx.settings.introSubs === false ? "0" : "1"; } else sub.style.opacity = "0";
+    if(u.sub){ const sp = SPEAKERS[u.sub.who] || ["", "#fff"]; if(sub.__t !== u.sub.text){ sub.__t = u.sub.text; sub.innerHTML = ""; const n = el("span", "color:" + sp[1] + ";font-weight:800;margin-right:.5em;letter-spacing:.08em", sub); n.textContent = sp[0]; const tx = el("span", "", sub); tx.textContent = u.sub.text; } sub.style.opacity = ctx.settings && (ctx.settings.introSubs === false || ctx.settings.introSubs === "off") ? "0" : "1"; } else sub.style.opacity = "0";
     flash.style.opacity = String(Math.min(1, u.flash)); flash.style.background = u.flashCol;
     title.style.opacity = u.title && dir.t < (u.titleT1 || 1e9) ? String(Math.min(1, (dir.t - (u.titleT1 - 3.6)) / .8)) : u.title ? String(Math.max(0, 1 - (dir.t - u.titleT1) / .6)) : "0"; };
   const frame = ts => {
@@ -1568,6 +1573,9 @@ export function play(ctx, done){
     resize(); handle.LEN = dir.C.realDur; audio.begin(dir);
     if(rec){ W.__intro2 = { dir, LEN: dir.C.realDur, go(t){ while(dir.t < t && !dir.done) dir.update(1 / 30); }, frame(dt){ dir.update(dt || 1 / 30); R.render(dir.scene, dir.cam); ui(); return canvas.toDataURL ? canvas.toDataURL("image/jpeg", .9) : null; } }; return; }
     const at = parseFloat(q.get("introAt")); if(at > 0) while(dir.t < at && !dir.done) dir.update(1 / 30);
+    // up55: voice every subtitle from here on (after any introAt seek, so a seek doesn't speak 20 lines at once)
+    voice = IntroVoice.create({ W, settings: ctx.settings, audio, dir, mode: vMode, onBlocked: st });
+    if(voice){ const say0 = dir._say; dir._say = function(e){ say0.call(this, e); if(voice) voice.say(e); }; handle.voice = voice; }
     raf = requestAnimationFrame(frame);
   };
   // heavy first-frame work is split into separate tasks while the swords load: terrain, props, one fighter each
@@ -1589,6 +1597,7 @@ export function play(ctx, done){
   }
   function end(skipped){
     if(ended) return; ended = true; const fade = skipped ? .7 : .9;
+    try{ voice && voice.stop(); }catch(e){}   // up55: speech stops the moment the intro ends or is skipped
     reveal(fade);
     if(audio.music) try{ const g = audio.music.g.gain, t = audio.ac.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + .6); }catch(e){}
     // keep animating under the fade (no frozen frame), then dispose everything and hand back to game.js
@@ -1598,6 +1607,7 @@ export function play(ctx, done){
   function dispose(){
     if(finished) return; finished = true; if(!dir) try{ Rg.dispose(); for(const a of ACTORS) if(pre[a]) pre[a].root.traverse(o => o.geometry && !(o.geometry.userData && o.geometry.userData.shared) && o.geometry.dispose()); }catch(e){} cancelAnimationFrame(raf); raf = 0;
     removeEventListener("keydown", onKey); removeEventListener("resize", resize);
+    try{ voice && voice.stop(); }catch(e){} voice = null;
     try{ audio.close(); }catch(e){}
     try{ dir && dir.dispose(); }catch(e){ console.warn("intro2 dispose", e); }
     try{ R.dispose(); }catch(e){} try{ R.forceContextLoss(); }catch(e){}
@@ -1627,3 +1637,138 @@ Director.prototype.dispose = function(){
   while(S.children.length) S.remove(S.children[0]);
   this._pend = []; this.fx.emit = []; this.cues.length = Math.min(this.cues.length, 100000); this.disposed = true;
 };
+
+/* ---------------------------------------------------------------- spoken voices (up55): Web Speech API
+   Every dialogue line is spoken with the device's built-in text-to-speech (speechSynthesis) the moment its
+   subtitle appears (Director._say), so the voice follows the existing talk schedule and the 167 BPM grid.
+   Rules:
+   - speak() never blocks: it is fire-and-forget. A line still talking when the next one is due is cancelled.
+     The rate is raised (up to RATE_MAX x the character's own rate) so a line fits the gap to the next one.
+   - The 8 lines that have a recording (dl1b..dl8b) keep the recording when it decoded and the audio clock runs;
+     the speech only covers the other lines (and every line when the recordings can't play).
+     window.__slIntroVoices = "tts" speaks all 40 lines with speech and never plays those recordings.
+   - Off: window.__slIntroVoices === false, Settings > Intro voices = Off, Sound muted, or no speechSynthesis
+     (then the intro runs exactly as before).
+   - Voices load asynchronously (Chrome returns [] on the first getVoices()): profiles are re-picked on
+     voiceschanged. Each brother gets his own voice when the device has several English ones; with one voice,
+     pitch and rate keep them apart.
+   - iOS / Chrome block speech until the page has had a user gesture. A blocked line ("not-allowed", or no
+     onstart at all) shows the Sound pill; tapping it unlocks speech (an empty utterance inside the gesture)
+     and continues with the line on screen.
+   - Skip, the natural end, dispose and page hide all call speechSynthesis.cancel(). */
+export const VOICE_PROFILES = {
+  // Crimson: the younger brother, the hero. Brighter, quicker, US English first.
+  c: { name: "Crimson", lang: "en-US", pitch: 1.18, rate: 1.06,
+       prefer: ["Aaron", "Alex", "Google US English Male", "Microsoft Guy", "Microsoft Andrew", "Microsoft Christopher", "Microsoft Eric", "Microsoft Mark", "Tom", "Evan", "Nathan", "Fred", "Reed", "Eddy", "Rocko"] },
+  // Violet: the older brother, cold and certain. Deep, slow, UK English first.
+  v: { name: "Violet", lang: "en-GB", pitch: .72, rate: .9,
+       prefer: ["Daniel", "Google UK English Male", "Arthur", "Microsoft Ryan", "Microsoft Thomas", "Microsoft George", "Microsoft David", "Oliver", "Rishi", "Gordon", "Lee", "Ralph", "Grandpa"] }
+};
+const MALE = /\b(male|man|guy|aaron|alex|arthur|daniel|david|fred|george|gordon|lee|mark|oliver|ralph|reed|rishi|ryan|thomas|tom|evan|nathan|eddy|rocko|andrew|christopher|eric|james|brian|grandpa)\b/i;
+const FEMALE = /\b(female|woman|samantha|victoria|karen|moira|tessa|fiona|zira|susan|hazel|allison|ava|serena|kate|veena|catherine|libby|sonia|jenny|aria|michelle|nicky|kathy|vicki|princess|sandy|shelley|flo|grandma|martha|zoe|siri)\b/i;
+export const RATE_MAX = 1.45;           // a line may be sped up to 1.45x the character's rate to fit its window
+const RATE_CAP = 1.7, PITCH_CAP = 2;
+/* rough length of a spoken line at rate 1 (seconds): about 14.5 characters a second plus a short pause per clause */
+export const speechLen = (text, rate = 1) => (.2 + String(text).length / 14.5 + (String(text).match(/[,.!?;:\u2026]+(?=\s)/g) || []).length * .12) / Math.max(.1, rate);
+/* the text the engine reads: no ellipses or curly quotes, ALL-CAPS shouts in normal case so nothing is spelled out */
+export function speechText(t){
+  return String(t).replace(/\u2026/g, ", ").replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, "\"")
+    .replace(/\b([A-Z]{2,})\b/g, w => w[0] + w.slice(1).toLowerCase()).replace(/^[\s,]+/, "").replace(/\s+,/g, ",").replace(/\s{2,}/g, " ").trim();
+}
+export function voiceVol(s){ s = s || {}; if(s.muted === true || s.muted === "on") return 0;
+  const n = (x, d) => { x = x == null ? d : +x; if(!isFinite(x)) x = d; return x > 1 ? x / 100 : x; };
+  return Math.max(0, Math.min(1, n(s.master, 1) * n(s.sfx, 1))); }
+export function hasSpeech(Wn = globalThis){ try{ return !!(Wn.speechSynthesis && typeof Wn.speechSynthesis.speak === "function" && typeof Wn.SpeechSynthesisUtterance === "function"); }catch(e){ return false; } }
+export const voiceMode = (Wn = globalThis) => { const f = Wn.__slIntroVoices; return f === false || f === "off" ? "off" : f === "tts" ? "tts" : "on"; };
+/* pick one voice per character from what the device has. Fallback order per character: its preferred names,
+   then a male-sounding voice in its own lang, then any voice in its lang, then any en-*, then the default voice.
+   The second character avoids the first one's voice whenever another English voice exists. */
+export function pickVoices(list, P = VOICE_PROFILES){
+  const en = (list || []).filter(v => v && /^en([-_]|$)/i.test(v.lang || ""));
+  const score = (v, p) => { let s = 0; const nm = v.name || "";
+    const i = p.prefer.findIndex(x => nm.toLowerCase().includes(x.toLowerCase())); if(i >= 0) s += 100 - i * 2;
+    const L = (v.lang || "").replace("_", "-").toLowerCase(); if(L === p.lang.toLowerCase()) s += 20; else if(L.startsWith("en")) s += 10;
+    if(MALE.test(nm)) s += 15; if(FEMALE.test(nm)) s -= 25; if(v.localService) s += 3; if(/novelty|bells|bubbles|whisper|boing|bad news|good news|cellos|organ|trinoids|zarvox|jester|superstar|wobble/i.test(nm)) s -= 60;
+    return s; };
+  const best = (p, avoid) => { let b = null, bs = -1e9; for(const v of en){ if(avoid && v === avoid) continue; const s = score(v, p); if(s > bs){ bs = s; b = v; } } return b; };
+  const out = {}; const keys = Object.keys(P);
+  for(const k of keys) out[k] = best(P[k], null);
+  // distinct voices when possible: the character whose best voice is a weaker fit takes its next best
+  if(keys.length === 2 && out[keys[0]] && out[keys[0]] === out[keys[1]] && en.length > 1){
+    const [a, b] = keys, alt = { [a]: best(P[a], out[b]), [b]: best(P[b], out[a]) };
+    const lossA = score(out[a], P[a]) - (alt[a] ? score(alt[a], P[a]) : -1e9), lossB = score(out[b], P[b]) - (alt[b] ? score(alt[b], P[b]) : -1e9);
+    if(lossA < lossB) out[a] = alt[a]; else out[b] = alt[b]; }
+  if(!en.length){ const d = (list || []).find(v => v && v.default) || null; for(const k of keys) out[k] = d && /^en/i.test(d.lang || "") ? d : null; }
+  return out;
+}
+export class IntroVoice {
+  constructor(o = {}){
+    const Wn = this.W = o.W || globalThis; this.ss = Wn.speechSynthesis; this.U = Wn.SpeechSynthesisUtterance;
+    this.settings = o.settings || {}; this.audio = o.audio || null; this.dir = o.dir || null; this.mode = o.mode || voiceMode(Wn);
+    this.onBlocked = o.onBlocked || null; this.cur = null; this.stopped = false; this.blocked = false; this.everStarted = false; this.unlocked = false;
+    this.spoken = []; this.voices = {}; this.lastVoices = 0; this.errors = 0;
+    this._vc = () => this.loadVoices(); this._hide = () => this.cancel(); this._vis = () => { const d = this.W.document; if(d && d.visibilityState === "hidden") this.cancel(); };
+    try{ if(this.ss.addEventListener) this.ss.addEventListener("voiceschanged", this._vc); else { this._prevVc = this.ss.onvoiceschanged; this.ss.onvoiceschanged = this._vc; } }catch(e){}
+    try{ Wn.addEventListener && Wn.addEventListener("pagehide", this._hide); }catch(e){}
+    try{ Wn.document && Wn.document.addEventListener && Wn.document.addEventListener("visibilitychange", this._vis); }catch(e){}
+    this.loadVoices();
+    try{ this.ss.cancel(); }catch(e){}   // nothing left over from another page / an earlier intro
+  }
+  static create(o = {}){ const Wn = o.W || globalThis; if(!hasSpeech(Wn) || voiceMode(Wn) === "off") return null; try{ return new IntroVoice(o); }catch(e){ return null; } }
+  loadVoices(){ let L = []; try{ L = this.ss.getVoices() || []; }catch(e){} this.lastVoices = L.length; this.voices = pickVoices(L); return this.voices; }
+  enabled(){ const s = this.settings || {}; return !this.stopped && voiceMode(this.W) !== "off" && s.introVoices !== "off" && s.introVoices !== false && voiceVol(s) > 0; }
+  /* does this line's recording play instead (decoded buffer, running audio clock, not forced to speech)? */
+  recorded(e){ const a = this.audio; return !!(e.id && this.mode !== "tts" && a && a.ok && a.buf && a.buf[e.id] && a.running); }
+  profileOf(e){ return VOICE_PROFILES[e.who] || VOICE_PROFILES.c; }
+  /* seconds this line has before the next line starts (music seconds of the talk schedule) */
+  windowOf(e){ const d = this.dir, now = d ? d.mt : e.m || 0, T = d && d.C && d.C.talk || [];
+    let nx = null, i = T.indexOf(e); if(i >= 0) nx = T[i + 1] || null; else nx = T.find(x => x.m > (e.m || now) + 1e-6) || null;
+    const end = d && d.C && d.C.sync ? d.C.sync.dur : now + (e.md || e.d || 2) + 1;
+    return Math.max(.4, (nx ? nx.m : Math.min(end, now + (e.md || e.d || 2) + 1.2)) - now - .08); }
+  plan(e, win){ const p = this.profileOf(e), shout = /!\s*$/.test(e.text || "");
+    const text = speechText(e.text || ""); let rate = p.rate * (shout ? 1.04 : 1);
+    const need = speechLen(text, rate); if(win != null && need > win) rate = Math.min(p.rate * RATE_MAX, rate * need / win);
+    return { text, rate: Math.min(RATE_CAP, rate), pitch: Math.min(PITCH_CAP, p.pitch + (shout ? .06 : 0)), voice: this.voices[e.who] || null, lang: (this.voices[e.who] && this.voices[e.who].lang) || p.lang, who: e.who, name: p.name, fits: win == null || speechLen(text, Math.min(RATE_CAP, rate)) <= win + 1e-9 }; }
+  /* called by the director the frame a subtitle appears */
+  say(e){
+    try{
+      if(!e || e.drop) return;
+      if(this.cur && !this.cur.started && !this.everStarted && this.dir && this.dir.mt - this.cur.mt0 > 1.2) this._block();   // iOS: no error, it just never starts
+      if(!this.enabled()){ this.cancel(); return; }
+      if(this.recorded(e)){ this.cancel(); this.spoken.push({ e, recorded: true }); return; }
+      this.speak(e, this.windowOf(e));
+    }catch(err){ this.errors++; }
+  }
+  speak(e, win){
+    const pl = this.plan(e, win); if(!pl.text) return null;
+    if(!this.voices[e.who] && this.lastVoices === 0) this.loadVoices();
+    const u = new this.U(pl.text); u.lang = pl.lang; if(pl.voice) u.voice = pl.voice; u.pitch = pl.pitch; u.rate = pl.rate; u.volume = voiceVol(this.settings);
+    const rec = { e, u, plan: pl, win, mt0: this.dir ? this.dir.mt : 0, started: false, ended: false };
+    u.onstart = () => { rec.started = true; this.everStarted = true; this.blocked = false; if(this.cur === rec && !this.stopped) this.duck(true); };
+    u.onend = () => { rec.ended = true; if(this.cur === rec){ this.duck(false); } };
+    u.onerror = ev => { rec.ended = true; const er = ev && ev.error; if(er === "not-allowed") this._block(); if(this.cur === rec) this.duck(false); };
+    this.cancel(); this.cur = rec;
+    try{ if(this.ss.paused) this.ss.resume(); }catch(x){}
+    try{ this.ss.speak(u); }catch(x){ this.errors++; }
+    this.spoken.push(rec); return rec;
+  }
+  _block(){ if(this.blocked || this.unlocked && this.everStarted) return; this.blocked = true; try{ this.onBlocked && this.onBlocked(); }catch(e){} }
+  /* inside a user gesture (the Sound pill): unlock speech, then voice the line that is on screen now */
+  unlock(){
+    if(this.stopped) return; this.unlocked = true;
+    const c = this.cur, d = this.dir; this.blocked = false;
+    // the speak() call itself has to happen inside the gesture: the line on screen if there is one, else an empty one
+    if(c && !c.started && d && d.ui && d.ui.sub && d.ui.sub.text === c.e.text && this.enabled()){ const rem = this.windowOf(c.e); if(rem > .5){ this.speak(c.e, rem); return; } }
+    try{ this.ss.cancel(); const z = new this.U(" "); z.volume = 0; this.ss.speak(z); }catch(e){}
+  }
+  duck(on){ const a = this.audio, m = a && a.music; if(!a || !a.ok || !m || m.lvl == null || this.stopped && on) return;
+    try{ const g = m.g.gain, t = a.ac.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(m.lvl * (on ? .55 : 1), t + (on ? .12 : .45)); m.ducked = !!on; }catch(e){} }
+  cancel(){ try{ this.ss.cancel(); }catch(e){} }
+  /* skip / end / dispose: silence now and drop every listener */
+  stop(){
+    if(this.stopped) return; this.stopped = true; this.cancel(); this.cur = null;
+    try{ if(this.ss.removeEventListener) this.ss.removeEventListener("voiceschanged", this._vc); else if(this.ss.onvoiceschanged === this._vc) this.ss.onvoiceschanged = this._prevVc || null; }catch(e){}
+    try{ this.W.removeEventListener && this.W.removeEventListener("pagehide", this._hide); }catch(e){}
+    try{ this.W.document && this.W.document.removeEventListener && this.W.document.removeEventListener("visibilitychange", this._vis); }catch(e){}
+  }
+}

@@ -15,16 +15,16 @@
             colossus_site.js the hangar in the world (tree clearing, floors, aboard HUD)   colossus_cmd.js  command bar parser
    Off switch: window.__slColossus = false, or localStorage slColossus = "0".
    Saves only under profile.colossus (and a localStorage mirror "slColossus_v1"); never touches anything else. */
-import * as L from "./colossus_lay.js?v=up52";
-import * as C from "./colossus_core.js?v=up52";
-import * as N from "./colossus_nav.js?v=up52";
-import * as G from "./colossus_gfx.js?v=up52";
-import * as U from "./colossus_ui.js?v=up52";
-import * as ST from "./colossus_site.js?v=up52";
-import * as K from "./colossus_cmd.js?v=up52";
-import * as X from "./colossus_int.js?v=up52";
-import * as DG from "./colossus_deckgfx.js?v=up52";
-import * as KR from "./colossus_crew.js?v=up52";
+import * as L from "./colossus_lay.js?v=up59";
+import * as C from "./colossus_core.js?v=up59";
+import * as N from "./colossus_nav.js?v=up59";
+import * as G from "./colossus_gfx.js?v=up59";
+import * as U from "./colossus_ui.js?v=up59";
+import * as ST from "./colossus_site.js?v=up59";
+import * as K from "./colossus_cmd.js?v=up59";
+import * as X from "./colossus_int.js?v=up59";
+import * as DG from "./colossus_deckgfx.js?v=up59";
+import * as KR from "./colossus_crew.js?v=up59";
 
 export const BUILD = "up51";
 /* the hidden hangar, on real Shinobi terrain, checked by up41/test/site_check.mjs (villages, Leaf wall, exam arenas, map spots,
@@ -40,6 +40,13 @@ export const ZONE = ST.makeZone(SITE, SEAL_POS, TRAIL_END);
 /* the hangar hatch timeline (seconds): unlock, doors slide, the lift rises, settle */
 export const SEQ = { unlock: 1, doors: 3, rise: 6, settle: 2 };
 SEQ.open = SEQ.unlock + SEQ.doors; SEQ.top = SEQ.open + SEQ.rise; SEQ.len = SEQ.top + SEQ.settle;
+/* up58: stowing, the deploy timeline run backwards (seconds): line up on the lift and kneel (the hatch unlocks in the last
+   second of it), the doors slide apart, the lift sinks with the Colossus, the doors close. r: how close to the pad centre the
+   frame must stand (the lift is 44 x 36 m), level: how far off the pad height, foeR: no hostiles this close. */
+export const STOW = { align: 2.5, doors: 3, lower: 6, close: 2.5, r: 14, level: 3, foeR: 180, arm: 3 };
+STOW.open = STOW.align + STOW.doors; STOW.down = STOW.open + STOW.lower; STOW.len = STOW.down + STOW.close;
+/* where people step off when the Colossus is stowed: on the pad deck, beside the pit, by the terminal path (local u, v) */
+export const STOW_SPOT = [8, 31];
 
 export function enabled(){
   try{ if(typeof window !== "undefined" && window.__slColossus === false) return false; }catch(e){}
@@ -137,7 +144,7 @@ export function create(api, env = {}){
   R.load = () => {
     const p = prof(); let d = p && p[SAVE_KEY];
     if(!d){ try{ d = JSON.parse(localStorage.getItem(LS_KEY) || "null"); }catch(e){ d = null; } }
-    R.save = C.sanitizeSave(d); R.me.view = R.save.view; return R.save;
+    R.save = C.sanitizeSave(d); R.save.back = !!(d && d.back); R.me.view = R.save.view; return R.save;   // up58: back = it has left the pad since it was last woken
   };
   R.persist = () => {
     if(!R.save) return; const p = prof();
@@ -278,7 +285,7 @@ export function create(api, env = {}){
     const arm = R.me.W && L.armOfRoom(R.me.W.room);
     if(arm && R.me.on === "own" && R.M && R.M.arms[arm].state !== "docked"){ const A = R.M.arms[arm]; out = [A.x + 6, R.ground(A.x + 6, A.z), A.z]; }
     R.me.where = "out"; R.me.on = null; R.me.W = null; R.me.req = null; R.me.focus = null; R.me.repair = null;
-    if(R.anchor) R.anchor.visible = false; R.hud && R.hud.show(false); R.touch && R.touch.show(false); R.aboard(false);
+    if(R.anchor) R.anchor.visible = false; R.hud && R.hud.show(false); R.touch && R.touch.show(false); R.aboard(false); R.stowBtn(false); R.me.stowHere = false;
     if(R.M && R.me.wasOwn){ R.M.ck = null; } R.me.wasOwn = false;
     R.showPlayer(true);
     if(P){ P.__czLock = false; P.vy = 0; if(out && P.pos){ P.pos.x = out[0]; P.pos.z = out[2]; P.pos.y = R.ground(out[0], out[2]) + 0.2; } }
@@ -316,7 +323,7 @@ export function create(api, env = {}){
     const P = K.parse(text);
     if(!own){ const r = { who: "TETSUGAMI", text: "Only the owner's crew can give me orders. Ask " + ((R.remotes.get(R.me.on) || {}).name || "the owner") + ".", ok: false }; hud && hud.say(r.who, r.text); return r; }
     const pp = api.player && api.player.pos;
-    const r = K.exec(own, P.intent, P.arg, { W: R.W, ownerPos: R.me.where === "in" ? null : pp ? [pp.x, pp.y, pp.z] : null, site: [SITE.x, SITE.z], leave: () => R.leave("You step out through the heel hatch.") });
+    const r = K.exec(own, P.intent, P.arg, { W: R.W, ownerPos: R.me.where === "in" ? null : pp ? [pp.x, pp.y, pp.z] : null, site: [SITE.x, SITE.z], leave: () => R.leave("You step out through the heel hatch."), stow: () => R.stowCmd() });
     if(r && r.text) hud && hud.say(r.who, r.text);
     if(r && r.ok) R.snd.beep();
     R.lastCmd = { text, intent: P.intent, reply: r };
@@ -331,6 +338,8 @@ export function create(api, env = {}){
     if(!R.hud && typeof document !== "undefined"){ R.hud = new U.HUD(); R.touch = new U.Touch(); }
     if(R.save.deployed || R.seq) R.ensureMech();
     const P = api.player, pp = P && P.pos;
+    if(R.M && R.save.deployed && !R.seq && Math.hypot(R.M.x - SITE.x, R.M.z - SITE.z) > ST.PAD.hd && !R.save.back){ R.save.back = true; R.persist(); }   // up58: it has been out (and may come back to be stowed)
+    if(!R.save.deployed && !R.seq && R.save.unlocked) R.stowedCare(dt);
     // multiplayer: keep syncing while a Colossus matters here
     R.net(dt);
     // the pilot's chakra powers your own frame while you are aboard (read fresh every frame: the game's own regen flows in)
@@ -343,7 +352,7 @@ export function create(api, env = {}){
     R.stepHatch(dt);
     if(R.me.where === "in"){
       const t = (R.touch && R.touch.take()) || { pressed: {}, held: {} };
-      const inp = { move: { ...m.move }, look: { ...m.look }, pressed: { ...(m.pressed || {}), ...t.pressed }, held: { ...(m.held || {}), ...t.held } };
+      const inp = { move: { ...m.move }, look: { ...m.look }, pressed: { ...(m.pressed || {}), ...t.pressed }, held: { ...(m.held || {}), ...t.held }, dt };
       // the game must not act on this input (no attacks / movement of the hidden body)
       m.move = { x: 0, y: 0 }; m.pressed = {}; m.held = {}; m.look = { x: 0, y: 0 }; m.zoom = 0;
       R.inside(dt, inp, m.sens || 1);
@@ -397,13 +406,19 @@ export function create(api, env = {}){
     // terminal
     const tw = R.termWorld(), dT = Math.hypot(pp.x - tw[0], pp.z - tw[2]);
     if(dT < 5){
+      const dM = R.M ? Math.hypot(R.M.x - SITE.x, R.M.z - SITE.z) : 1e9, stowing = !!(R.seq && R.seq.kind === "stow"), onLift = !!(R.save.deployed && !R.seq && R.M && dM <= STOW.r);
+      const stowWhy = onLift ? R.stowBlock() : "", canStow = onLift && R.save.back;
       if(!R.save.unlocked) prompt = `Ancient seal · ${R.save.seals.length}/4 iron seals awakened. Seek the stones around this valley.`;
+      else if(stowing) prompt = "Hangar terminal · stowing the Colossus…";
       else if(!R.save.deployed && !R.seq) prompt = "E · Wake the Colossus (open the hangar)";
-      else if(R.save.deployed && R.M && Math.hypot(R.M.x - SITE.x, R.M.z - SITE.z) > 30) prompt = "E · Recall the Colossus to the hangar (safe reset)";
+      else if(canStow) prompt = stowWhy ? "Hangar terminal · can't stow: " + stowWhy : "E · Stow the Colossus (lower it into the hangar)";
+      else if(R.save.deployed && R.M && dM > 30) prompt = "E · Recall the Colossus to the hangar (safe reset)";
+      else if(R.save.deployed && R.M && !R.seq && !onLift) prompt = "Hangar terminal · walk the Colossus onto the lift to stow it";
       else prompt = "Hangar terminal · the Colossus stands ready";
       if(pressed.interact && R.save.unlocked){ delete m.pressed.interact;
         if(!R.save.deployed && !R.seq) R.deploy();
-        else if(R.M && Math.hypot(R.M.x - SITE.x, R.M.z - SITE.z) > 30){ const why = C.safeReset(R.M, [SITE.x, SITE.z, SITE.yaw + Math.PI]); toast(why || "Colossus recalled to the hangar."); } }
+        else if(canStow){ const why = R.stow("terminal"); if(why) toast("Can't stow: " + why); }
+        else if(R.M && !R.seq && dM > 30){ const why = C.safeReset(R.M, [SITE.x, SITE.z, SITE.yaw + Math.PI]); toast(why || "Colossus recalled to the hangar."); } }
     }
     // own mech: hatch + keep the player out of its feet
     const mechs = [];
@@ -427,7 +442,7 @@ export function create(api, env = {}){
 
   /* ---------------------------------------------------------------- deployment sequence (hangar doors, lift) */
   R.deploy = () => {
-    R.ensureMech(); const M = R.M;
+    R.ensureMech(); const M = R.M; R.save.back = false;
     M.x = SITE.x; M.z = SITE.z; M.yaw = SITE.yaw + Math.PI; M.state = "dormant"; M.lift = -80; M.y = R.pad;
     R.X.root.visible = true; R.seq = { t: 0, len: SEQ.len, door: 0, cine: true, log: [] }; R.snd.alarm(); toast("HANGAR OPENING", 3000);
     // nobody stands on the hatch while it opens: step them back to the terminal
@@ -446,6 +461,7 @@ export function create(api, env = {}){
     H.pitLightMat && H.pitLightMat.color.setHex(h.open > 0.05 ? 0xffd890 : 0x222222);
   };
   R.stepSeq = (dt) => {
+    if(R.seq.kind === "stow") return R.stepStow(dt);
     const S = R.seq, M = R.M, H = R.H, h = R.hatch; S.t += dt;
     const sm = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
     h.unlock = Math.min(1, S.t / SEQ.unlock);
@@ -468,6 +484,8 @@ export function create(api, env = {}){
   /* after the launch: once the Colossus walks off the lift, the platform sinks and the doors close behind it */
   R.stepHatch = (dt) => {
     if(R.seq || !R.H) return; const h = R.hatch, M = R.M;
+    for(const [, o] of R.remotes) if(o.sw && o.P && Math.hypot(o.P.x - SITE.x, o.P.z - SITE.z) < 30){   // up58: another player's Colossus going down our lift
+      h.open = Math.min(1, h.open + dt / 1.5); h.plat = Math.max(0, Math.min(1, 1 + (o.lf || 0) / 80)); h.closing = 0; R.applyHatch(); return; }
     const away = !M || !R.save.deployed || Math.hypot(M.x - SITE.x, M.z - SITE.z) > ST.PAD.hd - 4;
     if(away && (h.open > 0 || h.plat > 0)){
       if(!h.closing){ h.closing = 1; R.snd.hydraulic(); R.snd.alarm(); }
@@ -483,13 +501,141 @@ export function create(api, env = {}){
     const S = R.seq, P = api.player && api.player.pos; if(!S || !S.cine || !P || R.me.where === "in" || !R.H) return false;
     if(Math.hypot(P.x - SITE.x, P.z - SITE.z) > 320) return false;
     const c = Math.cos(SITE.yaw), s = Math.sin(SITE.yaw), W = (u, y, v) => [SITE.x + u * c + v * s, y, SITE.z - u * s + v * c];
-    const k = Math.max(0, Math.min(1, (S.t - SEQ.open) / SEQ.rise)), top = R.pad;
+    const k = S.kind === "stow" ? Math.max(0, Math.min(1, 1 + R.M.lift / 80)) : Math.max(0, Math.min(1, (S.t - SEQ.open) / SEQ.rise)), top = R.pad;
     const pos = W(10 * k, top + 34 - 6 * k, ST.PAD.hd + 46 + 20 * k), look = W(0, top + Math.max(0, 40 + R.M.lift) * (k > 0 ? 1 : 0), -4 * (1 - k));
     const prev = R.camS || pos.concat(look), a = 0.12;
     const cur = prev.map((v, i) => v + ((pos.concat(look))[i] - v) * a); R.camS = cur;
     cam.position.set(cur[0], cur[1], cur[2]); cam.lookAt(cur[3], cur[4], cur[5]);
     api.state && (api.state.camOv = [[cur[0], cur[1], cur[2]], [cur[3], cur[4], cur[5]]]);
     return true;
+  };
+
+  /* ---------------------------------------------------------------- up58: stowing (put the Colossus back down its lift) */
+  R.isTouch = () => { try{ return !!(typeof window !== "undefined" && window.SL && window.SL.isTouch) || !!env.touch; }catch(e){ return !!env.touch; } };
+  R.padDist = () => R.M ? Math.hypot(R.M.x - SITE.x, R.M.z - SITE.z) : 1e9;
+  R.padWorld = (u, v) => { const c = Math.cos(SITE.yaw), s = Math.sin(SITE.yaw); return [SITE.x + u * c + v * s, SITE.z - u * s + v * c]; };
+  /* why the Colossus can't be stowed right now ("" = it can) */
+  R.stowBlock = () => {
+    const M = R.M; if(!M || !R.save || !R.save.deployed || R.seq) return "the Colossus isn't out";
+    const d = R.padDist(); if(d > STOW.r) return "walk it onto the hangar lift first (" + Math.round(d) + " m out)";
+    if(R.pad != null && Math.abs(M.y - R.pad) > STOW.level) return "it isn't standing level on the lift";
+    if(M.state === "fallen" || M.state === "recover") return "stand the frame up first";
+    if(M.hopY > 0.5 || M.dodge) return "land first";
+    for(const s of ["L", "R"]) if(M.arms[s].state !== "docked") return "dock both arms first (recall them, or retrieve a downed arm)";
+    if(M.recentDmg > 5 || M.atk || M.beam || (M.slam && !M.slam.done)) return "it's in combat";
+    let n = 0; try{ for(const f of R.W.foes()){ if(f && f.pos && Math.hypot(f.pos.x - M.x, f.pos.z - M.z) < STOW.foeR) n++; } }catch(e){}
+    if(n) return n + " hostile" + (n > 1 ? "s" : "") + " within " + STOW.foeR + " m";
+    return "";
+  };
+  /* someone stepping off: on the pad deck beside the pit, by the terminal path, never in the hole or the trees */
+  R.toSpot = (P) => { P = P || api.player; const pp = P && P.pos; if(!pp) return null; const w = R.padWorld(STOW_SPOT[0], STOW_SPOT[1]);
+    pp.x = w[0]; pp.z = w[1]; pp.y = R.ground(w[0], w[1]) + 0.2; if("vy" in P) P.vy = 0; return w; };
+  /* start it: everyone off, the save says stowed from now on (a reload mid-way lands in the hangar), then the timeline */
+  R.stow = (src) => {
+    const why = R.stowBlock(); if(why) return why;
+    const M = R.M;
+    if(R.me.where === "in") R.leave(R.me.on === "own" ? "You climb down and step off beside the hangar lift." : "");
+    R.toSpot();
+    for(const id of L.ST_IDS){ const w = M.st[id].who; if(w && w.k === "pl") C.leaveStation(M, w.id); }   // other players' seats freed (their side steps off on the flag)
+    M.auto = null; M.order = "hold"; M._orderLock = true; M.drive = { mx: 0, my: 0, run: false }; M.target = null; M.guard = false; M.vel = 0; M.turnV = 0;
+    Object.assign(R.save, C.saveData(M), { deployed: false });
+    const h = R.hatch; h.closing = 0;
+    R.seq = { kind: "stow", t: 0, len: STOW.len, door: 0, cine: true, log: [], from: [M.x, M.z, M.yaw], open0: h.open || 0, plat0: h.plat || 0, src: src || "" };
+    R.me.stowArm = 0; R.stowBtn(false);
+    R.snd.alarm(); toast("HANGAR LIFT · STOWING THE TETSUGAMI", 3000);
+    R.persist();
+    return "";
+  };
+  /* the command bar's "stow": only from the cockpit seats; away from the lift it sends the autopilot home first */
+  R.stowCmd = () => {
+    const W = R.me.W; if(!W || W.mode !== "seat" || (W.seat !== "pilot" && W.seat !== "commander")) return "take the pilot's or commander's seat first";
+    if(R.save.deployed && !R.seq && R.padDist() > STOW.r) return "far";
+    return R.stow("command");
+  };
+  /* in the cockpit (pilot / commander seat) once the frame has been out and come back onto the lift: E arms, E again stows
+     (one press right after the "go to hangar" autopilot docks), U stands up; on a touch screen the STOW button does it */
+  R.cockpitStow = (st, M, inp) => {
+    const me = R.me, pr = inp.pressed || {}, dt = inp.dt || 1 / 60;
+    me.stowArm = Math.max(0, (me.stowArm || 0) - dt);
+    const tap = !!me.stowTap; me.stowTap = false;
+    const here = !!(M && (st === "pilot" || st === "commander") && R.save.back && R.save.deployed && !R.seq && R.padDist() <= STOW.r);
+    me.stowHere = here; if(!here){ me.stowArm = 0; me.stowWhy = ""; return ""; }
+    me.stowWhy = R.stowBlock();
+    if(me.stowWhy){ me.stowArm = 0; if(tap){ R.hud && R.hud.say("TETSUGAMI", "Can't stow: " + me.stowWhy + "."); toast("Can't stow: " + me.stowWhy); } return ""; }
+    if(pr.formDown) return "stand";
+    const ask = tap || (pr.interact && !R.isTouch() && me.holdE < 0.3);
+    if(!ask) return "";
+    if(me.stowArm > 0){ const why = R.stow("cockpit"); if(why){ toast("Can't stow: " + why); return "held"; } return "stowed"; }
+    me.stowArm = STOW.arm; R.snd.beep(); R.hud && R.hud.say("TETSUGAMI", "Stow in the hangar? Press E again to confirm.");
+    return "held";
+  };
+  /* the touch STOW button (its own element, shown only in the cockpit on the lift) */
+  R.stowBtn = (on, armed) => {
+    if(!on && !R.sbtn) return;
+    try{
+      if(on && !R.sbtn && typeof document !== "undefined" && document.createElement && document.body){
+        const b = document.createElement("button"); b.id = "czStowBtn";
+        b.style.cssText = "position:fixed;left:50%;bottom:34%;transform:translateX(-50%);z-index:60;padding:12px 22px;font:bold 16px system-ui,sans-serif;color:#04110f;background:#2ee8c8;border:0;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.5);touch-action:none";
+        const dn = e => { try{ e.preventDefault && e.preventDefault(); e.stopPropagation && e.stopPropagation(); }catch(err){} R.me.stowTap = true; };
+        b.addEventListener && b.addEventListener("pointerdown", dn); (document.body.appendChild || document.body.append).call(document.body, b); R.sbtn = b;
+      }
+      if(R.sbtn){ R.sbtn.style.display = on && !R.domGated ? "" : "none"; const t = armed ? "TAP AGAIN · STOW" : "📦 STOW"; if(R.sbtn.textContent !== t) R.sbtn.textContent = t; }
+    }catch(e){}
+  };
+  /* the timeline */
+  R.stepStow = (dt) => {
+    const S = R.seq, M = R.M, H = R.H, h = R.hatch; S.t += dt;
+    const sm = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+    // line up on the lift (centre, facing the way it came out) and kneel
+    const a = sm(S.t / STOW.align), f = S.from, ty = SITE.yaw + Math.PI;
+    M.x = f[0] + (SITE.x - f[0]) * a; M.z = f[1] + (SITE.z - f[1]) * a; M.yaw = f[2] + wrap(ty - f[2]) * a; M.y = R.pad;
+    M.vel = 0; M.turnV = 0; M.drive = { mx: 0, my: 0, run: false }; M.auto = null; M.dodge = null; M.hopY = 0; M.hopV = 0; M.guard = false;
+    if(S.t > STOW.align * 0.5 && M.state !== "kneel" && M.state !== "dormant"){ M.state = "kneel"; M.stateT = 0; }
+    // the hatch: unlock, doors apart (the lift is up under them), the lift sinks with the frame, doors close
+    h.unlock = Math.max(0, Math.min(1, (S.t - (STOW.align - 1)) / 1));
+    const wasOpen = h.open;
+    h.open = S.t < STOW.down ? Math.max(S.open0, sm((S.t - STOW.align) / STOW.doors)) : 1 - sm((S.t - STOW.down) / STOW.close); S.door = h.open;
+    const e = sm((S.t - STOW.open) / STOW.lower);
+    M.lift = -80 * e;
+    h.plat = S.t < STOW.open ? (S.t >= STOW.align || S.open0 > 0 ? Math.max(S.plat0, S.open0 > 0 ? a : 1) : S.plat0) : 1 - e;
+    if(!S.s1 && S.t >= STOW.align){ S.s1 = 1; R.snd.hydraulic(); R.snd.tone("sawtooth", 46, 38, STOW.doors, 0.06); }
+    if(!S.s2 && S.t >= STOW.open){ S.s2 = 1; R.snd.tone("sawtooth", 60, 30, STOW.lower, 0.05); R.snd.hydraulic(); }
+    if(!S.s3 && S.t >= STOW.down){ S.s3 = 1; R.snd.hydraulic(); }
+    S.log.push([S.t, h.open, M.lift, h.plat]); if(S.log.length > 2000) S.log.shift();
+    if(H) for(const l of H.lights) l.material.color.setHex(Math.sin(S.t * 8) > 0 ? 0xff2a2a : 0x551111);
+    if(Math.floor(S.t * 2) !== Math.floor((S.t - dt) * 2) && S.t < STOW.down) R.snd.alarm();
+    if(R.fx && H){
+      const c = Math.cos(SITE.yaw), s = Math.sin(SITE.yaw);
+      if(h.open > 0 && h.open < 1 && h.open !== wasOpen && Math.random() < dt * 30){ const u = (Math.random() < 0.5 ? -1 : 1) * (h.open * (H.pw + 1)), v = (Math.random() - 0.5) * H.pd * 2; R.fx.smoke(SITE.x + u * c + v * s, R.pad + 0.6, SITE.z - u * s + v * c, 2); }
+      if(S.t > STOW.open && S.t < STOW.down && Math.random() < dt * 10) R.fx.smoke(SITE.x + (Math.random() - 0.5) * 50, R.pad, SITE.z + (Math.random() - 0.5) * 40, 2);
+    }
+    // nobody stands over the open pit: out to the nearest rim
+    const P = api.player, pp = P && P.pos;
+    if(pp && R.me.where !== "in" && H && h.open > 0.02 && R.inPit(pp.x, pp.z, 1.5)){
+      const c = Math.cos(SITE.yaw), s = Math.sin(SITE.yaw), lx = pp.x - SITE.x, lz = pp.z - SITE.z; let u = lx * c - lz * s, v = lx * s + lz * c;
+      if(H.pw - Math.abs(u) < H.pd - Math.abs(v)) u = (u < 0 ? -1 : 1) * (H.pw + 3); else v = (v < 0 ? -1 : 1) * (H.pd + 3);
+      const w = R.padWorld(u, v); pp.x = w[0]; pp.z = w[1]; pp.y = R.ground(w[0], w[1]) + 0.1; R.pitPush = (R.pitPush || 0) + 1; }
+    if(S.t >= S.len) R.finishStow();
+    R.applyHatch();
+  };
+  R.finishStow = () => {
+    const M = R.M, h = R.hatch; R.seq = null;
+    Object.assign(M, { x: SITE.x, z: SITE.z, yaw: SITE.yaw + Math.PI, y: R.pad, lift: -80, state: "dormant", stateT: 0, reactorOn: false, boot: null, vel: 0, turnV: 0, atk: null, beam: null, slam: null,
+      heat: 0, overheatT: 0, odT: 0, vulnT: 0, shieldT: 0, guard: false, auto: null, ck: null, drive: { mx: 0, my: 0, run: false } });
+    h.open = 0; h.plat = 0; h.unlock = 0; h.closing = 0;
+    if(typeof R.sys.cargo === "number") R.sys.cargo = 6;   // the cargo bay restocks at the hangar
+    Object.assign(R.save, C.saveData(M), { deployed: false, back: false }); R.persist();
+    if(R.X) R.X.root.visible = false;
+    if(R.H) for(const l of R.H.lights) l.material.color.setHex(0x22aa55);
+    api.state && (api.state.camOv = null); R.camS = null; R.snd.door();
+    toast("The TETSUGAMI is stowed. Wake it again at the hangar terminal.", 5000);
+  };
+  /* stowed: the hangar crews patch it up (full strength in about 5 minutes of play) and restock its cargo */
+  R.stowedCare = (dt) => {
+    const hp = R.save.hp; if(!hp) return; let ch = false;
+    for(const s of C.SEC){ const v = Number.isFinite(hp[s]) ? hp[s] : 1; if(v < 1){ hp[s] = Math.min(1, v + dt / 300); ch = true; if(R.M) R.M.hp[s] = Math.max(R.M.hp[s], hp[s] * C.SEC_MAX[s]); } }
+    if(typeof R.sys.cargo === "number" && R.sys.cargo < 6) R.sys.cargo = 6;
+    if(ch && (R.careT = (R.careT || 0) - dt) <= 0){ R.careT = 20; R.persist(); }
   };
 
   /* ---------------------------------------------------------------- inside */
@@ -637,7 +783,9 @@ export function create(api, env = {}){
     const me = R.me, W = me.W, st = W.seat, pr = inp.pressed, hd = inp.held, pid = myId();
     // look around a little (more in the outside view)
     me.yaw = Math.max(-1.4, Math.min(1.4, me.yaw - inp.look.x * 0.0035 * sens)); me.pitch = Math.max(-0.9, Math.min(0.7, me.pitch - inp.look.y * 0.003 * sens));
-    if(pr.interact && me.holdE < 0.3){ // stand up
+    const sw = R.cockpitStow(st, M, inp);   // up58: back on the hangar lift: E (twice) stows, U stands
+    if(sw === "stowed" || sw === "held") return;
+    if((pr.interact && me.holdE < 0.3) || sw === "stand"){ // stand up
       if(M){ C.leaveStation(M, pid); if(M.arms.L.ctrl === pid) M.arms.L.ctrl = ""; if(M.arms.R.ctrl === pid) M.arms.R.ctrl = ""; }
       L.stand(W); me.focus = null; me.yaw = W.yaw; me.pitch = -0.1; R.snd.beep(); return;
     }
@@ -686,7 +834,9 @@ export function create(api, env = {}){
         case "abil": if(e.id === "cannon") R.snd.charge(); if(e.id === "rocket" || e.id === "launch") R.snd.launch(); if(e.id === "shield" || e.id === "overdrive") R.snd.announce(); R.hud && R.hud.say("TETSUGAMI", C.ABIL[e.id].name); break;
         case "deny": break;
         case "alert": if(e.lvl >= 2) R.snd.alarm(); break;
-        case "say": R.hud && R.hud.say(e.who, e.text); R.bubbles.set(e.who, { text: e.text, t: R.t }); break;
+        case "say": { let tx = e.text; if(tx === "Docked at the hangar."){ const why = R.stowBlock(); tx = why ? "Docked at the hangar. Can't stow yet: " + why + "." : R.isTouch() ? "Docked. Tap STOW to stow it." : "Docked. Press E to stow it."; }
+          R.hud && R.hud.say(e.who, tx); R.bubbles.set(e.who, { text: tx, t: R.t }); break; }
+        case "arrive": if(e.why === "hangar"){ R.save.back = true; R.me.stowArm = 8; } break;
         case "chat": R.bubbles.set(e.who, { text: e.text, t: R.t }); break;   // up52: crew chatter, a bubble only (no log line)
         case "boot": R.snd.announce(); break;
         case "online": R.snd.announce(); R.hud && R.hud.say("TETSUGAMI", "All systems online. Crew, to your stations."); break;
@@ -857,6 +1007,9 @@ export function create(api, env = {}){
     if(me.repair) prompt = "Repairing… " + me.repair.t.toFixed(1) + " s";
     if(R.sys.job) prompt = R.sys.job.name + "… " + Math.max(0, R.sys.job.len - R.sys.job.t).toFixed(1) + " s";
     if(me.req) prompt = "Requesting station…";
+    const tch = R.isTouch();
+    if(st && me.stowHere){ prompt = me.stowWhy ? "Hangar lift · can't stow: " + me.stowWhy : me.stowArm > 0 ? (tch ? "Tap STOW again to put the TETSUGAMI in the hangar" : "Press E again to stow the TETSUGAMI · U · stand up") : (tch ? "STOW · put it back in the hangar" : "E · Stow in hangar · U · stand up"); }
+    R.stowBtn(!!(st && me.stowHere && tch && !me.stowWhy), me.stowArm > 0);
     const sec = room ? room.sec : "head", hv = M ? C.ratio(M, sec) : S ? S.h[sec] : 1;
     const V = { ck: M ? C.chakraState(M) : null, mode: st ? "seat" : W.mode, station: st, focus: me.focus, M, S, roomName: room ? room.name : "", sign: signFor(W.room), prompt, view: me.view,
       boot: M ? C.bootLines(M) : null, red: hv < 0.25 || (M && M.alerts.some(a => a.lvl >= 3)), static: M && C.ratio(M, "head") < 0.3 && st ? (0.3 - C.ratio(M, "head")) * 2.5 : 0,
@@ -878,7 +1031,9 @@ export function create(api, env = {}){
   R.mp = () => { try{ const mp = env.mp ? env.mp() : window.SL && window.SL.game && window.SL.game.mp; return mp && mp.real ? mp.real : mp && mp.remotes ? mp : null; }catch(e){ return null; } };
   R.vx = (s) => {
     if(!enabled() || !api.state || !api.state.active && !env.forceNet) return;
-    if(R.M && R.save && R.save.deployed){ R.M.owner !== myId() && R.rekey(); s.cz = C.encode(R.M); }
+    const stowing = !!(R.seq && R.seq.kind === "stow");
+    if(R.M && R.save && (R.save.deployed || stowing)){ R.M.owner !== myId() && R.rekey(); s.cz = C.encode(R.M);
+      if(stowing){ s.cz.sw = 1; s.cz.lf = Math.round(R.M.lift * 10) / 10; s.cz.p[1] = Math.round((s.cz.p[1] + R.M.lift) * 10) / 10; } }
     if(R.me.where === "in" && R.me.on && R.me.on !== "own" && R.me.W){ const W = R.me.W, d = R.me.drive || { mx: 0, my: 0, run: false, up: 0 };
       s.cr = C.encodeCrew({ m: R.me.on, st: W.mode === "seat" ? W.seat : (R.me.req || ""), w: [W.p[0], W.p[1], W.p[2], W.yaw || 0], rm: W.room, d: W.mode === "seat" ? d : null, q: R.me.q, call: R.me.call }); }
   };
@@ -893,10 +1048,11 @@ export function create(api, env = {}){
     for(const [id, r] of mp.remotes || []){
       const cz = r.vx && r.vx.cz; const S = cz && C.decode(cz); if(!S) continue; seen.add(id);
       let o = R.remotes.get(id); if(!o){ o = { id, S, P: { x: S.x, y: S.y, z: S.z, yaw: S.yaw }, X: null, I: L.makeInterior(), name: r.s && r.s.name || "Player", at: R.t }; R.remotes.set(id, o); }
-      o.S = S; o.at = R.t; o.name = r.s && r.s.name || o.name;
+      o.S = S; o.at = R.t; o.name = r.s && r.s.name || o.name; o.sw = !!cz.sw; o.lf = Number.isFinite(+cz.lf) ? +cz.lf : 0;
+      if(o.sw && R.me.where === "in" && R.me.on === id){ R.leave("The owner is stowing the Colossus · you step off beside the hangar lift."); R.toSpot(); }   // up58: visitors off
     }
     for(const [id, o] of R.remotes){
-      if(!seen.has(id) && R.t - o.at > 5){ if(o.X){ api.scene.remove(o.X.root); for(const s of ["L", "R"]) api.scene.remove(o.X.rigs[s].rig); } R.remotes.delete(id); if(R.me.on === id) R.leave("Lost the link to that Colossus."); continue; }
+      if(!seen.has(id) && (R.t - o.at > 5 || (o.sw && o.lf <= -60))){ if(o.X){ api.scene.remove(o.X.root); for(const s of ["L", "R"]) api.scene.remove(o.X.rigs[s].rig); } R.remotes.delete(id); if(R.me.on === id) R.leave("Lost the link to that Colossus."); continue; }
       // follow smoothly
       const S = o.S, k = Math.min(1, dt * 6); o.P.x += (S.x - o.P.x) * k; o.P.y += (S.y - o.P.y) * k; o.P.z += (S.z - o.P.z) * k; o.P.yaw += Math.atan2(Math.sin(S.yaw - o.P.yaw), Math.cos(S.yaw - o.P.yaw)) * k;
       // a local mirror of its interior (lifts follow the owner, doors open for us)
@@ -957,6 +1113,7 @@ export function create(api, env = {}){
     try{ R.touch && R.touch.show(false); }catch(e){}
     try{ if(R.cmd) R.cmd.show(false); }catch(e){}
     try{ R.map && R.map.hide(); }catch(e){}
+    try{ R.sbtn && (R.sbtn.style.display = "none"); }catch(e){}
     try{ const m = typeof document !== "undefined" && document.getElementById("czMsg"); if(m) m.style.opacity = "0"; }catch(e){}
     try{ ST.aboard(false, env.doc || null); }catch(e){}
   };
@@ -992,6 +1149,8 @@ export function create(api, env = {}){
   R.acts = () => {
     const out = [];
     if(R.M && R.save && R.save.deployed) out.push(["🛠 Safe reset", () => { const why = C.safeReset(R.M, R.me.where === "in" ? null : [SITE.x, SITE.z, SITE.yaw + Math.PI]); if(R.me.where === "in" && R.me.W){ L.rescue(R.me.W, R.M.I); if(R.me.W.mode !== "seat"){ R.me.W = L.makeWalker(R.me.W.room); } } toast(why || "Colossus reset: arms docked, systems restored, everyone safe."); }]);
+    if(R.M && R.save && R.save.deployed && !R.seq && Math.hypot(R.M.x - SITE.x, R.M.z - SITE.z) <= STOW.r && (R.me.where !== "in" || (R.me.on === "own" && R.me.W && R.me.W.mode === "seat" && (R.me.W.seat === "pilot" || R.me.W.seat === "commander"))))
+      out.push(["📦 Stow in hangar", () => { const why = R.stow("panel"); if(why) toast("Can't stow: " + why); }]);   // up58
     if(R.me.where === "in") out.push(["🚪 Leave the Colossus", () => R.leave("You step outside.")]);
     return out;
   };
@@ -1016,6 +1175,7 @@ export function create(api, env = {}){
     try{ R.fx && R.fx.dispose(); }catch(e){} try{ R.hud && R.hud.root && R.hud.root.remove(); R.touch && R.touch.remove(); U.help(false); }catch(e){} R.snd.stopHum();
     try{ ST.aboard(false, env.doc || null); R.cmd && R.cmd.remove(); R.cmd = null; R.map && R.map.remove(); R.map = null; if(typeof window !== "undefined" && window.__czWatch){ window.clearInterval && window.clearInterval(window.__czWatch); window.__czWatch = null; } if(R.onKey && typeof window !== "undefined"){ window.removeEventListener("keydown", R.onKey, true); window.removeEventListener("keyup", R.onKey, true); } }catch(e){}
     try{ ST.removeFloors(R.TER, R.F); }catch(e){} R.restoreFog();
+    try{ R.sbtn && R.sbtn.remove && R.sbtn.remove(); R.sbtn = null; }catch(e){}
   };
   return R;
 }
