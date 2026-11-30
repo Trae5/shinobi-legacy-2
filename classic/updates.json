@@ -1,6 +1,16 @@
 {
-  "version": "v1.170.1",
+  "version": "v1.170.2",
   "entries": [
+    {
+      "v": "v1.170.2",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Village art upgrade: Leaf, Mist, Cloud, Stone and Sand each have their own colours, roofs and trim now.",
+        "New street props in the villages: benches, lanterns, awnings, trees, crates and more.",
+        "The classic hub has the new village colours too.",
+        "Village layouts, paths and buildings are in the same places as before."
+      ]
+    },
     {
       "v": "v1.170.1",
       "date": "Nov 30, 2026",
