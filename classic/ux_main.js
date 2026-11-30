@@ -14,6 +14,7 @@ import * as M from "./ux_models.js?v=up99";
 import * as X99 from "./ux99.js?v=up99c";
 import * as X99C from "./ux99c.js?v=up99c";
 import * as X107 from "./ux107.js?v=up107";
+import * as X109 from "./ux109.js?v=up109";
 import * as FIT from "./ux_fit.js?v=up99c";
 import { SWORDS, ITEMS as UX_ITEMS } from "./ux_items.js?v=up75";
 
@@ -27,6 +28,7 @@ const save = () => { try { W.SL && W.SL.saveNow ? W.SL.saveNow(false) : W.__SL2s
 
 /* ================================================================ character decoration */
 const CR_MASK = new Set(Object.keys(M.MASKS)), CR_CLOAK = new Set(Object.keys(M.CLOAKS)), CR_HAIR = new Set(Object.keys(M.HAIR)), CR_ACC = new Set(Object.keys(M.ACC));
+X109.creatorInit(M, CR_MASK, CR_HAIR);   // up109: creator hairstyles + masks
 function swayTick(model, dt, st) {
   const u = model.root && model.root.userData, L = u && u.uxSway; if (!L || !L.length) return;
   const sp = Math.min(1, ((st && st.speed) || 0) / 8), air = st && st.grounded === false ? 1 : 0; u.uxT = (u.uxT || 0) + Math.min(0.1, dt || 0.016); const t = u.uxT;
@@ -118,6 +120,7 @@ export function cosBuild(it, L, K) {
   const { model, H, app } = K, P = model.parts || {}, U = model.root.userData.ux75 || {}, d = U.d || M.dimsOf(app, model);
   const hide = (o) => { if (o && o.visible !== false) { o.visible = false; H.undo.push(() => { o.visible = true; }); } };
   const own = (objs) => H.undo.push(() => { for (const o of objs) o && o.parent && o.parent.remove(o); });
+  { const x = X109.cosBuild(it, L, K, { d, hide, own, U, wearHair, wearAcc, FIT, app }); if (x != null) return x; }   // up109 hair + accessories
   { const x = X107.cosBuild(it, L, K, { d, hide, own, U, wearCloak, wearAcc, FIT, app }); if (x != null) return x; }   // up107 boss gear
   { const x = X99C.cosBuild(it, L, K, { d, hide, own, U, wearCloak, wearAcc, FIT, app }); if (x != null) return x; }   // up99c
   { const x = X99.cosBuild(it, L, K, { d, hide, own, U, wearCloak: (m, l, dd, o) => FIT.tagCloak(m, wearCloak(m, l, dd, o)), wearAcc }); if (x != null) return x; }   // up99
@@ -226,6 +229,7 @@ export function makeAura(model, col, opts = {}) {
       waveM.opacity = Math.max(0, 0.9 * (1 - b / 0.7)); wave.scale.setScalar(0.5 + b * 7); if (b > 0.8) { H.burstT = -1; flashM.opacity = 0; waveM.opacity = 0; } }
   };
   H.dispose = () => { G.parent && G.parent.remove(G); for (const o of [...shells, grd, flash, wave]) { o.geometry.dispose && o.geometry.dispose(); o.material.map && o.material.map !== tex && o.material.map.dispose && o.material.map.dispose(); o.material.dispose && o.material.dispose(); } for (const s of sparks) s.material.dispose && s.material.dispose(); };
+  try { X109.auraPlus(H, { T, low, model, G }); } catch (e) {}   // up109: flame tongues, ground crack, second shockwave, eye glow
   return H;
 }
 export function toggle(force) {
@@ -290,6 +294,7 @@ let booted = false, last = 0;
 export function boot() {
   if (booted) return; booted = true;
   W.__ux75char = charHook; W.__ux75coat = coatHook; W.__ux83 = FIT; try { FIT.bootTransform(); } catch (x) {} W.__ux75 = { VERSION, CK, toggle, openPicker, setColour, colourOf, cosBuild, M };
+  try { X109.boot({ profile, save }); } catch (x) {}
   loadCat();
   if (W.addEventListener) W.addEventListener("keydown", onKey);
   const ecoT = () => { const E = W.SLEco; if (E && E.ECO && E.ECO.TYPE_NAME && !E.ECO.TYPE_NAME.sword) E.ECO.TYPE_NAME.sword = "Sword"; };

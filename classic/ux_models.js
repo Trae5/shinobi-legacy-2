@@ -275,6 +275,7 @@ export const HAIR = {
   locs: { name: "Warrior Locs" }, crest: { name: "Storm Crest" }, hime: { name: "Court Cut" },
 };
 export function buildHair(style, mat, d) {
+  { const X = globalThis.__ux109 && globalThis.__ux109.hair; if (X) { const r = X(style, mat, d); if (r) return r; } }   // up109
   if (!HAIR[style]) return null; const lo = lowK(), key = "hair|" + style + "|" + (d.blocky ? "b" : "c") + (d.fem ? "f" : "m") + lo;
   const H = { main: null, tail: null };
   H.main = piece(key, (b) => {
@@ -354,6 +355,7 @@ export function buildHeadband(L, d) {
 // local space of the kunai holder: blade points down (-y), grip up, ring pommel on top
 export const KUNAI = { classic: 1, crescent: 1, serpent: 1, splitfang: 1, bone: 1, leaf: 1 };
 export function buildKunai(L = {}) {
+  { const X = globalThis.__ux109 && globalThis.__ux109.kunai; if (X) { const r = X(L || {}); if (r) return r; } }   // up109
   const lo = lowK(), shp = L.shape || "classic", c1 = hexN(L.c1 != null ? L.c1 : 0xc9ccd4), c2 = hexN(L.c2 != null ? L.c2 : 0x2a2a30), gl = L.glow ? "g:" + hexN(L.c2 != null ? L.c2 : 0x88ccff).toString(16).padStart(6, "0") : null;
   const wrap = hexN(L.wrap != null ? L.wrap : (L.c2 != null && !L.glow ? L.c2 : 0x2c2a32)), metal = hexN(L.metal != null ? L.metal : 0x8c9098);
   const key = "kunai|" + shp + "|" + [c1, c2, wrap, metal, L.glow ? 1 : 0].join(".") + lo;

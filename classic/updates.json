@@ -1,6 +1,18 @@
 {
-  "version": "v1.171.0",
+  "version": "v1.172.0",
   "entries": [
+    {
+      "v": "v1.172.0",
+      "date": "Nov 30, 2026",
+      "items": [
+        "New swords: Reedwhisper, Ironbloom Wakizashi, Saltwind Tachi, Mistfang, Thunderspine, Frostvein Odachi, Dawnpetal and Abyssmark.",
+        "New kunai skins: Tidebite, Ashthorn, Glasswing, Emberhook, Stormspire and Voidfang. The kunai you throw now matches your equipped skin.",
+        "New masks in the shop: Duskveil, Lamellar Faceguard, Ashen Oni, Emberfox, Porcelain Mourner and Nightshroud. 2 free masks were added to the creator.",
+        "8 new accessories: earrings, pouch belt, scarf, bracers, hairpin, back knot, shoulder guard and chain.",
+        "8 new hairstyles: Thunder Spikes, High Tail, Twin Braids and Undercut Sweep are free in the creator. 4 more are in the shop.",
+        "Chakra Unleash upgrade: 10 new chakra colours (5 two-tone), plus flame tongues that grow with your chakra, a ground crack, a shockwave and glowing eyes."
+      ]
+    },
     {
       "v": "v1.171.0",
       "date": "Nov 30, 2026",

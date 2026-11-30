@@ -613,6 +613,7 @@ export function planMask(F, L, extraHair, lo) {
     const G = bandRings(K, na, rows), nR = G.length;
     const slit = (j, i) => shp === "wrap" && Math.abs(wrapA((j / na) * TAU - PI)) < 0.95 && Math.abs(G[i][j][1] - eyeY) < 0.034 && Math.abs(G[i + 1][j][1] - eyeY) < 0.05;
     const colAt = (i, j) => { const a = ((j + 0.5) / na) * TAU, back = Math.abs(wrapA(a)) < 0.07;
+      { const XL = globalThis.__ux109 && globalThis.__ux109.mask; if (XL) { const q = XL.lowerCol(L, G[i][j][1], a, i, nR, { eyeY, yb, ytF }); if (q != null) return q; } }   // up109
       if (shp === "ironjaw") { const y = G[i][j][1]; if (Math.abs(y - (eyeY - 0.16)) < 0.012 && Math.abs(wrapA(a - PI)) < 0.4 && (j % 2)) return c2; return back ? shade(c1, 0.7) : (Math.abs(wrapA(a - PI)) < 0.05 ? shade(c1, 1.15) : c1); }
       if (L.rogue && Math.abs(wrapA(a - PI) * 0.2 + (G[i][j][1] - ytF + 0.05) * 0.8) < 0.01) return 0x0c0c0e;
       return back ? shade(c1, 0.72) : (i % 2 ? c1 : shade(c1, 0.86)); };
@@ -625,13 +626,16 @@ export function planMask(F, L, extraHair, lo) {
     if (shp !== "ironjaw") { ell(b, c2, pk, [0.034, 0.028, 0.022], 6, 4); for (const s of [-1, 1]) tube(b, c2, [[pk[0] + s * 0.012, yk - 0.005, pk[2] - 0.01], [pk[0] + s * 0.035, yk - 0.08, pk[2] - 0.035], [pk[0] + s * 0.045, yk - (top != null ? 0.24 : 0.15), pk[2] - 0.045]], [0.016, 0.014, 0.007], 4, false, true, 0.5); }
     else { for (const s of [-1, 1]) for (const yy of [eyeY - 0.1, hb[1] + 0.03]) { const a = PI - s * 0.55, p = P3(a, outer(a, yy) + off + 0.008, yy); ell(b, c3, p, [0.014, 0.014, 0.012], 5, 3); }
       for (const s of [-1, 1]) { const a = PI / 2 * s + (s > 0 ? 0 : TAU), y = eyeY - 0.08, p = P3(a, outer(a, y) + off + 0.01, y); box(b, c2, p, [0.03, 0.05, 0.05]); } }
+    { const XL = globalThis.__ux109 && globalThis.__ux109.mask; if (XL) try { XL.lower(b, L, { P3, outer, off, ytF, ytB, yb, eyeY, top, hb }); } catch (e) { err(e); } }   // up109
     info.yTop = ytF; info.yTopBack = ytB; info.yBot = yb; info.off = off; info.top = top;
     return { b, info, K };
   }
   // ---- full-face shell over the front of the head
   const band = H.band, x0 = hb[0] + 0.006, x1 = hb[3] - 0.006, guard = shp === "guard", moth = shp === "moth";
   const y0 = moth ? eyeY - 0.075 : hb[1] + 0.006, y1 = band ? band.y0 - 0.006 : Math.min(hb[4] - 0.035, eyeY + 0.2), hw = (x1 - x0) / 2, xc = (x0 + x1) / 2, off = shp === "guardian" ? 0.016 : 0.012, th = shp === "guardian" ? 0.018 : 0.01;
-  const holeR = shp === "fox" ? [0.05, 0.022] : shp === "owl" ? [0.046, 0.038] : shp === "guardian" ? [0.046, 0.018] : [0.046, 0.024];
+  const XM = (globalThis.__ux109 && globalThis.__ux109.mask) || null;   // up109
+  const holeR = (XM && XM.hole(L)) || (shp === "fox" ? [0.05, 0.022] : shp === "owl" ? [0.046, 0.038] : shp === "guardian" ? [0.046, 0.018] : [0.046, 0.024]);
+  const MC = { xc, hw, eyeX, eyeY, y0, y1, shp, holeR };
   const sculpt = (x, y) => { const u = (x - xc) / hw; let s = (K.blocky ? 0.02 : 0.008) * (1 - u * u);
     if (guard) { s += 0.016 * Math.exp(-(((y - (eyeY + 0.052)) / 0.02) ** 2)) * (Math.abs(u) < 0.85 ? 1 : 0) * (1 - 0.4 * Math.abs(u)); // brow ridge
       s += 0.05 * Math.exp(-(((x - xc) / 0.068) ** 2)) * smooth(eyeY + 0.02, eyeY - 0.06, y) * (1 - 0.55 * smooth(eyeY - 0.12, y0, y)); // muzzle
@@ -639,6 +643,7 @@ export function planMask(F, L, extraHair, lo) {
     if (shp === "fox") s += 0.07 * Math.exp(-(((x - xc) / 0.06) ** 2)) * smooth(eyeY + 0.01, eyeY - 0.08, y) * (1 - 0.7 * smooth(eyeY - 0.16, y0, y));
     if (shp === "crow") s += 0.012 * Math.exp(-(((x - xc) / 0.08) ** 2));
     if (shp === "oni" || shp === "guardian") s += 0.014 * Math.exp(-(((y - (eyeY + 0.05)) / 0.025) ** 2));
+    if (XM) s += XM.sculpt(L, x, y, MC);
     return s; };
   const depR = (x, y) => dep(clamp(x, hb[0] + 0.004, hb[3] - 0.004), clamp(y, hb[1] + 0.004, hb[4] - 0.004));
   const depF = (x, y) => { let d = depR(x, y); if (isFinite(d)) return d; for (let k = 1; k <= 10; k++) { const t = k / 10; d = depR(lerp(x, xc, t), y); if (isFinite(d)) return d; d = depR(lerp(x, xc, t), lerp(y, eyeY, t)); if (isFinite(d)) return d; } d = depR(xc, eyeY); return isFinite(d) ? d : hb[5]; };
@@ -651,7 +656,7 @@ export function planMask(F, L, extraHair, lo) {
   for (let j = 0; j <= nu; j++) xs.push(lerp(x0, x1, j / nu)); for (let i = 0; i <= nv; i++) ys.push(lerp(y0, y1, i / nv));
   const keep = []; for (let i = 0; i < nv; i++) { keep.push([]); for (let j = 0; j < nu; j++) { const cx = (xs[j] + xs[j + 1]) / 2, cy = (ys[i] + ys[i + 1]) / 2; keep[i].push(isFinite(S0raw(cx, cy)) && !hole(cx, cy) && !(moth && cy > eyeY + 0.12 && Math.abs(cx - xc) < 0.03)); } }
   const isHole = (i, j) => i >= 0 && i < nv && j >= 0 && j < nu && hole((xs[j] + xs[j + 1]) / 2, (ys[i] + ys[i + 1]) / 2);
-  const base = (x, y) => { if (shp === "oni") { if (y < eyeY - 0.13 && y > eyeY - 0.17 && Math.abs(x - xc) < 0.12) return frac(x / 0.04) < 0.5 ? 0xf0ece0 : 0x1a0808; return c1; }
+  const base = (x, y) => { if (XM) { const q = XM.base(L, x, y, MC); if (q != null) return q; } if (shp === "oni") { if (y < eyeY - 0.13 && y > eyeY - 0.17 && Math.abs(x - xc) < 0.12) return frac(x / 0.04) < 0.5 ? 0xf0ece0 : 0x1a0808; return c1; }
     if (shp === "owl") return frac((y - (x - xc) * (x - xc) * 3) / 0.045) < 0.5 ? c1 : shade(c1, 0.82);
     if (shp === "crow") return frac(y / 0.06) < 0.5 ? c1 : shade(c1, 0.86);
     if (shp === "guardian") return frac((y + 0.3) / 0.07) < 0.15 ? shade(c1, 0.75) : c1;
@@ -705,6 +710,7 @@ export function planMask(F, L, extraHair, lo) {
   else if (shp === "guardian") { stroke(b, shade(c1, 0.5), Sl, crv(8, (t) => [xc + 0.06 + Math.sin(t * 9) * 0.015, lerp(y1 - 0.01, eyeY + 0.02, t)]), 0.006);
     for (const s of [-1, 1]) prism(b, c2, [[-0.075, 0], [0.075, 0], [0.04, 0.026], [-0.04, 0.026]], (x, y, z) => [xc + s * 0.1 + x, eyeY + holeR[1] + 0.008 + y, Sf(xc + s * 0.1, eyeY + 0.05) + z], 0, 0.02);
     const cg = "g:" + (c3 & 0xffffff).toString(16).padStart(6, "0"); for (const s of [-1, 1]) ell(b, cg, [xc + s * eyeX, eyeY, depF(xc + s * eyeX, eyeY) + 0.01], [0.028, 0.011, 0.004], 6, 3); }
+  if (XM) { MC.Sf = Sf; MC.S0 = S0; MC.depF = depF; try { XM.full(b, L, MC); } catch (e) { err(e); } }   // up109
   // a thin cord round the back of the head, from one side of the mask to the other
   const yc = clamp(eyeY + 0.035, y0 + 0.02, y1 - 0.02), aE = PI - Math.atan2(hw * 0.95, Math.max(0.05, Sf(xc + hw * 0.95, yc) - hc[2])) , pts = [];
   for (let k = 0; k <= 24; k++) { const a = lerp(aE, -aE, k / 24); pts.push(P3(a, outer(a, yc) + 0.007, yc)); }
