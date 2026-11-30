@@ -1,0 +1,120 @@
+{
+  "id": "ch0_redtails",
+  "era": "e0_origins",
+  "age": 0,
+  "title": "The Night of Red Tails",
+  "summary": "You are born in the Hidden Leaf on the night the Nine-Tails Fox breaks loose. {carrier} has to get you to the shelter under the cliffs.",
+  "req": { "origin": ["A"], "village": ["leaf"] },
+  "mood": { "night": true, "redsky": true, "beast": "@beast", "music": "tension" },
+  "spots": {
+    "home": { "from": "spawn", "d": [6, 12] },
+    "ward": { "from": "home", "d": [16, 24] },
+    "shelter": { "from": "ward", "d": [34, 46], "away": "home" },
+    "sat1": { "from": "ward", "toward": "shelter", "d": [9, 14], "ang": 32 },
+    "sat2": { "from": "ward", "toward": "shelter", "d": [20, 26], "ang": -30 },
+    "beast": { "from": "home", "d": [150, 170], "noClear": true, "away": "shelter" }
+  },
+  "beats": [
+    { "id": "open", "cine": "c_open" },
+    { "id": "ward", "dialogue": "d_ward" },
+    { "id": "shelter", "mission": "m0_shelter" },
+    { "id": "ember", "cine": "c_ember" },
+    { "id": "choice", "dialogue": "d_choice" },
+    { "id": "dawn", "dialogue": "d_dawn" }
+  ],
+  "onComplete": {
+    "timeline": { "id": "tl_born", "title": "Born on {n:red_night}", "text": "{player} came into the world in the Hidden Leaf while the {n:ninetails} burned the night red.", "kind": "birth", "age": 0 },
+    "memory": { "id": "mem_red_sky", "title": "A red sky", "text": "You don't remember it. Everyone who held you that night does, and they tell it differently every time.", "tone": "grave" }
+  },
+  "cinematics": {
+    "c_open": {
+      "music": "tension",
+      "shots": [
+        { "dur": 5, "fade": "in", "cam": { "at": "@home", "look": "@beast", "pitch": -0.32, "dist": 9, "orbit": 0.12 }, "fx": { "night": true }, "caption": { "text": "The Hidden Leaf. Autumn. The night you are born." } },
+        { "dur": 6, "cam": { "at": "@home", "look": "@beast", "pitch": -0.42, "dist": 6, "orbit": -0.08 }, "fx": { "redsky": true, "beast": true, "rage": 1, "shake": 0.25 }, "caption": { "text": "Beyond the walls, the {n:ninetails} tears free. Nine tails, and every one of them a storm." } },
+        { "dur": 5, "cam": { "at": "@ward", "pitch": -0.25, "dist": 7, "orbit": 0.2 }, "fx": { "embers": true }, "caption": { "text": "Bells. Shouting. Roof tiles rain into the street. The sky turns the colour of a forge." } },
+        { "dur": 5, "cam": { "at": "@ward", "pitch": -0.12, "dist": 4, "orbit": 0.05 }, "actors": [{ "id": "midwife", "at": "@ward" }], "caption": { "who": "Midwife Hisae", "text": "Breathing. Loud, too. Good. Of all the nights to arrive, little one, you picked this one." } },
+        { "dur": 4, "fade": "out", "cam": { "at": "@ward", "pitch": -0.1, "dist": 3.5 }, "actors": [{ "id": "midwife", "at": "@ward" }], "caption": { "text": "Tonight, you see the world through {carrier}'s eyes." } }
+      ]
+    },
+    "c_ember": {
+      "music": "tension",
+      "shots": [
+        { "dur": 6, "card": "seal", "caption": { "text": "Far off, a seal of blinding gold. {n:hokage4} stands between the beast and the village, and the whole night holds its breath." } },
+        { "dur": 6, "card": "ember", "caption": { "text": "The seal closes. A sealing that large never closes clean: one torn ember of the beast's chakra spins loose over the rooftops." } },
+        { "dur": 5, "fade": "out", "cam": { "at": "@shelter", "pitch": -0.3, "dist": 6, "orbit": 0.15 }, "fx": { "embers": true, "flash": "#ff9a3a" }, "caption": { "text": "It drifts down toward the shelter door. Toward you." } }
+      ]
+    }
+  },
+  "dialogues": {
+    "d_ward": {
+      "start": "a",
+      "nodes": {
+        "a": { "who": "Midwife Hisae", "portrait": "midwife", "text": "Here. Wrapped, warm, angry about it. That's the best kind.", "next": "b" },
+        "b": { "who": "{carrier}", "portrait": "carrier", "text": "The east road is burning. Where do we go?", "alt": [{ "if": { "family": ["orphan"] }, "text": "My children are on the south wall. I am taking this one somewhere safe. Where?" }], "next": "c" },
+        "c": { "who": "Midwife Hisae", "portrait": "midwife", "text": "The shelter under the cliffs. I'm coming too, my knees permitting. Carry the baby, mind the falling fire, and don't you dare run ahead of me.", "effects": { "rel": { "midwife_hisae": { "trust": 5, "name": "Midwife Hisae", "role": "midwife" } } }, "end": true }
+      }
+    },
+    "d_choice": {
+      "start": "a",
+      "nodes": {
+        "a": { "who": "Elder Nagisa", "portrait": "elder", "text": "Nobody move! That spark is alive. Left alone it burns into the first warm thing it finds.", "effects": { "rel": { "elder_nagisa": { "respect": 2, "name": "Elder Nagisa", "role": "Sealing Corps" } } }, "next": "b" },
+        "b": { "who": "{carrier}", "portrait": "carrier", "text": "It's coming for the baby.", "next": "c" },
+        "c": { "who": "Elder Nagisa", "portrait": "elder", "text": "Then we decide here, now. I can seal it into the child: a small seal, a child's seal. It will sleep for years. Or you shield the child and I drive it into the stone. It may take the wall with it. And me.",
+          "choices": [
+            { "id": "seal", "text": "Seal it into the child.", "next": "s1", "effects": { "life": { "origin": "A1", "seal": "ember" }, "flags": { "sealed": true }, "rel": { "elder_nagisa": { "trust": 12, "respect": 4 }, "$carrier": { "trust": 3 } }, "timeline": { "id": "tl_sealed", "title": "The ember is sealed", "text": "Elder Nagisa of {n:sealing_corps} sealed a torn ember of the {n:ninetails}'s chakra into {given}. It sleeps.", "kind": "seal", "age": 0 } } },
+            { "id": "shield", "text": "Shield the child. Drive it into the stone.", "next": "h1", "effects": { "life": { "origin": "A2" }, "flags": { "shielded": true }, "rel": { "elder_nagisa": { "respect": 14 }, "$carrier": { "trust": 6 } }, "timeline": { "id": "tl_shielded", "title": "Shielded from the ember", "text": "{carrier} covered {given} while Elder Nagisa drove the beast's ember into the shelter wall. Nothing was left inside but a heartbeat.", "kind": "survival", "age": 0 } } }
+          ] },
+        "s1": { "who": "Elder Nagisa", "portrait": "elder", "text": "Hold the child up. Look away from the light.", "next": "s2" },
+        "s2": { "who": "", "text": "Five fingers of ink and chakra press against your stomach. The ember goes in like a coal into snow. Then: quiet.", "next": "s3" },
+        "s3": { "who": "Elder Nagisa", "portrait": "elder", "text": "There. Asleep. It won't wake for a long time, and when it does it will wake slowly. I'll see to that myself.", "effects": { "memory": { "id": "mem_warm_belly", "title": "A warm spot", "text": "There is a spot under your ribs that is always a little warmer than the rest of you. Elder Nagisa calls it 'the lodger'.", "tone": "strange" } }, "end": true },
+        "h1": { "who": "", "text": "{carrier} folds over you. Nagisa's palm hits the ground; the ember shrieks into the stone and the wall splits in a star. When the dust settles, the old woman is still standing. Barely.", "next": "h2" },
+        "h2": { "who": "Elder Nagisa", "portrait": "elder", "text": "Stubborn. Good. The child is clean. Nothing in there but a heartbeat.", "effects": { "memory": { "id": "mem_star_crack", "title": "The star in the wall", "text": "The crack in the shelter wall is shaped like a star. The older children dare each other to touch it. You were there when it was made.", "tone": "proud" } }, "end": true }
+      }
+    },
+    "d_dawn": {
+      "start": "a",
+      "nodes": {
+        "a": { "who": "", "text": "Dawn comes grey and full of smoke. The beast is gone. The village is still standing, mostly.", "next": "fam" },
+        "fam": { "who": "{father}", "portrait": "father", "if": { "family": ["both"] }, "else": "fam_m", "text": "Both of you. Both of you, in one piece. I walked the whole east road twice looking for you.", "effects": { "rel": { "father": { "trust": 4, "friendship": 4 }, "mother": { "trust": 4, "friendship": 4 } } }, "next": "news" },
+        "fam_m": { "who": "{mother}", "portrait": "mother", "if": { "family": ["mother"] }, "else": "fam_f", "text": "Your father held the east road so the stretcher teams could get through. He didn't come back. I'll tell you about him every day until you're sick of it.", "effects": { "flags": { "lost_father": true }, "rel": { "mother": { "trust": 6 } }, "memory": { "id": "mem_father_road", "title": "The east road", "text": "Your father held the east road on {n:red_night}. Your mother says you have his frown.", "tone": "grave" } }, "next": "news" },
+        "fam_f": { "who": "{father}", "portrait": "father", "if": { "family": ["father"] }, "else": "fam_o", "text": "Your mother went back into the ward for the last two cradles. She brought them both out. Then the roof came down. You have her hands. Look at that grip.", "effects": { "flags": { "lost_mother": true }, "rel": { "father": { "trust": 6 } }, "memory": { "id": "mem_mother_ward", "title": "The last two cradles", "text": "Your mother carried two other babies out of the burning ward on {n:red_night}. Both of them are alive. One of them lives three streets away.", "tone": "grave" } }, "next": "news" },
+        "fam_o": { "who": "{guardian}", "portrait": "guardian", "text": "Both of them. The south wall. They made a line so the families could reach the cliffs. Hush now. You and I will manage. We will manage very well.", "effects": { "flags": { "lost_both": true }, "rel": { "guardian": { "trust": 6, "friendship": 4 } }, "memory": { "id": "mem_south_wall", "title": "The south wall", "text": "Your parents stood on the south wall on {n:red_night}. Grandmother keeps their headbands in a lacquered box and lets you hold them on rainy days.", "tone": "grave" } }, "next": "news" },
+        "news": { "who": "", "text": "By noon the whole village knows: {n:hokage4} is gone, and {n:hokage3} has taken up the hat again. Nobody says what happened to the beast. Nobody asks out loud.", "next": "end1" },
+        "end1": { "who": "Elder Nagisa", "portrait": "elder", "if": { "flags": ["sealed"] }, "else": "end2", "text": "I'll call in every season to look at your seal. Nobody else needs to know it's there. Not yet.", "effects": { "flags": { "seal_secret": true } }, "end": true },
+        "end2": { "who": "Midwife Hisae", "portrait": "midwife", "text": "The shelter wall's got a star in it now. Fitting. You were born under one.", "end": true }
+      }
+    }
+  },
+  "missions": [
+    {
+      "id": "m0_shelter",
+      "title": "The Long Way to the Shelter",
+      "body": "adult",
+      "intro": null,
+      "briefing": "Take your newborn from Midwife Hisae and get the three of you to the shelter under the cliffs. Embers are falling: watch the ground for their glow.",
+      "req": { "ageMax": 0, "origin": ["A"] },
+      "hazard": { "type": "embers", "stages": [1, 2], "dmg": 7, "every": 1.7, "r": 2.2 },
+      "npcs": [
+        { "id": "midwife", "name": "Midwife Hisae", "at": "@ward", "look": { "body": "female", "hairstyle": "bun", "hair": "#9a9aa2", "outfit": "#e8e2d4", "eyes": "#3a2a20", "headband": "none" }, "hp": 120 }
+      ],
+      "stages": [
+        { "title": "The ward", "objectives": [ { "id": "take", "type": "interact", "target": "midwife", "at": "@ward", "text": "Take the baby from Midwife Hisae" } ] },
+        { "title": "The shelter road", "onEnter": { "say": { "who": "Midwife Hisae", "text": "Slowly! I'm sixty-one, not sixteen." } },
+          "objectives": [
+            { "id": "lead", "type": "escort", "npc": "midwife", "to": "@shelter", "r": 5, "leash": 16, "leashSec": 14, "text": "Lead Hisae to the shelter under the cliffs" },
+            { "id": "satchels", "type": "collect", "optional": true, "items": [ { "id": "sat_a", "at": "@sat1", "name": "Medical satchel" }, { "id": "sat_b", "at": "@sat2", "name": "Medical satchel" } ], "text": "Optional: pick up the dropped medical satchels", "effects": { "rel": { "midwife_hisae": { "trust": 8, "respect": 6 } }, "memory": { "id": "mem_satchels", "title": "Two satchels", "text": "On the shelter road, {carrier} stopped for two dropped medical satchels. Hisae used every bandage in them before morning.", "tone": "warm" } } }
+          ] },
+        { "title": "Hold the door", "onEnter": { "say": { "who": "Midwife Hisae", "text": "The door's jammed! Keep the fire off us while I work the bar loose!" } },
+          "objectives": [
+            { "id": "hold", "type": "survive", "seconds": 20, "text": "Keep clear of the falling embers" },
+            { "id": "keep", "type": "protect", "npc": "midwife", "text": "Keep Hisae safe" }
+          ] }
+      ],
+      "rewards": { "xp": 60 },
+      "consequences": { "flags": { "reached_shelter": true }, "rel": { "$carrier": { "trust": 4 } } },
+      "fail": { "retry": true, "flags": { "shelter_retry": true } },
+      "outro": null
+    }
+  ]
+}

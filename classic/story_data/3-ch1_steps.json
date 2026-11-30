@@ -1,0 +1,75 @@
+{
+  "id": "ch1_steps",
+  "era": "e0_origins",
+  "age": 1,
+  "title": "First Steps",
+  "summary": "Age one. The yard is enormous, {carrier} is waiting with open arms, and your carved toy is missing.",
+  "mood": { "music": "calm", "day": true },
+  "spots": {
+    "home": { "from": "spawn", "d": [6, 12] },
+    "steps1": { "from": "home", "d": [7, 10] },
+    "toy": { "from": "steps1", "d": [9, 13], "away": "home" },
+    "nook": { "from": "home", "d": [10, 14], "ang": 90 }
+  },
+  "beats": [
+    { "id": "intro", "dialogue": "d_intro" },
+    { "id": "steps", "mission": "m1_steps" },
+    { "id": "end", "dialogue": "d_end" }
+  ],
+  "onComplete": {
+    "timeline": { "id": "tl_walk", "title": "First steps", "text": "{given} walked across the yard at one year old and went straight for the one thing nobody wanted picked up.", "kind": "life", "age": 1 }
+  },
+  "cinematics": {},
+  "dialogues": {
+    "d_intro": {
+      "start": "a",
+      "nodes": {
+        "a": { "who": "", "text": "One year old. Your legs have opinions now. Mostly they disagree with each other.", "next": "b" },
+        "b": { "who": "{carrier}", "portrait": "carrier", "text": "Come on, {given}. To me. All the way. You can do it.", "alt": [
+          { "if": { "flags": ["sealed"] }, "text": "Come on, {given}. To me. Elder Nagisa says you're as healthy as any child in the village. Prove her right." },
+          { "if": { "flags": ["shielded"] }, "text": "Come on, {given}. To me. You were brave once before you could even crawl. Walking is easy next to that." }
+        ], "end": true }
+      }
+    },
+    "d_end": {
+      "start": "a",
+      "nodes": {
+        "a": { "who": "{carrier}", "portrait": "carrier", "text": "You found it! The little carved fox. Your great-grandfather whittled that, you know. Or a peddler did. The story changes.", "alt": [
+          { "if": { "village": ["sand"] }, "text": "You found it! The little carved scorpion. Your great-grandfather whittled that out of desert ironwood, or so he claimed." },
+          { "if": { "village": ["mist"] }, "text": "You found it! The little carved fish. It smells of the harbour no matter how often I wash it." },
+          { "if": { "village": ["cloud"] }, "text": "You found it! The little carved hawk. It's survived three thunderstorms and one goat." },
+          { "if": { "village": ["stone"] }, "text": "You found it! The little stone bear. Heavier than you'd think. Like you." }
+        ], "next": "b" },
+        "b": { "who": "", "text": "You hold it out. Then you change your mind and keep it.",
+          "choices": [
+            { "id": "give", "text": "Give the toy to {carrier} after all.", "next": "g", "effects": { "rel": { "$carrier": { "friendship": 6, "trust": 3 } }, "flags": { "shares": true } } },
+            { "id": "keep", "text": "Hug the toy and refuse to let go.", "next": "k", "effects": { "rel": { "$carrier": { "friendship": 3 } }, "flags": { "stubborn": true } } }
+          ] },
+        "g": { "who": "{carrier}", "portrait": "carrier", "text": "For me? Thank you, {given}. I'll guard it with my life. Until you want it back in about four seconds.", "effects": { "memory": { "id": "mem_toy_shared", "title": "The carved toy", "text": "The first thing you ever gave away was your favourite toy. You wanted it back almost immediately. {carrier} gave it back without a word.", "tone": "warm" } }, "end": true },
+        "k": { "who": "{carrier}", "portrait": "carrier", "text": "Ha! Fair. Finders, keepers. You'll make a terrible thief and a wonderful shinobi.", "effects": { "memory": { "id": "mem_toy_kept", "title": "The carved toy", "text": "You found your carved toy and held it so tight it left a print on your palm for an hour. {carrier} laughed until they had to sit down.", "tone": "warm" } }, "end": true }
+      }
+    }
+  },
+  "missions": [
+    {
+      "id": "m1_steps",
+      "title": "Across the Yard",
+      "body": "child",
+      "briefing": "Walk to {carrier}. Then find where your carved toy rolled off to and bring it back.",
+      "req": { "ageMin": 1, "ageMax": 2 },
+      "npcs": [ { "id": "carrier", "name": "{carrier}", "at": "@steps1", "look": "$carrier", "role": "family" } ],
+      "stages": [
+        { "title": "One step, then another", "objectives": [ { "id": "walk", "type": "reach", "at": "@steps1", "r": 2.2, "text": "Toddle over to {carrier}" } ] },
+        { "title": "Where did it go?", "onEnter": { "say": { "who": "{carrier}", "text": "Oh no. Where's your little toy? Did it roll off again? Go and look!" } },
+          "objectives": [
+            { "id": "toy", "type": "find", "item": "toy", "at": "@toy", "r": 1.8, "text": "Find your carved toy" },
+            { "id": "nook", "type": "investigate", "optional": true, "points": [ { "id": "nook_a", "at": "@nook", "name": "A strange shiny thing" } ], "text": "Optional: something shiny is glinting by the fence", "effects": { "memory": { "id": "mem_shiny", "title": "The shiny thing", "text": "At one year old you found a lost forehead protector half-buried by the fence. You tried to eat it. It was returned to a very grateful genin.", "tone": "funny" }, "flags": { "found_headband": true } } }
+          ] },
+        { "title": "Show it off", "objectives": [ { "id": "show", "type": "interact", "target": "carrier", "at": "@steps1", "text": "Bring the toy back to {carrier}" } ] }
+      ],
+      "rewards": { "xp": 40 },
+      "consequences": { "flags": { "walked": true }, "rel": { "$carrier": { "trust": 3 } } },
+      "fail": { "retry": true }
+    }
+  ]
+}

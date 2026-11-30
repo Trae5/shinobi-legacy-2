@@ -1,0 +1,103 @@
+{
+  "id": "ch2_wall",
+  "era": "e0_origins",
+  "age": 2,
+  "title": "Beyond the Garden Wall",
+  "summary": "Age two. A kitten is crying somewhere past the garden wall, and Old Genzo next door is supposed to be watching you.",
+  "mood": { "music": "calm", "day": true },
+  "spots": {
+    "home": { "from": "spawn", "d": [6, 12] },
+    "porch": { "from": "home", "d": [5, 8] },
+    "gap": { "from": "home", "d": [13, 17], "away": "porch" },
+    "t1": { "from": "gap", "d": [5, 7], "away": "home" },
+    "t2": { "from": "t1", "d": [5, 7], "away": "home", "ang": 25 },
+    "t3": { "from": "t2", "d": [5, 7], "away": "home", "ang": -25 },
+    "t4": { "from": "t3", "d": [5, 7], "away": "home", "ang": 20 },
+    "tree": { "from": "t4", "d": [5, 8], "away": "home" },
+    "mark1": { "from": "t2", "d": [3, 5], "ang": 90 },
+    "mark2": { "from": "t3", "d": [3, 5], "ang": -90 },
+    "peg1": { "from": "home", "d": [4, 7], "ang": 60 },
+    "peg2": { "from": "home", "d": [5, 8], "ang": -60 },
+    "peg3": { "from": "home", "d": [6, 9], "ang": 180 }
+  },
+  "beats": [
+    { "id": "intro", "dialogue": "d_intro" },
+    { "id": "wall", "mission": "m2_wall" },
+    { "id": "end", "dialogue": "d_end" }
+  ],
+  "onComplete": {
+    "age": 3,
+    "timeline": { "id": "tl_wall", "title": "Beyond the garden wall", "text": "At two, {given} went through the gap in the garden wall after a crying kitten. It was the first adventure. It was not the last.", "kind": "life", "age": 2 }
+  },
+  "cinematics": {},
+  "dialogues": {
+    "d_intro": {
+      "start": "a",
+      "nodes": {
+        "a": { "who": "Old Genzo", "portrait": "genzo", "text": "Off you go to play, little one. Old Genzo will keep an eye on you. Just the one eye. The other one is resting.", "effects": { "rel": { "genzo": { "friendship": 2, "name": "Old Genzo", "role": "neighbour" } } }, "next": "b" },
+        "b": { "who": "", "text": "Somewhere past the gap in the garden wall, something small is crying. Mew. Mew. Genzo's chin sinks onto his chest... and lifts again. And sinks.", "end": true }
+      }
+    },
+    "d_end": {
+      "start": "a",
+      "nodes": {
+        "a": { "who": "", "if": { "flags": ["caught_wall"] }, "else": "b", "text": "That evening Genzo knocks at the door with a basket. Inside, asleep on a dish towel, is the kitten. 'Found it up a tree,' he says, not looking at you. 'Thought someone in this house might want it.'", "effects": { "rel": { "genzo": { "trust": 8, "friendship": 6 } } }, "next": "c" },
+        "b": { "who": "", "text": "The kitten rides home in your arms, purring like a kettle. Nobody saw you go. Nobody saw you come back. Yet.", "next": "c" },
+        "c": { "who": "{carrier}", "portrait": "carrier", "text": "And where did THIS come from?",
+          "choices": [
+            { "id": "truth", "text": "Point at the wall. Then the tree. Then the kitten. Tell it all, in your own way.", "next": "t", "effects": { "rel": { "$carrier": { "trust": 10 } }, "flags": { "honest": true } } },
+            { "id": "hide", "text": "Hide the kitten behind your back and look innocent.", "next": "h", "effects": { "rel": { "$carrier": { "trust": -2, "friendship": 3 } }, "flags": { "secretive": true } } }
+          ] },
+        "t": { "who": "{carrier}", "portrait": "carrier", "text": "Through the wall. Up the... by yourself? At two? Come here. No more wall adventures without me. But you did a kind thing. We'll call her Ember. Or Biscuit. You pick.", "alt": [ { "if": { "flags": ["caught_wall"] }, "text": "Genzo told me everything, you know. Thank you for not pretending. We'll keep her. You'll help feed her." } ], "effects": { "memory": { "id": "mem_kitten_truth", "title": "The kitten", "text": "You told {carrier} the truth about the wall and the kitten. You were allowed to keep her. She sleeps on your feet.", "tone": "warm" } }, "end": true },
+        "h": { "who": "{carrier}", "portrait": "carrier", "text": "Hmm. There is a kitten-shaped lump behind you, and it is purring. Fine. Keep your secrets, little shinobi. The kitten stays.", "effects": { "memory": { "id": "mem_kitten_secret", "title": "The kitten", "text": "You never did say how you found the kitten. {carrier} pretends not to know. You both know.", "tone": "funny" } }, "end": true }
+      }
+    }
+  },
+  "missions": [
+    {
+      "id": "m2_wall",
+      "title": "The Kitten Past the Wall",
+      "body": "child",
+      "briefing": "Sneak past Old Genzo to the gap in the garden wall, follow the little paw prints, and bring the kitten home.",
+      "req": { "ageMin": 2, "ageMax": 3 },
+      "npcs": [
+        { "id": "genzo", "name": "Old Genzo", "at": "@porch", "look": { "body": "male", "hairstyle": "short", "hair": "#c9c6c0", "outfit": "#5b5040", "eyes": "#2a2018", "headband": "none" }, "face": "@home", "pose": "sit" },
+        { "id": "kitten", "name": "Kitten", "kind": "cat", "at": "@tree", "hp": 30 }
+      ],
+      "stages": [
+        { "title": "Don't wake Genzo", "objectives": [
+          { "id": "sneak", "type": "stealth", "to": "@gap", "r": 2.2, "detect": 1.6, "guards": [ { "npc": "genzo", "at": "@porch", "face": "@home", "range": 8, "fov": 62, "sweep": 70, "period": 7, "doze": 0.45 } ], "text": "Sneak to the gap in the wall while Genzo dozes" }
+        ] },
+        { "title": "Little paw prints", "onEnter": { "say": { "who": "", "text": "Tiny paw prints in the dust. Mew. Mew." } }, "objectives": [
+          { "id": "prints", "type": "track", "r": 2.4, "trail": [ { "id": "p1", "at": "@t1" }, { "id": "p2", "at": "@t2" }, { "id": "p3", "at": "@t3" }, { "id": "p4", "at": "@t4" } ], "text": "Follow the paw prints" },
+          { "id": "marks", "type": "investigate", "optional": true, "points": [ { "id": "mark_a", "at": "@mark1", "name": "A scorched fence post" }, { "id": "mark_b", "at": "@mark2", "name": "A notch in the bark" } ], "text": "Optional: look at the strange marks along the way", "effects": { "flags": { "curious": true }, "memory": { "id": "mem_marks", "title": "Marks along the lane", "text": "A scorched fence post. A knife notch in a tree, very high up. At two you didn't know what they meant. You remembered them anyway.", "tone": "strange" } } }
+        ] },
+        { "title": "Up a tree", "onEnter": { "say": { "who": "", "text": "There! A grey kitten, stuck on the lowest branch, very sorry for itself." } }, "objectives": [
+          { "id": "save", "type": "rescue", "npc": "kitten", "to": "@gap", "r": 3, "text": "Coax the kitten down", "text2": "Bring the kitten back to the garden wall" }
+        ] }
+      ],
+      "rewards": { "xp": 50 },
+      "consequences": { "flags": { "has_kitten": true }, "rel": { "kitten": { "friendship": 20, "name": "The kitten", "role": "pet" } } },
+      "fail": { "branch": "m2_caught", "flags": { "caught_wall": true }, "rel": { "genzo": { "respect": 2 } } },
+      "outro": null
+    },
+    {
+      "id": "m2_caught",
+      "title": "Caught!",
+      "body": "child",
+      "briefing": "Old Genzo caught you sneaking. Say sorry, then help with the laundry pegs to make up for it.",
+      "req": { "ageMin": 2, "ageMax": 3 },
+      "npcs": [ { "id": "genzo", "name": "Old Genzo", "at": "@porch", "look": { "body": "male", "hairstyle": "short", "hair": "#c9c6c0", "outfit": "#5b5040", "eyes": "#2a2018", "headband": "none" } } ],
+      "stages": [
+        { "title": "Say sorry", "onEnter": { "say": { "who": "Old Genzo", "text": "Aha! Both eyes open now, little escape artist. Come here." } }, "objectives": [ { "id": "sorry", "type": "interact", "target": "genzo", "at": "@porch", "text": "Go and say sorry to Old Genzo" } ] },
+        { "title": "Chores", "onEnter": { "say": { "who": "Old Genzo", "text": "Wind's blown my laundry pegs all over your yard. Fetch me three and we're square." } }, "objectives": [
+          { "id": "pegs", "type": "collect", "count": 3, "items": [ { "id": "peg_a", "at": "@peg1", "name": "Laundry peg" }, { "id": "peg_b", "at": "@peg2", "name": "Laundry peg" }, { "id": "peg_c", "at": "@peg3", "name": "Laundry peg" } ], "text": "Gather Genzo's laundry pegs" }
+        ] },
+        { "title": "Square", "objectives": [ { "id": "back", "type": "interact", "target": "genzo", "at": "@porch", "text": "Give Genzo his pegs" } ] }
+      ],
+      "rewards": { "xp": 30 },
+      "consequences": { "rel": { "genzo": { "trust": 4, "friendship": 4 } }, "memory": { "id": "mem_caught", "title": "Caught by Genzo", "text": "Old Genzo caught you sneaking off at two. He made you fetch his laundry pegs. Then he gave you a rice cracker and told nobody.", "tone": "funny" } },
+      "fail": { "retry": true }
+    }
+  ]
+}

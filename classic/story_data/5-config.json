@@ -1,0 +1,28 @@
+{
+  "v": 1,
+  "hotkey": "Semicolon",
+  "hotkeyLabel": ";",
+  "slots": 3,
+  "clanDeny": ["rin", "vex", "celestial", "karma"],
+  "clanDenyRarity": ["Mythical"],
+  "origins": [
+    { "id": "A", "name": "The Night of Red Tails", "req": { "village": ["leaf"] }, "desc": "You are born in the Hidden Leaf on the night the Nine-Tails Fox breaks loose. What that night leaves in you is decided before dawn." },
+    { "id": "standard", "name": "A Quiet Birth", "desc": "You are born in your village on an ordinary morning. Nothing about you is ordinary for long." }
+  ],
+  "births": [
+    { "id": "redtails", "name": "During the attack", "only": ["A"] },
+    { "id": "dawn", "name": "At first light", "only": ["standard"] },
+    { "id": "storm", "name": "In a summer storm", "only": ["standard"] },
+    { "id": "festival", "name": "On a festival night", "only": ["standard"] },
+    { "id": "road", "name": "On the road home", "only": ["standard"] }
+  ],
+  "families": [
+    { "id": "both", "name": "Both parents" },
+    { "id": "mother", "name": "Raised by your mother" },
+    { "id": "father", "name": "Raised by your father" },
+    { "id": "orphan", "name": "Raised by your grandmother" }
+  ],
+  "givenM": ["Daisuke", "Haruki", "Ren", "Sota", "Yuto", "Kaito", "Riku", "Takeo", "Isamu", "Kenta"],
+  "givenF": ["Akane", "Hina", "Mio", "Sayuri", "Yui", "Natsu", "Kaede", "Asuka", "Emi", "Tomoe"],
+  "surnames": ["Amano", "Kurokawa", "Hoshida", "Mizuno", "Sakaki", "Tachibana", "Mori", "Kanzaki", "Shiraishi", "Ogata"]
+}

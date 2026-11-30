@@ -1,0 +1,24 @@
+{
+  "v": 1,
+  "title": "The Living Shinobi Chronicles",
+  "eras": [
+    { "id": "e0_origins", "name": "Origins", "ages": [0, 5], "desc": "Birth and earliest childhood." },
+    { "id": "e0_academy", "name": "The Academy Years", "ages": [6, 12] },
+    { "id": "e1_village", "name": "Era I · The Hidden Village", "ages": [12, 12] },
+    { "id": "e2_waves", "name": "Era II · The Land of Waves", "ages": [12, 12] },
+    { "id": "e3_chunin", "name": "Era III · The Chunin Selection", "ages": [12, 13] },
+    { "id": "e4_fifth", "name": "Era IV · The Search for the Fifth", "ages": [13, 13] },
+    { "id": "e5_retrieval", "name": "Era V · The Retrieval", "ages": [13, 13] },
+    { "id": "e6_timeskip", "name": "Era VI · The Years Between", "ages": [13, 15] },
+    { "id": "e7_dawn", "name": "Era VII · The Return of the Crimson Dawn", "ages": [15, 16] },
+    { "id": "e8_summit", "name": "Era VIII · The Five Kage Summit", "ages": [16, 16] },
+    { "id": "e9_road", "name": "Era IX · The Road to War", "ages": [16, 16] },
+    { "id": "e10_war", "name": "Era X · The Fourth Great Ninja War", "ages": [16, 17] }
+  ],
+  "chapters": [
+    { "id": "ch0_redtails", "era": "e0_origins", "age": 0, "file": "ch0_redtails.json", "req": { "origin": ["A"], "village": ["leaf"] } },
+    { "id": "ch0_firstlight", "era": "e0_origins", "age": 0, "file": "ch0_firstlight.json", "req": { "origin": ["standard"] } },
+    { "id": "ch1_steps", "era": "e0_origins", "age": 1, "file": "ch1_steps.json", "req": { "any": [{ "done": "ch0_redtails" }, { "done": "ch0_firstlight" }] } },
+    { "id": "ch2_wall", "era": "e0_origins", "age": 2, "file": "ch2_wall.json", "req": { "done": "ch1_steps" } }
+  ]
+}

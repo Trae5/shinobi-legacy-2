@@ -1,0 +1,51 @@
+{
+  "id": "ch0_firstlight",
+  "era": "e0_origins",
+  "age": 0,
+  "title": "First Light",
+  "summary": "You are born in the {village}. Somebody has to decide what to call you.",
+  "req": { "origin": ["standard"] },
+  "mood": { "music": "calm" },
+  "spots": { "home": { "from": "spawn", "d": [6, 12] } },
+  "beats": [
+    { "id": "birth", "cine": "c_birth" },
+    { "id": "naming", "dialogue": "d_naming" }
+  ],
+  "onComplete": {
+    "timeline": { "id": "tl_born", "title": "Born in the {village}", "text": "{player} was born in the {village}, into the {clan} family.", "kind": "birth", "age": 0 }
+  },
+  "cinematics": {
+    "c_birth": {
+      "music": "calm",
+      "shots": [
+        { "dur": 5, "fade": "in", "card": "dawn", "if": { "flags": ["birth_dawn"] }, "caption": { "text": "The {village}, at first light. The roofs go gold one by one." } },
+        { "dur": 5, "fade": "in", "card": "storm", "if": { "flags": ["birth_storm"] }, "caption": { "text": "The {village}, in a summer storm. Rain hammers the shutters hard enough to drown out a newborn. Almost." } },
+        { "dur": 5, "fade": "in", "card": "festival", "if": { "flags": ["birth_festival"] }, "caption": { "text": "The {village}, on a festival night. Lanterns in every window, drums in every street." } },
+        { "dur": 5, "fade": "in", "card": "road", "if": { "flags": ["birth_road"] }, "caption": { "text": "The road home to the {village}. A wagon pulled into the trees, and no time to reach the gates." } },
+        { "dur": 5, "card": "cradle", "caption": { "text": "A small, furious voice. Ten fingers, ten toes, and an opinion about all of it." } },
+        { "dur": 4, "fade": "out", "cam": { "at": "@home", "pitch": -0.2, "dist": 6, "orbit": 0.1 }, "caption": { "text": "Home is a narrow house with a crooked gate. You will know every board of it." } }
+      ]
+    }
+  },
+  "dialogues": {
+    "d_naming": {
+      "start": "a",
+      "nodes": {
+        "a": { "who": "{mother}", "portrait": "mother", "if": { "family": ["both", "mother"] }, "else": "a2", "text": "Look at that frown. Somebody arrived with plans.", "next": "b" },
+        "a2": { "who": "{father}", "portrait": "father", "if": { "family": ["father"] }, "else": "a3", "text": "Your mother would have laughed at that frown. She had the same one. It's just us now, small one.", "effects": { "flags": { "lost_mother": true }, "memory": { "id": "mem_mother_frown", "title": "Her frown", "text": "Your father says you have your mother's frown. He says it like it's a gift. It is.", "tone": "grave" } }, "next": "b" },
+        "a3": { "who": "{guardian}", "portrait": "guardian", "text": "There you are. Your parents left you in good hands, and the hands are old but they don't shake.", "effects": { "flags": { "lost_both": true } }, "next": "b" },
+        "b": { "who": "", "text": "They agree on {given}. It takes them most of the morning, and one argument about a great-uncle.", "next": "c" },
+        "c": { "who": "", "text": "That first night, someone sits up with you until you sleep.",
+          "choices": [
+            { "id": "lullaby", "if": { "family": ["both", "mother"] }, "text": "{mother} hums an old {clan} lullaby.", "next": "l", "effects": { "rel": { "mother": { "friendship": 8, "trust": 4 } }, "memory": { "id": "mem_lullaby", "title": "The lullaby", "text": "{mother} hummed you the old {clan} lullaby every night. You still know it without knowing how.", "tone": "warm" } } },
+            { "id": "story", "if": { "family": ["both", "father"] }, "text": "{father} tells you about the founding of the {village}.", "next": "s", "effects": { "rel": { "father": { "friendship": 8, "respect": 4 } }, "memory": { "id": "mem_story", "title": "The founding story", "text": "{father} told you how the {village} was founded, badly, with all the names wrong. You loved it.", "tone": "warm" } } },
+            { "id": "grand", "if": { "family": ["orphan"] }, "text": "{guardian} rocks you and counts the stars aloud.", "next": "g", "effects": { "rel": { "guardian": { "friendship": 10 } }, "memory": { "id": "mem_stars", "title": "Counting stars", "text": "{guardian} counted stars to put you to sleep. She always lost count on purpose so she could start again.", "tone": "warm" } } }
+          ] },
+        "l": { "who": "{mother}", "portrait": "mother", "text": "Sleep, {given}. The village is watching the walls tonight. You only have to watch your dreams.", "end": true },
+        "s": { "who": "{father}", "portrait": "father", "text": "...and that's why the gate is crooked. Asleep? Asleep. Good. I'll tell it better tomorrow.", "end": true },
+        "g": { "who": "{guardian}", "portrait": "guardian", "text": "Two hundred and... I've lost count. Again. We'll have to start over tomorrow, {given}.", "end": true }
+      }
+    }
+  },
+  "missions": []
+}
