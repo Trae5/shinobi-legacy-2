@@ -6,6 +6,7 @@
    - Shop: cos.js hands mask / cloak / hair / acc / headband / wskin / sword items to cosBuild() below.
    - Swords: six shop swords become real weapons (game ITEMS, eqm models, inventory on purchase).
    - Chakra Unleash: a free key (] by default) and a phone button. Burst + flowing aura + shockwave, looks only.
+     up84: it grows with max chakra and shrinks / flickers as current chakra drains (synced as uxs).
    Everything is additive: profile.ux75 = { ck: <colour id>, key: <code> }. Nothing here changes stats or damage,
    and nothing shows in the Soul Society world (body.bwOn). */
 import { ctxOf, hexN, mix, lowFx, piece } from "./ux_geo.js?v=up75";
@@ -14,6 +15,7 @@ import { SWORDS, ITEMS as UX_ITEMS } from "./ux_items.js?v=up75";
 
 const W = typeof window !== "undefined" ? window : globalThis;
 export const VERSION = "up75";
+export const VERSION_AURA = "up84";
 const bleachOn = () => { try { return !!(W.document && W.document.body && W.document.body.classList.contains("bwOn")); } catch (e) { return false; } };
 const profile = () => (W.SL && (W.SL.profile || (W.SL.game && W.SL.game.profile))) || null;
 const game = () => (W.SL && W.SL.game) || null;
@@ -150,6 +152,18 @@ export function pickable(id, owned) { return !id || !!(owned && owned(id)); }
 export function setColour(p, id, owned) { if (!pickable(id, owned)) return false; p.ux75 = p.ux75 && typeof p.ux75 === "object" ? p.ux75 : {}; p.ux75.ck = id || ""; CK.ck = id || ""; if (CK.h) CK.h.recolour(colourOf(id)); return true; }
 export function colourOf(id) { const L = chakraColours(CAT || catalogItems() || UX_ITEMS); return L.find((x) => x.id === id) || L[0]; }
 
+/* up84: aura scales with chakra */
+// size from MAX chakra: smooth log2 curve, capped. maxChakra <= 100 -> 0.85, ~151 -> 1.0 (the up75 look), 400 -> 1.35,
+// 800 -> 1.6, 1600 -> 1.85, >= ~2400 -> 2.0 (cap). CURRENT chakra %: live = size * (0.55 + 0.45 * pct), lerped.
+export const SC = { lo: 0.85, hi: 2.0, k: 0.25, ref: 100, pLo: 0.55, lerp: 4, flick: 0.3 };
+export function sizeOf(max) { const m = +max; if (!(m > 0) || !isFinite(m)) return 1; const s = SC.lo + SC.k * Math.log2(m / SC.ref); return s < SC.lo ? SC.lo : s > SC.hi ? SC.hi : s; }
+const c01 = (x) => (x > 0 ? (x < 1 ? x : 1) : 0);
+export function liveScale(size, pct) { return size * (SC.pLo + (1 - SC.pLo) * c01(pct)); }
+export function pctOf(pl) { if (!pl) return 1; const m = +pl.maxChakra, c = +pl.chakra; return m > 0 && isFinite(c) ? c01(c / m) : 1; }
+// wire: uxs = size*40 (rounded) * 100 + pct in 5% steps (0..80 by 4). Old senders send no uxs -> size 1, full.
+export function uxsCode(size, pct) { const s = Math.round((size < SC.lo ? SC.lo : size > SC.hi ? SC.hi : size) * 40); return s * 100 + Math.round(c01(pct) * 20) * 4; }
+export function uxsDecode(q) { q = typeof q === "string" && /^\d{1,4}$/.test(q) ? +q : q; if (typeof q !== "number" || !(q >= 0) || q > 9999 || q !== Math.floor(q)) return null;
+  const s = Math.floor(q / 100) / 40, p = (q % 100) / 80; return { size: s < SC.lo ? SC.lo : s > SC.hi ? SC.hi : s, pct: c01(p) }; }
 // the aura: two scrolling flame shells, rising sparks, a ground ring; burst + shockwave on start
 let flameTex = null;
 function flameTexture(T) {
@@ -170,22 +184,29 @@ export function makeAura(model, col, opts = {}) {
   }
   const ringM = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
   const grd = new T.Mesh(new T.RingGeometry(0.45, 0.85, low ? 18 : 28), ringM); grd.rotation.x = -Math.PI / 2; grd.position.y = 0.03; G.add(grd);
-  const N = low ? 10 : 22, sparks = [];
+  const N = low ? 10 : 30, sparks = [];
   for (let i = 0; i < N; i++) { const s = new T.Sprite(new T.SpriteMaterial({ map: ctx.softDot ? ctx.softDot() : null, color: 0xffffff, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); s.userData.p = Math.random(); s.userData.a = Math.random() * 6.28; s.userData.r = 0.3 + Math.random() * 0.35; G.add(s); sparks.push(s); }
   // burst: flash sphere + shockwave ring (world-ish: on the root, scaled up fast)
   const flashM = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
   const flash = new T.Mesh(new T.SphereGeometry(0.6, 14, 10), flashM); flash.position.y = 1.0; G.add(flash);
   const waveM = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
   const wave = new T.Mesh(new T.RingGeometry(0.85, 1.0, low ? 24 : 40), waveM); wave.rotation.x = -Math.PI / 2; wave.position.y = 0.08; G.add(wave);
-  const H = { G, t: 0, burstT: -1, on: true, fade: 1, col: null, model };
+  const H = { G, t: 0, burstT: -1, on: true, fade: 1, col: null, model, N, sizeT: 1, pctT: 1, size: 1, pct: 1, snap: true, sc: 1, lit: N };
+  H.setChakra = (size, pct) => { H.sizeT = size > 0 ? size : 1; H.pctT = c01(pct); if (H.snap) { H.size = H.sizeT; H.pct = H.pctT; H.snap = false; } };
   H.recolour = (c) => { H.col = c; const a = hexN(c.c1), b = hexN(c.c2); shells.forEach((s, i) => s.material.color.setHex(i ? b : a)); ringM.color.setHex(a); flashM.color.setHex(b); waveM.color.setHex(a); sparks.forEach((s, i) => s.material.color.setHex(i % 3 ? a : b)); };
   H.recolour(col || CK_DEFAULT);
   H.burst = () => { H.burstT = 0; };
   H.tick = (dt) => { dt = Math.min(0.1, dt || 0.016); H.t += dt; const t = H.t;
-    H.fade += ((H.on ? 1 : 0) - H.fade) * Math.min(1, dt * (H.on ? 5 : 3)); const f = H.fade; G.visible = f > 0.02;
-    for (const s of shells) { if (s.material.map) s.material.map.offset.y = -t * (0.9 + s.userData.k * 0.5); s.rotation.y = t * 0.6 * (s.userData.k > 0.8 ? 1 : -1.4); s.material.opacity = (0.42 + Math.sin(t * 7) * 0.08) * s.userData.k * f; s.scale.set(1 + Math.sin(t * 5) * 0.03, 1 + Math.sin(t * 3.1) * 0.05, 1 + Math.sin(t * 5) * 0.03); }
+    H.fade += ((H.on ? 1 : 0) - H.fade) * Math.min(1, dt * (H.on ? 5 : 3)); G.visible = H.fade > 0.02;
+    const kl = 1 - Math.exp(-dt * SC.lerp); H.size += (H.sizeT - H.size) * kl; H.pct += (H.pctT - H.pct) * kl;
+    const sc = liveScale(H.size, H.pct); H.sc = sc; const lowP = H.pct < SC.flick ? (SC.flick - H.pct) / SC.flick : 0;
+    const fl = 1 - lowP * 0.55 * (0.5 + 0.5 * Math.sin(t * 23) * Math.sin(t * 7.7 + 1));   // flickers as chakra runs low
+    const inten = (0.72 + 0.28 * H.pct) * (0.9 + 0.1 * (H.size < 1.5 ? H.size : 1.5)) * fl; const f = H.fade * inten;
+    const j = 1 + lowP * 0.05 * Math.sin(t * 31); G.scale.set(sc * j, sc * (0.92 + 0.08 * H.size), sc * j);   // flames tower with size
+    let lit = Math.round(N * (0.2 + 0.53 * sc)); lit = lit < 3 ? 3 : lit > N ? N : lit; H.lit = lit; const spd = 0.55 * (0.75 + 0.3 * sc);
+    for (let i = 0; i < shells.length; i++) { const s = shells[i]; if (s.material.map) s.material.map.offset.y = -t * (0.9 + s.userData.k * 0.5); s.rotation.y = t * 0.6 * (s.userData.k > 0.8 ? 1 : -1.4); s.material.opacity = (0.42 + Math.sin(t * 7) * 0.08) * s.userData.k * f; s.scale.set(1 + Math.sin(t * 5) * 0.03, 1 + Math.sin(t * 3.1) * 0.05, 1 + Math.sin(t * 5) * 0.03); }
     ringM.opacity = (0.35 + Math.sin(t * 4) * 0.12) * f; grd.scale.setScalar(1 + Math.sin(t * 2.5) * 0.06);
-    for (const s of sparks) { const u = s.userData; u.p += dt * 0.55; if (u.p > 1) { u.p -= 1; u.a = Math.random() * 6.28; u.r = 0.3 + Math.random() * 0.35; }
+    for (let i = 0; i < N; i++) { const s = sparks[i]; if (i >= lit) { s.visible = false; continue; } s.visible = true; const u = s.userData; u.p += dt * spd; if (u.p > 1) { u.p -= 1; u.a = Math.random() * 6.28; u.r = 0.3 + Math.random() * 0.35; }
       const a = u.a + u.p * 3; s.position.set(Math.cos(a) * u.r * (1 - u.p * 0.4), 0.1 + u.p * 2.3, Math.sin(a) * u.r * (1 - u.p * 0.4)); s.material.opacity = Math.sin(u.p * Math.PI) * 0.85 * f; s.scale.setScalar(0.1 + (1 - u.p) * 0.1); }
     if (H.burstT >= 0) { H.burstT += dt; const b = H.burstT; flashM.opacity = Math.max(0, 0.75 * (1 - b / 0.35)); flash.scale.setScalar(0.6 + b * 4);
       waveM.opacity = Math.max(0, 0.9 * (1 - b / 0.7)); wave.scale.setScalar(0.5 + b * 7); if (b > 0.8) { H.burstT = -1; flashM.opacity = 0; waveM.opacity = 0; } }
@@ -196,23 +217,25 @@ export function makeAura(model, col, opts = {}) {
 export function toggle(force) {
   const on = typeof force === "boolean" ? force : !CK.on; if (on && bleachOn()) return CK.on;
   CK.on = on; const g = game(), pl = g && g.player, model = pl && pl.model;
-  if (on) { if (!CK.h || CK.model !== model) { CK.h && CK.h.dispose(); CK.h = model ? makeAura(model, colourOf(CK.ck)) : null; CK.model = model; } if (CK.h) { CK.h.on = true; CK.h.burst(); }
+  if (on) { if (!CK.h || CK.model !== model) { CK.h && CK.h.dispose(); CK.h = model ? makeAura(model, colourOf(CK.ck)) : null; CK.model = model; } if (CK.h) { CK.size = sizeOf(pl && pl.maxChakra); CK.pct = pctOf(pl); CK.h.snap = true; CK.h.setChakra(CK.size, CK.pct); CK.h.on = true; CK.h.burst(); }
     try { const c = ctxOf(); c && c.bus && c.bus.emit && c.bus.emit("toast", { text: "Chakra unleashed", kind: "good" }); } catch (e) {} }
   else if (CK.h) CK.h.on = false;
   btnState(); return CK.on;
 }
 // outgoing: one short key while it's on ("rrggbb.rrggbb"); other players see the same aura
+export const uxsOf = () => (CK.on ? uxsCode(CK.size || 1, CK.pct == null ? 1 : CK.pct) : null);
 export const vxOf = () => (CK.on ? (colourOf(CK.ck).c1 + "." + colourOf(CK.ck).c2).replace(/#/g, "") : null);
 export function remoteState(ent, t) {
   if (!ent || !ent.model) return; const v = t && typeof t.uxc === "string" && /^[0-9a-f]{6}\.[0-9a-f]{6}$/i.test(t.uxc) ? t.uxc : null; let R = CK.remote.get(ent);
   if (!v) { if (R && R.h) R.h.on = false; return; }
   if (!R || R.model !== ent.model) { R && R.h && R.h.dispose(); R = { model: ent.model, h: makeAura(ent.model, null, { low: true }), v: "" }; CK.remote.set(ent, R); }
-  if (R.h && R.v !== v) { const [a, b] = v.split("."); R.h.recolour({ c1: "#" + a, c2: "#" + b }); if (!R.h.on || !R.v) R.h.burst(); R.v = v; } if (R.h) R.h.on = true;
+  if (R.h && R.v !== v) { const [a, b] = v.split("."); R.h.recolour({ c1: "#" + a, c2: "#" + b }); if (!R.h.on || !R.v) R.h.burst(); R.v = v; } if (R.h) { const d = uxsDecode(t.uxs); if (!R.h.on) R.h.snap = true; R.h.setChakra(d ? d.size : 1, d ? d.pct : 1); R.h.on = true; }
 }
 function tickAll(dt) {
-  if (CK.h) { const g = game(), m = g && g.player && g.player.model; if (CK.on && m && m !== CK.model) { CK.h.dispose(); CK.h = makeAura(m, colourOf(CK.ck)); CK.model = m; } if (CK.on && bleachOn()) toggle(false); CK.h && CK.h.tick(dt); }
-  for (const [e, R] of CK.remote) { if (!e.model || e.dead || e.removed || !e.model.root || !e.model.root.parent) { R.h && R.h.dispose(); CK.remote.delete(e); continue; } R.h && R.h.tick(dt); }
+  if (CK.h) { const g = game(), m = g && g.player && g.player.model; if (CK.on && m && m !== CK.model) { CK.h.dispose(); CK.h = makeAura(m, colourOf(CK.ck)); CK.model = m; } if (CK.on && bleachOn()) toggle(false); if (CK.h) { const pl = g && g.player; CK.size = sizeOf(pl && pl.maxChakra); CK.pct = pctOf(pl); CK.h.setChakra(CK.size, CK.pct); CK.h.tick(dt); } }
+  TDT = dt; CK.remote.forEach(remoteTick);
 }
+let TDT = 0.016; function remoteTick(R, e) { if (!e.model || e.dead || e.removed || !e.model.root || !e.model.root.parent) { R.h && R.h.dispose(); CK.remote.delete(e); return; } R.h && R.h.tick(TDT); }
 
 /* ---------------------------------------------------------------- UI: phone button + colour picker */
 let BTN = null, PICK = null;
@@ -257,7 +280,7 @@ export function boot() {
   if (W.addEventListener) W.addEventListener("keydown", onKey);
   const ecoT = () => { const E = W.SLEco; if (E && E.ECO && E.ECO.TYPE_NAME && !E.ECO.TYPE_NAME.sword) E.ECO.TYPE_NAME.sword = "Sword"; };
   // outgoing vx: one more key on the state the game sends (the relay forwards unknown keys)
-  const hookVx = () => { if (W.__slInjVx && W.__slInjVx.__ux75) return; const prev = W.__slInjVx, f = function (s) { try { prev && prev(s); } catch (e) {} try { const v = vxOf(); if (s) { if (v) s.uxc = v; else delete s.uxc; } } catch (e) {} };
+  const hookVx = () => { if (W.__slInjVx && W.__slInjVx.__ux75) return; const prev = W.__slInjVx, f = function (s) { try { prev && prev(s); } catch (e) {} try { const v = vxOf(); if (s) { if (v) { s.uxc = v; const q = uxsOf(); if (q != null) s.uxs = q; else delete s.uxs; } else { delete s.uxc; delete s.uxs; } } } catch (e) {} };
     if (prev) for (const k of Object.keys(prev)) if (k.startsWith("__")) f[k] = prev[k]; f.__ux75 = 1; W.__slInjVx = f; };
   const hookNet = () => { const g = game(), ck = g && g.ck; if (!ck || typeof ck.remote !== "function" || ck.remote.__ux75) return;
     const o = ck.remote, f = function (e, t) { try { remoteState(e, t); } catch (x) {} return o.apply(this, arguments); }; for (const k of Object.keys(o)) if (k.startsWith("__")) f[k] = o[k]; f.__ux75 = 1; ck.remote = f; };

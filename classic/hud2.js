@@ -1,4 +1,4 @@
-// up79: in-game HUD restyle helper (hud2.css does the look). HUD/UI only: never touches the scene, lights, fog or colour grading.
+// up79 (+ up79b hotfix, same code): in-game HUD restyle helper (hud2.css does the look). HUD/UI only: never touches the scene, lights, fog or colour grading.
 // What it adds to the game's existing HUD DOM (built once by game.js), without replacing any element or handler:
 //  - body.hud2 (every hud2.css rule is scoped to it)
 //  - Health / Chakra / Stamina name + % labels inside the existing bars, a "Lv. N" line in the level badge
