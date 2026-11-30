@@ -1,0 +1,117 @@
+/* polish.css (up110): UI touch-up for Shinobi Legacy: Remastered.
+   Palette: dark navy, thin glowing blue (#5fd8ff), gold (#f1c75b / #e3bf6a).
+   Rules: colour, shadow, outline, transition, transform on inner icons and scrollbar colour only.
+   No width / height / margin / padding / position / display / inset / border-width on existing elements.
+   Add class "slNoPolish" to <body> to turn all of it off. */
+
+/* ---- buttons, chips, tabs: hover lift glow and press feedback */
+body:not(.slNoPolish) .btn,
+body:not(.slNoPolish) .chip {
+  transition: transform .08s, background .18s, border-color .18s, box-shadow .18s, color .18s;
+}
+body:not(.slNoPolish) .btn:not(.primary):not([disabled]):hover {
+  border-color: rgba(95, 216, 255, .55);
+  box-shadow: 0 0 0 1px rgba(95, 216, 255, .18), 0 4px 14px rgba(30, 120, 220, .28), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+body:not(.slNoPolish) .btn.primary:not([disabled]):hover {
+  box-shadow: 0 0 0 1px rgba(241, 199, 91, .45), 0 4px 18px rgba(200, 32, 47, .4), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+body:not(.slNoPolish) .btn:not([disabled]):active,
+body:not(.slNoPolish) .chip:active {
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .55);
+}
+body:not(.slNoPolish) .chip:hover {
+  box-shadow: 0 0 10px rgba(95, 216, 255, .18);
+}
+body:not(.slNoPolish) .chip.on {
+  box-shadow: 0 0 0 1px rgba(241, 199, 91, .35), 0 0 10px rgba(241, 199, 91, .2);
+}
+body:not(.slNoPolish) .tabs button:hover {
+  box-shadow: inset 0 -1px 0 rgba(95, 216, 255, .45);
+}
+
+/* ---- keyboard / controller focus rings (outline does not affect layout) */
+body:not(.slNoPolish) .btn:focus-visible,
+body:not(.slNoPolish) .chip:focus-visible,
+body:not(.slNoPolish) .tabs button:focus-visible,
+body:not(.slNoPolish) .jslot:focus-visible {
+  outline: 2px solid #5fd8ff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(95, 216, 255, .22), 0 0 14px rgba(95, 216, 255, .45);
+}
+
+/* ---- softer depth on cards and panels */
+body:not(.slNoPolish) .card {
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .35), 0 0 0 1px rgba(95, 216, 255, .06), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+body:not(.slNoPolish) .card header {
+  box-shadow: inset 0 -1px 0 rgba(241, 199, 91, .14);
+}
+
+/* ---- HP / Chakra / Stamina / XP bars: glossy highlight and smoother fill */
+body:not(.slNoPolish) .bar i {
+  transition: transform .28s cubic-bezier(.2, .8, .2, 1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 4px 4px -2px rgba(255, 255, 255, .22), inset 0 -3px 4px -1px rgba(0, 0, 0, .3);
+}
+
+/* ---- toasts: accent stripe glow (stripe width unchanged) */
+body:not(.slNoPolish) .toast {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .4), -2px 0 10px -2px rgba(241, 199, 91, .55), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+body:not(.slNoPolish) .toast.good { box-shadow: 0 6px 20px rgba(0, 0, 0, .4), -2px 0 10px -2px rgba(80, 230, 140, .55), inset 0 1px 0 rgba(255, 255, 255, .05); }
+body:not(.slNoPolish) .toast.warn { box-shadow: 0 6px 20px rgba(0, 0, 0, .4), -2px 0 10px -2px rgba(255, 90, 90, .55), inset 0 1px 0 rgba(255, 255, 255, .05); }
+body:not(.slNoPolish) .toast.loot { box-shadow: 0 6px 20px rgba(0, 0, 0, .4), -2px 0 10px -2px rgba(95, 216, 255, .55), inset 0 1px 0 rgba(255, 255, 255, .05); }
+
+/* ---- tactile jutsu slots: the icon lifts on hover and sinks on press.
+   The slot box itself keeps its own border, shadow and filter states (tiers, low, locked, fbOn). */
+body:not(.slNoPolish) .jslot .ic {
+  transition: transform .12s cubic-bezier(.2, .8, .2, 1), filter .15s;
+}
+body:not(.slNoPolish) .jslot:not(.empty):not(.locked):hover .ic {
+  transform: translateY(-1px) scale(1.07);
+  filter: drop-shadow(0 0 5px rgba(95, 216, 255, .75));
+}
+body:not(.slNoPolish) .jslot.rin:not(.empty):not(.locked):hover .ic {
+  filter: drop-shadow(0 0 5px rgba(241, 199, 91, .8));
+}
+body:not(.slNoPolish) .jslot:not(.empty):not(.locked):active .ic {
+  transform: translateY(1px) scale(.92);
+  transition-duration: .05s;
+}
+
+/* ---- thin accent scrollbars: colour only, so scroll areas keep their width */
+body:not(.slNoPolish) .tabBody::-webkit-scrollbar-thumb,
+body:not(.slNoPolish) .p1body::-webkit-scrollbar-thumb,
+body:not(.slNoPolish) .sqadBody::-webkit-scrollbar-thumb,
+body:not(.slNoPolish) .gm2Grid::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(95, 216, 255, .55), rgba(40, 120, 220, .45));
+}
+body:not(.slNoPolish) .tabBody::-webkit-scrollbar-thumb:hover,
+body:not(.slNoPolish) .p1body::-webkit-scrollbar-thumb:hover,
+body:not(.slNoPolish) .sqadBody::-webkit-scrollbar-thumb:hover,
+body:not(.slNoPolish) .gm2Grid::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(241, 199, 91, .8), rgba(200, 150, 50, .7));
+}
+@supports not selector(::-webkit-scrollbar) {
+  body:not(.slNoPolish) .tabBody,
+  body:not(.slNoPolish) .p1body,
+  body:not(.slNoPolish) .sqadBody,
+  body:not(.slNoPolish) .gm2Grid,
+  body:not(.slNoPolish) .card .body {
+    scrollbar-color: rgba(95, 216, 255, .5) transparent;
+  }
+}
+
+/* ---- reduced motion: keep the colours, drop the movement */
+@media (prefers-reduced-motion: reduce) {
+  body:not(.slNoPolish) .btn,
+  body:not(.slNoPolish) .chip,
+  body:not(.slNoPolish) .jslot .ic,
+  body:not(.slNoPolish) .bar i {
+    transition: none;
+  }
+  body:not(.slNoPolish) .jslot:not(.empty):not(.locked):hover .ic,
+  body:not(.slNoPolish) .jslot:not(.empty):not(.locked):active .ic {
+    transform: none;
+  }
+}
