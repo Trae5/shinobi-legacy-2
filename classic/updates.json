@@ -1,6 +1,15 @@
 {
-  "version": "v1.162.0",
+  "version": "v1.162.1",
   "entries": [
+    {
+      "v": "v1.162.1",
+      "date": "Nov 30, 2026",
+      "items": [
+        "Character Creation: brand-new creation screen with your character shown live in a moonlit 3D shrine scene",
+        "Character Creation: Appearance, Chakra Nature, Clan and Origin tabs (switch with Q/E), showing each roll's bonuses and the real rarity odds",
+        "Character Creation: rolling animation on Reroll, and Spin now opens the same screen to customize an existing character"
+      ]
+    },
     {
       "v": "v1.162.0",
       "date": "Nov 30, 2026",
