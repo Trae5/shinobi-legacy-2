@@ -1,0 +1,46 @@
+/* safe124.css (up124): in-game HUD pieces never overlap, on PC or phone.
+   Fixed HUD (bars, minimap, jutsu bar, joystick, touch buttons) keeps its place; the movable extras
+   (weapon-art buttons, sword button, chat, toasts, countdown close button) get room of their own.
+   safe124.js re-checks the real boxes every 400 ms and nudges anything that still touches. */
+
+/* touch: the weapon-art bar duplicates the round weapon-art touch buttons, so only one shows */
+body.touchUi #wmHud{display:none!important}
+
+/* countdown close button: clear of the minimap column (top-right) */
+#cd122 .cd122X{right:calc(min(190px,30vw) + 28px + var(--safe-r,0px))}
+body.touchUi #cd122 .cd122X{right:calc(270px + var(--safe-r,0px))}
+
+/* toasts wrap instead of running under the side HUD */
+#toasts>*{max-width:100%;white-space:normal;text-align:center}
+
+/* phone / small tablet, landscape */
+@media (orientation:landscape) and (max-height:500px){
+  /* weapon-art buttons: one row left of the action buttons, above the jutsu rows and the talk/interact pill
+     (was a column over the minimap and the action buttons) */
+  body.touchUi #wmTouch{top:auto;right:calc(252px + var(--safe-r,0px));bottom:calc(192px + var(--safe-b,0px));flex-direction:row;gap:5px}
+  body.touchUi #wmTouch .wmTb{width:40px;height:40px;font-size:16px}
+  /* sword button: icon only, between the minimap and the action buttons */
+  body.touchUi #sw117{right:calc(12px + var(--safe-r,0px));bottom:calc(190px + var(--safe-b,0px))}
+  body.touchUi #sw117 .sw117St{display:none}
+  body.touchUi #sw117 .sw117Btn{min-height:44px;min-width:44px;padding:0 8px}
+  /* chat: above the joystick, narrow enough to stay left of the weapon-art row */
+  body.touchUi .mpUi{bottom:calc(150px + var(--safe-b,0px));max-width:min(30vw,240px)}
+  /* toasts: in the gap between the stats panel and the minimap column */
+  body.touchUi #toasts{top:calc(70px + var(--safe-t,0px));width:max-content;max-width:calc(100vw - 2 * (266px + var(--safe-l,0px)))}
+}
+
+/* very short landscape (740x360 and below): a bit tighter */
+@media (orientation:landscape) and (max-height:380px){
+  body.touchUi #wmTouch{bottom:calc(190px + var(--safe-b,0px))}
+  body.touchUi #wmTouch .wmTb{width:38px;height:38px}
+}
+
+/* phone portrait */
+@media (orientation:portrait){
+  /* weapon-art buttons: a short column on the left above the chat and the joystick, clear of the jutsu, clan,
+     power and talk buttons on the right (was a column at top 30% running into them) */
+  body.touchUi #wmTouch{top:auto;right:auto;left:calc(10px + var(--safe-l,0px));bottom:calc(190px + var(--safe-b,0px));flex-direction:column;gap:5px}
+  body.touchUi #wmTouch .wmTb{width:40px;height:40px;font-size:16px}
+  /* toasts: below the stats panel, clear of the weapon-art column on the left */
+  body.touchUi #toasts{top:calc(190px + var(--safe-t,0px));max-width:calc(100vw - 120px)}
+}
