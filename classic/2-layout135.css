@@ -1,0 +1,10 @@
+/* layout135.css (up135) - desktop HUD layout, PC only (min-width 800 CSS px, not touch). Positions only.
+   layout135.js places every HUD piece at runtime (measured on resize, no per-frame work); these rules are the
+   static part that holds before the first measure and keeps the groups' stacking order:
+   - toasts get their own lane on the right under the minimap (never over the centre view), newest-first column
+     right-aligned to the screen edge, above the side trackers they sit next to;
+   - everything else is placed by layout135.js only (so nothing jumps twice).
+   No colour, font, border, icon or size here. Phones / tablets (touch UI or narrower than 800 px) are untouched. */
+@media (min-width:800px) {
+  body.hud2:not(.touchUi):not(.touch) #toasts { left:auto; right:12px; top:calc(12px + min(200px,30vw) + 176px); transform:none; align-items:flex-end; z-index:32 }
+}
