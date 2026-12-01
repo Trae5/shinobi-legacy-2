@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.9",
+  "version": "v1.173.10",
   "entries": [
+    {
+      "v": "v1.173.10",
+      "date": "Dec 1, 2026",
+      "items": [
+        "Guidebook now matches the game's look: navy panels, cyan glow and gold highlights, like the menus and the Item Shop."
+      ]
+    },
     {
       "v": "v1.173.9",
       "date": "Dec 1, 2026",
