@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.17",
+  "version": "v1.173.18",
   "entries": [
+    {
+      "v": "v1.173.18",
+      "date": "Dec 1, 2026",
+      "items": [
+        "PC HUD cleanup: everything on screen is now neatly grouped so nothing overlaps (phones unchanged)."
+      ]
+    },
     {
       "v": "v1.173.17",
       "date": "Dec 1, 2026",
