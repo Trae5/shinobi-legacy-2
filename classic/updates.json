@@ -1,6 +1,17 @@
 {
-  "version": "v1.173.5",
+  "version": "v1.173.6",
   "entries": [
+    {
+      "v": "v1.173.6",
+      "date": "Dec 1, 2026",
+      "items": [
+        "Dojutsu now awaken on your face: the iris shifts colour, the pattern forms piece by piece, then turns and locks with a pulse of light.",
+        "Every eye has its own awakening, sound and particles, and Left/Right eyes awaken separately and lock together.",
+        "A short close-up of your eyes plays when they awaken. It never locks your controls, and a hit, attack or dodge ends it early.",
+        "New Settings > Game > Eye Awakening: Full, Reduced (no camera move) or Off.",
+        "Item Shop tiles have all-new art: each item sits on its own glowing scene, with stronger glows for Legendary and Mythic."
+      ]
+    },
     {
       "v": "v1.173.5",
       "date": "Dec 1, 2026",
