@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.10",
+  "version": "v1.173.11",
   "entries": [
+    {
+      "v": "v1.173.11",
+      "date": "Dec 1, 2026",
+      "items": [
+        "Every menu, popup and overlay now uses the same blue theme."
+      ]
+    },
     {
       "v": "v1.173.10",
       "date": "Dec 1, 2026",
