@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.14",
+  "version": "v1.173.15",
   "entries": [
+    {
+      "v": "v1.173.15",
+      "date": "Dec 1, 2026",
+      "items": [
+        "New animated 3D title screen: your own ninja stands on a village rooftop at dusk with wind, lanterns, birds and ninjas leaping across the roofs, then the menu fades in (falls back to the classic title on slower devices)."
+      ]
+    },
     {
       "v": "v1.173.14",
       "date": "Dec 1, 2026",
