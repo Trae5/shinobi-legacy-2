@@ -1,6 +1,17 @@
 {
-  "version": "v1.173.6",
+  "version": "v1.173.7",
   "entries": [
+    {
+      "v": "v1.173.7",
+      "date": "Dec 1, 2026",
+      "items": [
+        "Swords now stay sheathed until you draw them: press ; (rebind in Settings > Controls) or tap the new sword button above the Weapon Mastery bar.",
+        "Sheathed, you fight with fists and kicks; drawn, your ninja reaches for the hilt, pulls the blade and takes a guard. Other players see your sword in or out.",
+        "All-new Jutsu menu: a 10-slot loadout bar, categories, search and filters, a card grid and a details panel. Drag, swap or move jutsu between slots.",
+        "Punches, rolls, kunai throws and sword slashes have all-new animations that wind up, strike and recover more naturally. Damage and timing are unchanged.",
+        "Item Shop sneak peek: watch a teaser of the new shop, and the Item Shop opens by itself on Wednesday, Dec 2 at 5 PM (Texas time)."
+      ]
+    },
     {
       "v": "v1.173.6",
       "date": "Dec 1, 2026",
