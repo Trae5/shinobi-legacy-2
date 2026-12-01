@@ -1,0 +1,41 @@
+/* shopicons120.css (up120) - Item Shop tile art: square dark tiles, thin rarity border, rounded corners, full-bleed scene.
+   Scoped to .stArt.s120 inside the Item Shop window (#sl2shop). LIMITED collection banners (.pkCard, .pkTeaser, .pkDetail,
+   .pkDBox) and their art are not matched by anything here. */
+html body #sl2shop .stArt.s120{--s120b:var(--rc,#5fd8ff);position:relative;display:block;width:100%;height:auto;aspect-ratio:1/1;padding:0;margin:0 0 8px;
+  background:#060609;border:1px solid color-mix(in srgb,var(--s120b) 72%,#000);border-radius:12px;overflow:hidden;isolation:isolate;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.05),inset 0 0 18px rgba(0,0,0,.65),0 0 10px color-mix(in srgb,var(--s120b) 28%,transparent)}
+html body #sl2shop .stArt.s120::before,html body #sl2shop .stArt.s120::after{display:none!important;content:none!important}
+html body #sl2shop .stArt.s120>svg.s120Svg{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;filter:none!important;transform:none!important;transition:none}
+html body #sl2shop .stCard.big .stArt.s120{aspect-ratio:auto;height:clamp(180px,26vw,240px)}
+html body #sl2shop .stCard.r-legendary .stArt.s120,html body #sl2shop .stCard.r-mythic .stArt.s120{box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),inset 0 0 18px rgba(0,0,0,.6),0 0 14px color-mix(in srgb,var(--s120b) 45%,transparent)}
+html body #sl2shop .stCard.owned .stArt.s120{filter:saturate(.7) brightness(.9)}
+/* item lift on hover/focus: the scene stays put, only the item moves */
+html body #sl2shop .s120It{transform-box:fill-box;transform-origin:50% 50%;transition:transform .22s ease}
+html body #sl2shop .stCard:hover .s120It,html body #sl2shop .stCard:focus-visible .s120It{transform:translateY(-1.5px) scale(1.05)}
+/* ambient motion (cheap: opacity/transform on a few small nodes) */
+@keyframes s120up{0%{transform:translateY(6px);opacity:0}25%{opacity:.9}100%{transform:translateY(-14px);opacity:0}}
+@keyframes s120down{0%{transform:translate(-3px,-8px);opacity:0}25%{opacity:.9}100%{transform:translate(4px,12px);opacity:0}}
+@keyframes s120tw{0%,100%{opacity:.15}50%{opacity:.95}}
+@keyframes s120spin{to{transform:rotate(360deg)}}
+@keyframes s120flick{0%,86%,100%{opacity:.25}88%{opacity:1}92%{opacity:.5}95%{opacity:1}}
+@keyframes s120lick{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.08)}}
+@keyframes s120glow{0%,100%{opacity:.8}50%{opacity:1}}
+@keyframes s120sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+html body #sl2shop .s120Up{animation:s120up 5.5s linear infinite}
+html body #sl2shop .s120Down{animation:s120down 7s linear infinite}
+html body #sl2shop .s120Tw{animation:s120tw 3.2s ease-in-out infinite}
+html body #sl2shop .s120Spin{transform-box:view-box;transform-origin:50% 52%;animation:s120spin 40s linear infinite}
+html body #sl2shop .s120Flick{animation:s120flick 4.5s linear infinite}
+html body #sl2shop .s120Lick{transform-box:fill-box;transform-origin:50% 100%;animation:s120lick 2.4s ease-in-out infinite}
+html body #sl2shop .s120Glow{animation:s120glow 4s ease-in-out infinite}
+html body #sl2shop .s120Sway{transform-box:fill-box;transform-origin:50% 0;animation:s120sway 3s ease-in-out infinite}
+/* phones: smaller radius, a little less glow; motion only on hover-capable screens to save battery */
+@media (max-width:720px){
+  html body #sl2shop .stArt.s120{border-radius:10px;margin-bottom:6px}
+  html body #sl2shop .stCard.big .stArt.s120{aspect-ratio:1/1;height:auto}
+}
+@media (hover:none){html body #sl2shop .s120Up,html body #sl2shop .s120Down,html body #sl2shop .s120Spin,html body #sl2shop .s120Lick,html body #sl2shop .s120Sway{animation:none}}
+@media (prefers-reduced-motion:reduce){
+  html body #sl2shop .s120Up,html body #sl2shop .s120Down,html body #sl2shop .s120Tw,html body #sl2shop .s120Spin,html body #sl2shop .s120Flick,html body #sl2shop .s120Lick,html body #sl2shop .s120Glow,html body #sl2shop .s120Sway{animation:none!important}
+  html body #sl2shop .stCard:hover .s120It{transform:none}
+}
