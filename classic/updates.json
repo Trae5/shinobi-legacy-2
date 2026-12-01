@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.12",
+  "version": "v1.173.13",
   "entries": [
+    {
+      "v": "v1.173.13",
+      "date": "Dec 1, 2026",
+      "items": [
+        "New Community Hub button: jump to the Shinobi Saga Hub to read the update log, report bugs, share ideas and chat with other players."
+      ]
+    },
     {
       "v": "v1.173.12",
       "date": "Dec 1, 2026",
