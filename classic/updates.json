@@ -1,6 +1,16 @@
 {
-  "version": "v1.173.3",
+  "version": "v1.173.4",
   "entries": [
+    {
+      "v": "v1.173.4",
+      "date": "Dec 1, 2026",
+      "items": [
+        "Heart of the Shinobi no longer vanishes when you reload, and reborn ninjas can switch back to their saved builds at any level.",
+        "Wards reworked: each Ward now blocks up to 12% of damage from its own element only, so all five stack properly.",
+        "Blade Parry's full bonus now counts, giving a wider perfect-block window with swords.",
+        "Battle Medic and Hundred Seals of Renewal now heal on boss kills, and Quick Step and Afterimage Step now protect the 5th dash in a chain."
+      ]
+    },
     {
       "v": "v1.173.3",
       "date": "Dec 1, 2026",

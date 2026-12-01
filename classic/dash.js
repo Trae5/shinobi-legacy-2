@@ -232,7 +232,7 @@ function start(p, S, stage, s, l, u, c, V, cost, M){
   // i-frames: per dash, from its start only. Our own leftover i-frames are cut so a chain is never continuously invulnerable.
   const own = Math.max(0, S.ifUntil - now), other = p.invulnT > own + 1e-3 ? p.invulnT : 0;
   let iv = stage === 1 && CFG.stage1Iframes ? Math.max(CFG.iframes[0], Math.min(0.5, Number(s.dodgeIframes) || 0)) : CFG.iframes[stage - 1];
-  if(stage < 5) iv += M.iframes;
+  iv += M.iframes;   // up114: the skill tree bonus on every dash of a chain, the 5th too
   p.invulnT = Math.max(other, iv); S.ifUntil = now + iv; S.iv = iv;
   try { const T = T3(); if(T && T.Vector3){ p.dashDir = p.dashDir && p.dashDir.set ? p.dashDir.set(dx, 0, dz) : new T.Vector3(dx, 0, dz); } else p.dashDir = { x: dx, y: 0, z: dz }; } catch (e) {}
   try { V && V.dodge && V.dodge(); } catch (e) {}

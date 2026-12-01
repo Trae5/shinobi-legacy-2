@@ -98,7 +98,7 @@ export const EFFECTS = {
   ...Object.fromEntries(["fire", "water", "wind", "lightning", "earth"].flatMap((el) => {
     const N = { fire: "Fire", water: "Water", wind: "Wind", lightning: "Lightning", earth: "Earth" }[el];
     return [[`el.${el}.cost`, E(N + " Release chakra cost", "neg", .15, "jutsu")], [`el.${el}.refund`, E("chakra refunded per " + N + " cast", "pct", .15, "cast")],
-      [`el.${el}.cd`, E(N + " Release cooldowns", "neg", .12, "jutsu")], [`el.${el}.res`, E("technique damage taken (" + N + " ward)", "neg", .08, "hit", .04)],
+      [`el.${el}.cd`, E(N + " Release cooldowns", "neg", .12, "jutsu")], [`el.${el}.res`, E(N + " Release damage taken", "neg", .12, "hit", .06)],
       [`el.${el}.ult`, E(N + " Release damage at mastery 7+", "pct", .15, "jutsu")]];
   })),
   // defense / medical
@@ -494,7 +494,7 @@ for(const [el, [N, root, g, ult]] of Object.entries(EL)) NEW.el.push(
   [`e_${el}_cost`, el, `${N} Economy`, U, 3, [root], { [`el.${el}.cost`]: .04 }, g, `${N} Release jutsu cost less chakra.`],
   [`e_${el}_flow`, el, `${N} Overflow`, U, 3, [root], { [`el.${el}.refund`]: .04 }, g, `Part of the chakra of every ${N} Release cast flows back to you.`],
   [`e_${el}_cast`, el, `Swift ${N}`, R, 3, [`e_${el}_cost`], { [`el.${el}.cd`]: .03 }, "hourglass", `Faster casting: shorter ${N} Release cooldowns.`],
-  [`e_${el}_res`, el, `${N} Ward`, R, 3, [root], { [`el.${el}.res`]: .02 }, "shield", `Knowing ${N} Release means knowing how to stand against techniques: less technique damage taken.`],
+  [`e_${el}_res`, el, `${N} Ward`, R, 3, [root], { [`el.${el}.res`]: .04 }, "shield", `Knowing ${N} Release means knowing how to stand against it: less damage taken from ${N} Release attacks. Only ${N} Release: other elements, weapons and shuriken are not reduced.`],
   [`e_${el}_adv`, el, `Advanced ${N} Mastery`, P, 3, [`e_${el}_cast`, `e_${el}_flow`], { [`nin.${el}`]: .03 }, g, `${N} Release jutsu hit much harder.`],
   [`e_${el}_ult`, el, ult, L, 1, [`e_${el}_adv`], { [`el.${el}.ult`]: .12 }, "crown", `${N} element ultimate: ${N} Release jutsu at mastery 7+ deal much more damage.`, { hidden: 1 }]);
 NEW.el.push(["e_conv", "harm", "Five Natures Convergence", M, 1, ["n_cap"], { "nin.elall": .05 }, "harmony", "Master two element ultimates and every nature answers as one.",

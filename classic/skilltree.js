@@ -12,7 +12,7 @@
 //   dash mods                         slDash.modFn (speed, chain stamina, chain window, i-frames, full recovery).
 // Effects are summed per key over the owned nodes and capped (EFFECTS in skilltree_data.js; duels use the lower PvP
 // caps and HIT_LIMITS). Save: profile.skills v2 (additive; v1 = up86 migrates, see migrate()).
-import * as D from "./skilltree_data.js?v=up103h";
+import * as D from "./skilltree_data.js?v=up114";
 import * as RL from "./skilltree_rules.js?v=up103h";
 export { D as DATA };
 export const VERSION = "sk103.1";
@@ -160,7 +160,7 @@ function validate(p){
   S.free = Math.max(0, Math.floor(num(S.free)));
   const before = S.spent;
   // the client only repairs structure (ids, ranks, prerequisites, exclusive groups, sage gates); the SP bound is the server's
-  const issues = [], nodes = RL.checkNodes(RULES, S.nodes, { level: 1000, reb: 1, sage: sageTier(p) }, issues, "");
+  const issues = [], nodes = RL.checkNodes(RULES, S.nodes, { level: 1000, reb: Math.max(1, Math.floor(num(p.reb))) /*up114*/, sage: sageTier(p) }, issues, "");
   S.nodes = nodes;
   const c = RL.costOfNodes(RULES, nodes);
   if(c < before) addSP(p, before - c);          // refund what was dropped
@@ -169,7 +169,7 @@ function validate(p){
     for(const id of ORDER.filter((x) => !NODES[x].jutsu).reverse().sort((x, y) => (NODES[x].attr ? 1 : 0) - (NODES[y].attr ? 1 : 0))){
       if(over <= 0) break; const n = NODES[id]; while(over > 0 && rankOf(S, id) > 0){ over -= D.costOf(n, rankOf(S, id)); const r = rankOf(S, id) - 1; if(r) S.nodes[id] = r; else delete S.nodes[id]; }
     }
-    S.nodes = RL.checkNodes(RULES, S.nodes, { level: 1000, reb: 1, sage: sageTier(p) }, issues, "");
+    S.nodes = RL.checkNodes(RULES, S.nodes, { level: 1000, reb: Math.max(1, Math.floor(num(p.reb))) /*up114*/, sage: sageTier(p) }, issues, "");
     const c2 = RL.costOfNodes(RULES, S.nodes); if(c2 < before) addSP(p, before - c2);
   }
   S.spent = RL.costOfNodes(RULES, S.nodes);
@@ -179,7 +179,7 @@ function validate(p){
   S.jb = JB.jb; if(back) addSP(p, back);
   if(!Array.isArray(S.builds)) S.builds = [];
   S.builds = S.builds.slice(0, ECON.buildSlots).filter((b) => b && typeof b === "object").map((b, i) => ({ name: String(b.name || "Build " + (i + 1)).slice(0, 24),
-    nodes: RL.checkNodes(RULES, b.nodes, { level: 1000, reb: 1, sage: sageTier(p) }, [], ""), at: num(b.at) }));
+    nodes: RL.checkNodes(RULES, b.nodes, { level: 1000, reb: Math.max(1, Math.floor(num(p.reb))) /*up114*/, sage: sageTier(p) }, [], ""), at: num(b.at) }));
   if(!S.builds.length) S.builds = [{ name: "Build 1", nodes: { ...S.nodes }, at: Date.now() }];
   S.act = clamp(Math.floor(num(S.act)), 0, S.builds.length - 1);
   if(issues.length) S.lastIssues = issues.slice(0, 20);
@@ -374,7 +374,7 @@ export function deleteBuild(p, i){ sync(p); const S = p.skills; if(S.builds.leng
 // check a node set against everything the character has: prerequisites, levels, gates, exclusive rows, SP
 export function checkSet(p, nodes){
   sync(p); const S = p.skills, issues = [];
-  const fixed = RL.checkNodes(RULES, nodes, { level: num(p.level, 1), reb: 0, sage: sageTier(p) }, issues, "");
+  const fixed = RL.checkNodes(RULES, nodes, { level: num(p.level, 1), reb: Math.floor(num(p.reb)) /*up114*/, sage: sageTier(p) }, issues, "");
   for(const id of Object.keys(fixed)) if(NODES[id].gate && NODES[id].gate.bl && !active(p, NODES[id]) && rankOf(S, id) < fixed[id]) issues.push("bloodline:" + id);
   for(const id of Object.keys(fixed)) if(!rarityOk(p, NODES[id]) && rankOf(S, id) < fixed[id]) issues.push("mythic:" + id);
   const cost = RL.costOfNodes(RULES, fixed), have = earned(p);
@@ -536,7 +536,7 @@ export function mxp(p, id, base, lvl){
 }
 export function xp(p, n, src){
   if(!(n > 0) || /^(admin|code|rcode|owner|staff)$/.test(String(src || ""))) return n;
-  if(src === "battle") try { const pl = W.SL && W.SL.game && W.SL.game.player, k = mod("med.kill", p); if(pl && pl.profile === p && k > 0 && !pl.dead) pl.hp = Math.min(num(pl.maxHp), num(pl.hp) + num(pl.maxHp) * k); } catch (e) {}
+  if(src === "battle" || src === "boss" /*up114*/) try { const pl = W.SL && W.SL.game && W.SL.game.player, k = mod("med.kill", p); if(pl && pl.profile === p && k > 0 && !pl.dead) pl.hp = Math.min(num(pl.maxHp), num(pl.hp) + num(pl.maxHp) * k); } catch (e) {}
   return Math.round(n * (1 + mod("shin.xp", p)));
 }
 export function ryo(p, n){ n = num(n); return n > 0 ? Math.round(n * (1 + mod("shin.ryo", p))) : n; }
@@ -545,6 +545,13 @@ export function ryo(p, n){ n = num(n); return n > 0 ? Math.round(n * (1 + mod("s
 function powers(g){ return g && g.powers || null; }
 export const sageOn = (g) => { const w = powers(g); return !!(w && (num(w.sageT) > 0 || /sage/.test(String(w.form || "")) && w.cloak)); };
 export const formOn = (g) => { const w = powers(g); return !!(w && (w.cloak || num(w.sageT) > 0 || num(w.gate) > 0)); };
+// up114: the element of an incoming hit. The hit's own tag (bai.js enemy and boss techniques: t.el), else an enemy
+// technique takes its caster's element (bai.js t._bai.el). Melee, shuriken / thrown weapons and untagged hits have none.
+export function hitEl(t){
+  try { if(!t || t.kind === "melee") return null; let e = t.el != null ? t.el : t.element;
+    if(e == null && t.kind === "jutsu" && t.from && t.from._bai) e = t.from._bai.el;
+    e = typeof e === "string" ? e.toLowerCase() : ""; return D.ELEMENTS.includes(e) ? e : null; } catch (x) { return null; }
+}
 export function hit(g, e, t, r){
   try {
     if(!g || !t || !Number.isFinite(r)) return r;
@@ -618,7 +625,7 @@ export function hit(g, e, t, r){
     if(P.blocking) keep *= 1 - m("def.block");
     if(sageOn(g)) keep *= 1 - m("sage.dr");
     if(t.crit || (t.from && t.from.isBoss)) keep *= 1 - m("sen.danger");
-    if(t.kind !== "melee"){ let res = 0; for(const el of D.ELEMENTS) res += m(`el.${el}.res`); keep *= 1 - Math.min(.12, res); }
+    { const he = hitEl(t); if(he) keep *= 1 - m(`el.${he}.res`); }   // up114: a Ward only against its own element
     if(now < U.lastUntil) keep *= 1 - m("ult.last");
     keep *= 1 - m("ult.all");
     keep = Math.max(1 - (pvp ? HIT_LIMITS.pvpDrMax : HIT_LIMITS.drMax), keep);
@@ -701,7 +708,7 @@ export function installBlock(){
     const d = e && n && e === n.player && e.d;
     if(!d || ((d.parryMul || 1) === 1 && (d.blockCost || 1) === 1)) return orig.apply(this, arguments);
     const C = B.CFG, pw = C.parryWin, cb = C.costBase, cm = C.costMul;
-    C.parryWin = pw * Math.min(1.9, d.parryMul || 1); C.costBase = cb * (d.blockCost || 1); C.costMul = cm * (d.blockCost || 1);
+    C.parryWin = pw * Math.min(2.1 /*up114*/, d.parryMul || 1); C.costBase = cb * (d.blockCost || 1); C.costMul = cm * (d.blockCost || 1);
     try { return orig.apply(this, arguments); } finally { C.parryWin = pw; C.costBase = cb; C.costMul = cm; }
   };
   wrapped.__sk86 = true; wrapped.orig = orig; B.hit = wrapped; blkDone = B; return true;
@@ -737,7 +744,7 @@ export function fxText(fx, ranks = 1){ return Object.entries(fx || {}).map(([k, 
 import * as UI from "./skilltree_ui.js?v=up103c";
 export const tile = String.fromCodePoint(127795);
 const API = { VERSION, DATA: D, RULES, RL, stats, U, sync, stat, jutsu, hit, tick, xp, ryo, mxp, volley, buki, save1, senseR, seeVeil, summonMod, dashMods, installDash, installBlock,
-  mod, raw, available, earned, canBuy, buy, buyAttr, respec, respecCost, revert, nodeState, visibility, fxText, fxLine, sageTier, gateOk, active, weaponClass, jclass,
+  mod, raw, available, earned, canBuy, buy, buyAttr, respec, respecCost, revert, nodeState, visibility, fxText, fxLine, hitEl, sageTier, gateOk, active, weaponClass, jclass,
   builds, saveBuild, renameBuild, deleteBuild, switchBuild, canSwitch, checkSet, summarize, compareBuilds, presetNodes, applyPreset, inCombat, setRandom, migrate, after, emit, toast, rankOf, reqMet, tile,
   canLearn, learn, jutsuOwned, jutsuHow, jutsuSpent, knows, jutsuDef: (id) => { try { const c = ctx(); return c && c.JUTSU && c.JUTSU[id] || null; } catch (e) { return null; } },
   sageOn, formOn };
