@@ -65,6 +65,8 @@ export const SPECIAL_THANKS = {
   lines: [
     "Our early players, testers, supporters, and everyone who contributed feedback, ideas, and inspiration along the way.",
     "To everyone who explored the world before it was finished, reported bugs, tested new systems, and helped Shinobi Legacy continue evolving \u2014 thank you.",
+    "Combat effects: VFX from PVFX Foundry by Pixel VFX Studio (CC0).",
+    "Particle and smoke textures by Kenney (kenney.nl, CC0).",
     "This world would not be the same without you.",
   ],
 };

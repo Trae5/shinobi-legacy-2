@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.18",
+  "version": "v1.173.19",
   "entries": [
+    {
+      "v": "v1.173.19",
+      "date": "Dec 1, 2026",
+      "items": [
+        "Combat overhaul: weapon clashes, parries, smoother dodges, smarter enemies, plus new slash, impact and jutsu effects (fire, lightning, water, wind)."
+      ]
+    },
     {
       "v": "v1.173.18",
       "date": "Dec 1, 2026",
