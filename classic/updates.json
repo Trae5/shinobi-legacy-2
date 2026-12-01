@@ -1,6 +1,14 @@
 {
-  "version": "v1.173.2",
+  "version": "v1.173.3",
   "entries": [
+    {
+      "v": "v1.173.3",
+      "date": "Dec 1, 2026",
+      "items": [
+        "Mystic Marks are held for later. Every mark you own is kept in your save.",
+        "The Marks tile, Mark Catalog and mark key are hidden for now."
+      ]
+    },
     {
       "v": "v1.173.2",
       "date": "Nov 30, 2026",

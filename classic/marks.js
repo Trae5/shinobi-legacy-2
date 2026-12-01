@@ -1358,7 +1358,7 @@ function attach(){
   }
   S.timer = setTimeout(attach, 1000);
 }
-export function boot(){
+export function boot(){ if(W.__slMarksOff === true) return; /*up113 shelve*/
   try{
     W.__SL2statMod = statMod; W.__SL2jmod = jmod; W.__SL2markMod = mod;
     W.__SL2mkix = pl => { try{ return S.ext && S.ext.interactTarget ? S.ext.interactTarget(pl) : null; }catch(e){ return null; } };
