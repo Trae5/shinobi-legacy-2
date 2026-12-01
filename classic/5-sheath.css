@@ -1,0 +1,26 @@
+/* sheath.css (up117): the sword state button + indicator. Same glass look as the hud2 HUD (navy glass, thin blue line,
+   angled corners, gold for the drawn state). Small: one 40 px button and a short label, above the Weapon Mastery bar. */
+#sw117{position:fixed;right:calc(16px + var(--safe-r,0px));bottom:calc(204px + var(--safe-b,0px));z-index:41;display:flex;align-items:center;gap:6px;pointer-events:auto;
+  font:800 11px/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.06em;color:#dff4ff;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#sw117 .sw117Btn{display:flex;align-items:center;gap:7px;min-height:40px;padding:0 10px 0 8px;cursor:pointer;color:inherit;font:inherit;letter-spacing:inherit;
+  background:linear-gradient(160deg,var(--h2bg2,rgba(16,34,72,.9)),var(--h2bg,rgba(6,13,30,.86)));border:1px solid var(--h2line,rgba(110,205,255,.5));
+  border-radius:3px 12px 3px 12px;box-shadow:var(--h2glow,0 0 10px rgba(80,170,255,.25));transition:border-color .2s,box-shadow .2s,transform .08s}
+#sw117 .sw117Btn:hover{border-color:rgba(150,220,255,.9)}
+#sw117 .sw117Btn:active{transform:scale(.96)}
+#sw117 .sw117Btn:focus-visible{outline:2px solid #9fd4ff;outline-offset:2px}
+#sw117 .sw117Ic{width:20px;height:20px;color:#9fd4ff;transition:transform .3s,color .3s;transform:rotate(-40deg)}
+#sw117 .sw117Key{font:700 10px/1 system-ui,sans-serif;padding:3px 5px;border-radius:3px;background:rgba(0,10,30,.6);border:1px solid rgba(120,200,255,.35);color:#bfeaff}
+#sw117 .sw117St{padding:4px 7px;border-radius:2px 8px 2px 8px;background:rgba(5,14,36,.72);border:1px solid rgba(110,205,255,.3);color:#a9bfe6;font-size:10px}
+#sw117.drawn .sw117Btn{border-color:rgba(241,199,91,.75);box-shadow:0 0 12px rgba(241,199,91,.28)}
+#sw117.drawn .sw117Ic{color:#f1c75b;transform:rotate(0)}
+#sw117.drawn .sw117St{color:#f1c75b;border-color:rgba(241,199,91,.45)}
+#sw117.moving .sw117St{opacity:.6}
+#sw117.flash .sw117Btn{animation:sw117Flash .45s ease-out}
+@keyframes sw117Flash{0%{box-shadow:0 0 0 rgba(160,220,255,0)}35%{box-shadow:0 0 18px rgba(160,220,255,.75)}100%{box-shadow:var(--h2glow,0 0 10px rgba(80,170,255,.25))}}
+/* sword arts are not available while the sword is sheathed */
+body.sw117-sheathed #wmHud{opacity:.42;filter:grayscale(.65);pointer-events:none}
+/* phones / tablets: a bigger touch target, label shortened */
+@media (pointer:coarse){#sw117{bottom:calc(196px + var(--safe-b,0px));right:calc(12px + var(--safe-r,0px))}
+  #sw117 .sw117Btn{min-height:48px;min-width:48px;padding:0 12px}#sw117 .sw117Key{display:none}}
+@media (max-width:560px){#sw117 .sw117St{display:none}}
+@media (prefers-reduced-motion:reduce){#sw117 .sw117Ic{transition:none}#sw117.flash .sw117Btn{animation:none}}
