@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.13",
+  "version": "v1.173.14",
   "entries": [
+    {
+      "v": "v1.173.14",
+      "date": "Dec 1, 2026",
+      "items": [
+        "Village safety: enemies can no longer enter villages and keep a 50 m safe zone around each one; enemies now get tougher the farther you travel from a village; XP from kills, bosses, missions and training is boosted (about 2-3x faster leveling); phone HUD buttons, chat and popups no longer overlap."
+      ]
+    },
     {
       "v": "v1.173.13",
       "date": "Dec 1, 2026",
