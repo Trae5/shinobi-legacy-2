@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.7",
+  "version": "v1.173.8",
   "entries": [
+    {
+      "v": "v1.173.8",
+      "date": "Dec 1, 2026",
+      "items": [
+        "Item Shop opening countdown: when the shop opens, everyone in game sees a big 10-second countdown, and the STORE unlocks at zero."
+      ]
+    },
     {
       "v": "v1.173.7",
       "date": "Dec 1, 2026",
