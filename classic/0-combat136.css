@@ -1,0 +1,7 @@
+/* up136 combat overhaul: the one overlay combat136.js makes (a brief white flash on clashes / heavy hits).
+   Never blocks input, never shows when Reduce Motion is on (the JS also scales it to 0 there). */
+.c136Flash{position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;
+  background:radial-gradient(circle at 50% 46%,rgba(255,250,235,var(--c136a,.15)) 0,rgba(255,240,210,calc(var(--c136a,.15)*.4)) 38%,rgba(255,255,255,0) 70%)}
+.c136Flash.on{animation:c136flash .16s ease-out forwards}
+@keyframes c136flash{0%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.c136Flash.on{animation:none;opacity:0}}
