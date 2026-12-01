@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.8",
+  "version": "v1.173.9",
   "entries": [
+    {
+      "v": "v1.173.9",
+      "date": "Dec 1, 2026",
+      "items": [
+        "New Help / Guidebook: press F1 or tap ? from the main menu or in game to search 199 guides on leveling, combat, jutsu, clans, missions and more."
+      ]
+    },
     {
       "v": "v1.173.8",
       "date": "Dec 1, 2026",
