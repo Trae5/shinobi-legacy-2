@@ -1,0 +1,289 @@
+/* theme129.css (up129) - one blue theme everywhere.
+   Brings every screen that still used the old charcoal / crimson / orange look onto the game's blue theme
+   (navy glass panels, thin cyan glow line, gold highlights, cyan focus) that hud2, shop115, menu4, polish and help123 use.
+   Only colours, gradients, borders, shadows and fonts change here. No sizes, spacing, positions or behaviour.
+   Kept on purpose: rarity / element / eye / clan identity colours (var(--rc), var(--cc), var(--pa), skill-tree var(--acc)),
+   HP / chakra / stamina meaning colours, and red used as a meaning (warning, danger, error, threat, loss, enemy).
+   Not touched: Story Mode (story_*, #slStory*, #slSt*), shelved systems (Bleach bw*, Tetsugami colossus_*, Weapon Spirits wm.*),
+   and help123.* (already blue).
+   Specificity: most rules start with "html body" so they beat the old rules and the <style> tags some scripts inject later,
+   while any more specific blue rule that already exists still wins. :where() keeps exclusions at zero specificity. */
+
+/* ---------------------------------------------------------------- 1. shared theme variables */
+:root{--bg:#0b1226;--panel:rgba(14,22,46,.96);--panel2:rgba(22,34,68,.96);--line:rgba(110,205,255,.2);--ink:#eef5ff;--mut:#9fb3cf;
+  --acc:#3b82ff;--acc2:#f1c75b;--gold:#f1c75b;--crim:#3b82ff;--crim2:#1f6fb5}
+/* game font: undo the old crimson layer's Segoe override. Story Mode and the shelved Bleach theme keep the font they had. */
+html,html body{font-family:"Trebuchet MS","Segoe UI",system-ui,-apple-system,sans-serif}
+:where([id^=slSt]),html body.bwTheme{font-family:Segoe UI,Helvetica Neue,system-ui,-apple-system,sans-serif}
+
+/* ---------------------------------------------------------------- 2. base controls (not inside Story Mode) */
+html body .btn:where(:not([id^=slSt] *,#czHelp *,.bwTheme *)){background:linear-gradient(180deg,rgba(22,34,68,.96),rgba(14,22,46,.96));border-color:rgba(110,205,255,.2);color:#eef5ff}
+html body .btn:hover:where(:not(.primary,.danger,.conf,[id^=slSt] *,#czHelp *,.bwTheme *)){background:linear-gradient(180deg,rgba(28,70,160,.55),rgba(22,34,68,.96));border-color:rgba(95,216,255,.55)}
+html body .btn.primary:where(:not([id^=slSt] *,#czHelp *,.bwTheme *)){background:linear-gradient(180deg,#46b7ff,#3b82ff 55%,#1f6fb5);border-color:#8cc8ff;color:#fff;text-shadow:0 1px 0 #06102a}
+html body .btn.primary:hover:where(:not([id^=slSt] *,#czHelp *,.bwTheme *)){box-shadow:0 0 0 1px rgba(95,216,255,.45),0 4px 16px rgba(30,120,220,.28)}
+html body:not(.slNoPolish) .btn.primary:not([disabled]):hover{box-shadow:0 0 0 1px rgba(241,199,91,.45),0 4px 18px rgba(30,120,220,.28),inset 0 1px 0 rgba(255,255,255,.18)}
+html body .card:where(:not([id^=slSt] *,#czHelp *,.bwTheme *)){background:linear-gradient(170deg,#0c1526 0%,#080e1a 100%);border-color:rgba(110,185,255,.22);box-shadow:0 20px 60px rgba(0,0,0,.68)}
+html body .x:hover,html body .mX:hover{background:rgba(95,216,255,.18)}
+html body .tabs:where(:not([id^=slSt] *,#czHelp *,.bwTheme *)){background:rgba(6,13,30,.55);border-bottom-color:rgba(110,205,255,.18)}
+html body .chip:where(:not([id^=slSt] *,#czHelp *,.bwTheme *)){background:rgba(255,255,255,.05);border-color:rgba(110,205,255,.2)}
+html body .chip:hover:where(:not([id^=slSt] *,#czHelp *,.bwTheme *)){border-color:rgba(95,216,255,.55)}
+html body .chip.on:where(:not([id^=slSt] *,#czHelp *,.bwTheme *)){background:linear-gradient(180deg,#3b82ff,#1f6fb5);border-color:rgba(95,216,255,.55);color:#fff}
+html body .pgSub .chip.on{background:linear-gradient(180deg,#3b82ff,#1f6fb5);border-color:transparent}
+html body .sw.on{box-shadow:0 0 0 3px #3b82ff}
+html body .who .lv{background:linear-gradient(180deg,#3b82ff,#1f6fb5);border-color:rgba(110,205,255,.5)}
+
+/* ---------------------------------------------------------------- 3. dialogue, prompts, toasts, banner */
+html body .dialog:where(:not([id^=slSt] *,#czHelp *,.bwTheme *)){background:linear-gradient(180deg,rgba(22,34,68,.96),rgba(14,22,46,.96));border-color:rgba(110,205,255,.38);border-top-color:#5fd8ff}
+html body .prompt{background:rgba(6,13,30,.92);border-color:#5fd8ff}
+html body .prompt kbd{background:#3b82ff}
+html body .toast{background:linear-gradient(90deg,rgba(14,22,46,.96),rgba(6,13,30,.92));border-color:rgba(110,205,255,.2)}
+html body .toast.warn{border-left-color:#e8433f;border-color:rgba(255,80,80,.45)}   /* warning keeps its red */
+html body .banner .b1{text-shadow:2px 2px 0 #1f6fb5,0 0 26px rgba(40,170,255,.38)}
+html body .mpL{background:rgba(6,13,30,.92);border-left-color:#5fd8ff}
+html body .cCard{border-left-color:#5fd8ff}
+html body .ulEntry.latest{border-color:rgba(95,216,255,.55);background:rgba(95,216,255,.06)}
+
+/* ---------------------------------------------------------------- 4. touch buttons and HUD bits */
+html body .tb{background:radial-gradient(circle at 50% 35%,rgba(28,70,160,.55),rgba(6,13,30,.92));border-color:rgba(110,205,255,.5);box-shadow:0 0 0 1px #000,inset 0 0 0 1px rgba(95,216,255,.22)}
+html body .whBtnPc{background:linear-gradient(180deg,#0d1630,#080d1c)!important;border-color:rgba(110,205,255,.5)!important}
+html body .s-attack{background:linear-gradient(180deg,#46b7ff,#1f6fb5);border-color:#8cc8ff}
+html body .s-attack.down{background:linear-gradient(180deg,#8cc8ff,#3b82ff)}
+html body #fbMoves{border-color:#5fd8ff;color:#bfe3ff}
+html body .tracker .qtH b{color:#bfe3ff}
+html body .qtR.on{background:rgba(95,216,255,.18)}
+html body .qtX{background:rgba(22,34,68,.96);box-shadow:inset 0 0 0 1px rgba(110,205,255,.38)}
+html body .qtX:hover{background:rgba(28,70,160,.55)}
+html body .wpArrow i{filter:drop-shadow(0 0 4px rgba(0,0,0,.8)) drop-shadow(0 0 2px #3b82ff)}          /* arrow keeps its gold fill */
+html body .wpArrow b,html body .wpTag b{background:rgba(6,13,30,.92);border-color:#5fd8ff}
+
+/* ---------------------------------------------------------------- 5. Jutsu menu (up118): charcoal/red -> blue (same set as help123) */
+html body .j118{--j-bg:#0b1226;--j-p1:rgba(14,22,46,.96);--j-p2:rgba(22,34,68,.96);--j-p3:rgba(28,70,160,.45);--j-ln:rgba(110,205,255,.2);--j-ln2:rgba(110,205,255,.38);
+  --j-ink:#eef5ff;--j-mut:#9fb3cf;--j-dim:#8ea6c8;--j-red:#3b82ff;--j-redbg:rgba(95,216,255,.14);--j-gold:#f1c75b;--j-goldbg:rgba(241,199,91,.12);
+  font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
+html body .j118 .j118Hint{border-color:rgba(95,216,255,.45)}
+html body .j118 .j118Slot.sel,html body .j118 .j118Card.sel{border-color:#5fd8ff;box-shadow:inset 0 0 0 1px #5fd8ff,0 0 14px rgba(40,170,255,.32)}
+html body .j118 .j118Slot.gold:not(.sel){border-color:rgba(241,199,91,.45)}
+html body .j118.placing .j118Slot{border-color:rgba(95,216,255,.55)}
+html body .j118 .j118Grid::-webkit-scrollbar-thumb,html body .j118 .j118Side::-webkit-scrollbar-thumb,html body .j118 .j118Det::-webkit-scrollbar-thumb{background:rgba(95,216,255,.35)}
+html body .j118 .j118Card.eq{border-left-color:rgba(95,216,255,.7)}
+html body .j118 .j118R.r-legendary,html body .j118 .j118R.r-mythic,html body .j118 .j118R.r-secret,html body .j118 .j118R.r-celestial,html body .j118 .j118R.r-ult{border-color:rgba(241,199,91,.45)}
+html body .j118 .j118R.r-rare,html body .j118 .j118R.r-epic{color:#cfe2f5;border-color:rgba(110,205,255,.38)}
+html body .j118 .j118Desc{color:#cfe2f5}
+html body .j118 .j118Btn:hover{background:rgba(28,70,160,.55)}
+html body .j118 .j118Btn.main{background:linear-gradient(180deg,#46b7ff,#3b82ff);border-color:#8cc8ff}
+html body .j118 .j118Btn.main:hover{background:linear-gradient(180deg,#5fd8ff,#46b7ff)}
+html body .j118 :focus-visible{outline-color:#5fd8ff}
+
+/* ---------------------------------------------------------------- 6. Shinobi Menu tabs (clan, eye awakening, training seats, achievements, characters) */
+html body .kaHead{background:linear-gradient(135deg,#0d1630,#080d1c);border-color:rgba(110,205,255,.2);border-left-color:#5fd8ff}
+html body .kaTab{background:rgba(14,22,46,.96);color:#9fb3cf;border-color:rgba(110,205,255,.2)}
+html body .kaTab.on{background:rgba(28,70,160,.55);border-color:#5fd8ff;box-shadow:0 0 10px rgba(40,170,255,.25)}
+html body .kaCard{background:rgba(14,22,46,.96);border-color:rgba(110,205,255,.2)}
+html body .kaLogRow:not(.bad){background:rgba(22,34,68,.9)}
+html body .pgHero{background:linear-gradient(120deg,rgba(14,22,46,.96),rgba(13,28,58,.75))}    /* border/glow keep var(--cc) */
+html body .pgCrest{background:radial-gradient(circle,color-mix(in srgb,var(--cc,#3b82ff) 40%,#000),#080d1c 72%)}
+html body .pgAwake{border-color:rgba(241,199,91,.35);background:rgba(13,28,58,.4)}
+html body .tnSeat{background:rgba(14,22,46,.96)}
+html body .tnSeat.me{box-shadow:inset 3px 0 #5fd8ff}
+html body .achCard{background:linear-gradient(180deg,rgba(14,22,46,.96),rgba(6,13,30,.92));border-color:rgba(241,199,91,.55);box-shadow:0 6px 24px rgba(0,0,0,.5),inset 0 0 0 1px rgba(95,216,255,.15)}
+html body .chCard{background:linear-gradient(135deg,rgba(95,216,255,.16),transparent 60%);border-color:rgba(110,205,255,.22)}
+html body .chPrev{background:radial-gradient(circle at 50% 60%,rgba(59,130,255,.25),rgba(0,0,0,.35) 70%)}
+html body .mmChip{border-color:rgba(110,205,255,.38);background:rgba(6,13,30,.92)}
+
+/* ---------------------------------------------------------------- 7. confirm box, modes panel, realm / trial UI, wheel */
+html body .slConf{background:rgba(3,7,18,.84)}
+html body .slConfC{background:radial-gradient(120% 90% at 50% 0,#0d1630,#080d1c);border-color:rgba(110,205,255,.2);outline-color:rgba(95,216,255,.45)}
+html body .modesPanel{background:rgba(6,13,30,.92);border-color:rgba(110,205,255,.5)}
+html body .mHead{color:#8cc8ff}
+html body .mBtn{background:rgba(22,34,68,.9);border-color:rgba(110,205,255,.5);color:#eaf6ff}
+html body .mBtn.on{background:linear-gradient(180deg,#3b82ff,#1f6fb5)}
+html body #realmUI,html body #realmTop .rtInfo{background:rgba(6,13,30,.92);border-color:rgba(110,205,255,.5)}
+html body #realmUI .rWho,html body #realmTop .rtInfo b{color:#8cc8ff}
+html body #realmUI .rTrust .bar i{background:linear-gradient(90deg,#3b82ff,#5fd8ff)}
+html body #wheel{background:radial-gradient(circle at center,rgba(13,28,58,.4),rgba(3,7,18,.84))}
+html body #wheel.mw{background:radial-gradient(circle at center,rgba(13,28,58,.6),rgba(3,7,18,.84))}
+html body .crCine{background:radial-gradient(ellipse at 50% 30%,#0d1630,#080d1c 70%)}
+html body .crRoll h4{color:#5fd8ff}
+
+/* ---------------------------------------------------------------- 8. owner / admin panel (orange -> blue) */
+html body .adGateCard{background:linear-gradient(180deg,#0d1630,#080d1c);border-color:#3b82ff;box-shadow:0 0 0 4px rgba(95,216,255,.15),0 20px 60px rgba(0,0,0,.6)}
+html body .adGateCard input[type=password]{border-color:rgba(110,205,255,.38);background:#080d1c}
+html body .adSeal,html body .adLogo .k{color:#eaf6ff;background:radial-gradient(circle,#3b82ff,#1f6fb5);box-shadow:0 0 18px rgba(40,170,255,.38)}
+html body .adPanel{background:linear-gradient(180deg,rgba(14,22,46,.96),rgba(6,13,30,.92));border-left-color:#3b82ff}
+html body .adPanel header{border-bottom-color:rgba(110,205,255,.25);background:repeating-linear-gradient(90deg,rgba(95,216,255,.06) 0 2px,transparent 2px 14px),linear-gradient(90deg,#06102a,#080d1c)}
+html body .adLogo small,html body .adKv b{color:#8cc8ff}
+html body .adTabs,html body .adStatus{border-color:rgba(110,205,255,.2)}
+html body .adTabs button{color:#cfe2f5;background:rgba(255,255,255,.04);border-color:rgba(110,205,255,.18)}
+html body .adTabs button.on{background:linear-gradient(180deg,#3b82ff,#1f6fb5);border-color:#8cc8ff}
+html body .adStatus:not(.bad){color:#bfe3ff}
+html body .adCard{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.04));border-color:rgba(110,205,255,.22)}
+html body .adCard:before{background:linear-gradient(#5fd8ff,#3b82ff)}
+html body .adLab{color:#9fb3cf}
+html body .adField{color:#cfe2f5}
+html body .adPanel input[type=number],html body .adPanel input[type=text],html body .adPanel select{border-color:rgba(110,205,255,.3);background:#080d1c}
+html body .adPanel input[type=range]{accent-color:#3b82ff}
+html body .adToggle{border-color:rgba(110,205,255,.25)}
+html body .adToggle i{background:#0d1630}
+html body .adToggle.on i{background:#3b82ff}
+html body .adJ{border-color:rgba(110,205,255,.2)}
+html body .adLog{background:#080d1c;border-color:rgba(110,205,255,.25);color:#bfe3ff}
+html body .adHudBtn{background:linear-gradient(180deg,#3b82ff,#1f6fb5)!important;border-color:#8cc8ff!important}
+html body .tmenu .adHudBtn{color:#f1c75b;border-color:rgba(241,199,91,.55)}
+html body #adCodes .rcoTile,html body #adCodes .rcoRow{background:rgba(14,22,46,.96);border-color:rgba(110,205,255,.2)}
+html body #adCodes .rcoEd input,html body #adCodes .rcoEd textarea,html body #adCodes .rcoEd select,html body #adCodes .rcoQ{background:#080d1c;border-color:rgba(110,205,255,.38)}
+html body #adCodes .rcoPrev{border-color:rgba(241,199,91,.35);background:rgba(13,28,58,.6)}
+html body #adCodes td,html body #adCodes th{border-bottom-color:rgba(110,205,255,.18)}
+
+/* ---------------------------------------------------------------- 9. Item Shop countdown (up122) and sneak peek (up121) */
+html body #cd122{color:#eaf6ff}
+html body #cd122 .cd122Vig{background:radial-gradient(55% 55% at 50% 50%,rgba(13,28,58,.6) 0,rgba(6,13,30,.92) 60%,rgba(0,0,0,.8) 100%)}
+html body #cd122 .cd122Rays{background:repeating-conic-gradient(from 0deg,rgba(95,216,255,.06) 0 5deg,transparent 5deg 15deg)}
+html body #cd122 .cd122Tok{filter:drop-shadow(0 0 16px rgba(241,199,91,.6))}
+html body #cd122 .cd122Kick{color:#8cc8ff}
+html body #cd122 .cd122Pr{stroke:#5fd8ff;filter:drop-shadow(0 0 6px #3b82ff)}
+html body #cd122 .cd122N{background:linear-gradient(180deg,#eaf6ff 10%,#5fd8ff 55%,#3b82ff 95%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 18px rgba(40,170,255,.38))}
+html body #cd122 .cd122X{border-color:rgba(110,205,255,.38);background:rgba(6,13,30,.92)}
+html body #cd122 .cd122X:focus-visible{outline-color:#5fd8ff}
+html body #cd122.open .cd122Kick{background:linear-gradient(180deg,#eaf6ff,#f1c75b 55%,#e3bf6a);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 6px 26px rgba(241,199,91,.6))}   /* .last and .cancel keep their red */
+html body #sp121Peek{color:#eaf6ff;background:#080d1c}
+html body #sp121Peek .sp121Panel{background:linear-gradient(180deg,rgba(22,34,68,.96),rgba(14,22,46,.96));border-color:rgba(110,205,255,.38);box-shadow:0 30px 90px rgba(0,0,0,.68),0 0 0 1px rgba(0,0,0,.5) inset,0 0 60px rgba(40,170,255,.25)}
+html body #sp121Peek .sp121Tabs span.on{background:linear-gradient(180deg,#5fd8ff,#3b82ff);color:#06102a}
+html body #sp121Peek .sp121Art{background:#080d1c}
+html body #sp121Peek .sp121Head{text-shadow:0 4px 30px rgba(40,170,255,.38);background:linear-gradient(180deg,#eaf6ff,#8cc8ff 60%,#3b82ff);-webkit-background-clip:text;background-clip:text}
+html body #sp121Peek .sp121Bar{background:rgba(255,255,255,.08)}
+html body #sp121Peek .sp121Bar i{background:linear-gradient(90deg,#5fd8ff,#3b82ff)}
+html body #sp121Peek .sp121Soon{background:rgba(255,255,255,.05);border-color:rgba(110,205,255,.25)}
+html body #sp121Peek .sp121Skip:hover{background:rgba(95,216,255,.14)}
+html body #sp121Peek :focus-visible{outline-color:#5fd8ff}
+
+/* ---------------------------------------------------------------- 10. skill tree: neutrals only (category colour var(--acc) is set by the game per tree) */
+html body #slSkills.sk{color:#eef5ff;background:#0b1226;--line:rgba(110,205,255,.2);--muted:#9fb3cf;--gold:#f1c75b;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
+html body .sk .skBg{background:radial-gradient(ellipse 60% 50% at 50% 42%,color-mix(in srgb,var(--acc) 13%,transparent),transparent 70%),
+  radial-gradient(ellipse 40% 35% at 12% 90%,rgba(95,216,255,.06),transparent 70%),radial-gradient(ellipse 40% 35% at 90% 8%,rgba(241,199,91,.07),transparent 70%),
+  linear-gradient(180deg,#0d1630,#080d1c)}
+html body .sk .skNode{border-color:rgba(110,205,255,.22);background:radial-gradient(circle at 40% 35%,#0d1630,#080d1c);color:#8ea6c8}
+html body .sk .skNode .skRk{background:#0d1630;border-color:rgba(110,205,255,.3);color:#cfe2f5}
+html body .sk .skZoom button{background:rgba(6,13,30,.92);color:#cfe2f5}
+html body .sk .skTip{background:rgba(6,13,30,.92)}
+html body .sk .skToast{background:rgba(14,22,46,.96)}
+html body .sk .skModal{background:#0c1526}
+html body .sk .skSel{background:#080d1c}
+html body .sk.skMobile .skNav,html body .sk.skMobile .skInfo{background:#0c1526}
+html body .sk .skPts b{color:#eaf6ff}
+html body .sk .skPts span,html body .sk .skBuildTop{color:#cfe2f5}
+html body .sk .skPts small{color:#8ea6c8}
+html body .sk .skChip{color:#cfe2f5}
+html body .sk .skX{color:#eaf6ff}
+
+/* ---------------------------------------------------------------- 11. redeem codes (codes.css) */
+html body .rcCard{background:linear-gradient(180deg,#0d1630,#080d1c);border-color:rgba(110,205,255,.38);box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 0 1px rgba(95,216,255,.12) inset;color:#eef5ff}
+html body .rcSeal{background:radial-gradient(circle at 30% 30%,#3b82ff,#06102a);border-color:#5fd8ff}
+html body .rcX,html body .rcMsg:not(.bad){color:#9fb3cf}
+html body #rcInput{background:#080d1c;border-color:rgba(110,205,255,.38)}
+html body #rcInput:focus{border-color:#5fd8ff;box-shadow:0 0 0 3px rgba(95,216,255,.18)}
+html body .rcGo{background:linear-gradient(180deg,#46b7ff,#1f6fb5);border-color:#8cc8ff}
+html body .rcRw{background:rgba(22,34,68,.96);border-color:rgba(241,199,91,.35);color:#f1c75b}
+html body .rcCard h4{color:#e3bf6a}
+html body .rcItem{background:rgba(14,22,46,.96);border-color:rgba(110,205,255,.2)}
+html body .rcUse,html body .rcChip{background:rgba(22,34,68,.96);color:#f1c75b;border-color:rgba(241,199,91,.45)}
+
+/* ---------------------------------------------------------------- 12. clan details (ck_core.js) */
+html body #ckDetails .ckBox{background:linear-gradient(180deg,#0d1630,#080d1c);border-color:rgba(110,205,255,.38);color:#eef5ff}
+html body #ckDetails .ckX,html body #ckDetails .ckTabs button{background:rgba(22,34,68,.96);border-color:rgba(110,205,255,.25);color:#cfe2f5}
+html body #ckDetails .ckTabs button.on{background:linear-gradient(180deg,#3b82ff,#1f6fb5);border-color:#5fd8ff;color:#fff}
+html body #ckDetails .ckSec{background:rgba(14,22,46,.96);border-color:rgba(110,205,255,.2)}
+html body #ckDetails .ckSec h4{color:#f1c75b}
+html body #ckDetails .ckAb,html body #ckDetails .ckSt{border-top-color:rgba(110,205,255,.18)}
+html body #ckDetails .ckAb .k{background:#0d1630;color:#9fb3cf}
+html body #ckDetails .ckMeter{background:#0d1630}
+html body #ckDetails .ckWyrm button{background:rgba(14,22,46,.96);border-color:rgba(110,205,255,.38)}
+html body #ckDetails .ckWyrm button.full{background:rgba(28,70,160,.55);border-color:#5fd8ff}
+
+/* ---------------------------------------------------------------- 13. eye and mark collections (eyecat.js, markcat.js) - card colours stay var(--rc) */
+html body .ecFil button,html body .ecNav button,html body .mcFil button,html body .mcNav button{border-color:rgba(110,205,255,.25);background:rgba(14,22,46,.96);color:#eef5ff}
+html body .ecFil button.on,html body .mcFil button.on,html body .ecBadge.eq,html body .mcBadge.eq,html body .ecEqB.on,html body .ecSide{background:#f1c75b;color:#1a1408;border-color:#f1c75b}
+html body .ecCard,html body .mcCard{background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--rc) 22%,transparent),rgba(14,22,46,.96) 70%)}
+html body .ecCard.dk,html body .mcCard.dk{background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--rc) 10%,transparent),rgba(6,13,30,.92) 70%);color:#8ea6c8}
+html body .ecPan,html body .mcPan{background:linear-gradient(180deg,color-mix(in srgb,var(--rc) 18%,#0d1630),#080d1c 40%)}
+html body .ecEqB:not(.on),html body .mcEqB{background:rgba(14,22,46,.96);border-color:#f1c75b;color:#f1c75b}
+html body .ecRes{background:rgba(14,22,46,.96);border-color:rgba(110,205,255,.2)}
+html body .ecResCmp select{background:#0d1630;border-color:rgba(110,205,255,.25)}
+
+/* ---------------------------------------------------------------- 14. eye lineage, summons, shrine, villages */
+html body #eylTalk{background:rgba(14,22,46,.96)}
+html body #eylPan .in{background:rgba(14,22,46,.96);border-color:rgba(110,205,255,.25)}
+html body #eylPan .lead{border-top-color:rgba(110,205,255,.18)}
+html body #eylPan button{background:rgba(22,34,68,.96);border-color:rgba(110,205,255,.3)}
+html body #eylHud{background:rgba(6,13,30,.92)}                          /* left accent keeps its eye colour */
+html body #sm2Trk,html body #sm2Chip{background:rgba(6,13,30,.92)}
+html body #sm2Notes div{background:rgba(6,13,30,.92)}
+html body #sm2Dlg{background:rgba(6,13,30,.92);border-color:rgba(110,205,255,.38)}
+html body #sm2Chip button{background:rgba(22,34,68,.96)}
+html body #sm2Trk s,html body .sm2Bar,html body .sm2Chip{background:#0d1630}
+html body .sm2Chip.lv{background:#1f6fb5}   /* the contract scroll (#sm2Sign) keeps its parchment and seal red */
+html body .gkBig{background:radial-gradient(circle at 50% 60%,color-mix(in srgb,var(--fc,#f1c75b) 20%,transparent),transparent 70%),#080d1c}
+html body .gkOwner{border-color:#5fd8ff}
+html body .vxHero{border-color:rgba(241,199,91,.35);background:linear-gradient(135deg,rgba(14,22,46,.96),rgba(13,28,58,.75))}
+html body .vxCard{background:rgba(14,22,46,.96);border-color:rgba(110,205,255,.18)}   /* left accent keeps var(--vc) */
+
+/* ---------------------------------------------------------------- 15. ninja exams (exams2.js): navy with gold accents */
+html body .ex2Card{background:linear-gradient(160deg,rgba(22,34,68,.96),rgba(6,13,30,.92));border-color:rgba(241,199,91,.5);box-shadow:0 18px 60px rgba(0,0,0,.68),0 0 40px rgba(40,170,255,.25)}
+html body .ex2Ov.hud .ex2Card,html body .ex2Say,html body .ex2Hud{background:rgba(6,13,30,.92);color:#eef5ff}
+html body .ex2Btn,html body .ex2Grade:not(.F),html body .ex2Touch.on{background:#f1c75b;border-color:#f1c75b;color:#1a1408}
+html body .ex2Opt:not(.bad){background:rgba(22,34,68,.9);border-color:rgba(110,205,255,.35);color:#eef5ff}
+html body .ex2Meter{background:linear-gradient(0deg,rgba(6,13,30,.92),rgba(13,28,58,.75))}
+html body .ex2Touch:not(.on){background:rgba(13,28,58,.75);border-color:#f1c75b;color:#f1c75b}
+html body .ex2Riv{background:rgba(13,28,58,.4);border-color:rgba(110,205,255,.22)}
+
+/* ---------------------------------------------------------------- 16. online party, duel and profile cards (mpx.js) - HP bars stay red */
+html body .mpChatMain.on{border-color:#f1c75b;box-shadow:0 0 0 2px rgba(95,216,255,.45)}
+html body .mpxParty{background:rgba(6,13,30,.92);border-color:rgba(110,205,255,.25);border-left-color:#5fd8ff;color:#eef5ff}
+html body .mpxIv,html body .mpxRes{background:rgba(6,13,30,.92);border-color:rgba(110,205,255,.38);border-top-color:#5fd8ff;color:#eef5ff}
+html body .mpxDb{background:rgba(6,13,30,.92);border-color:rgba(110,205,255,.3)}
+html body .mpxCd{color:#f1c75b;text-shadow:0 0 24px rgba(40,170,255,.38),0 2px 0 #000}
+html body .mpxCard{background:linear-gradient(180deg,rgba(22,34,68,.96),rgba(14,22,46,.96));border-color:rgba(110,205,255,.3);border-top-color:#5fd8ff;color:#eef5ff}
+html body .mpxRow:hover{border-color:#5fd8ff}
+html body .mpxPfHead .crest{background:radial-gradient(circle,#1f6fb5,#06102a);border-color:#f1c75b}
+html body .mpxIn{background:#080d1c;border-color:rgba(110,205,255,.3)}
+
+/* ---------------------------------------------------------------- 17. credits (credits.js) */
+html body #crx .crxShade{background:linear-gradient(180deg,rgba(3,7,18,.84) 0%,rgba(6,13,30,.92) 38%,rgba(6,13,30,.92) 62%,rgba(3,7,18,.84) 100%),radial-gradient(ellipse at 50% 45%,rgba(95,216,255,.06),transparent)}
+html body #crx .crxH{color:#8cc8ff}
+html body #crx .crxH:after{background:linear-gradient(90deg,transparent,rgba(95,216,255,.75),transparent)}
+html body #crx .crxFounder .crxRole,html body #crx .crxClose .crxCl2,html body #crx .crxCore .crxRole,html body #crx .crxMsV{color:#5fd8ff}
+html body #crx .crxCore{border-color:rgba(110,205,255,.35);background:linear-gradient(180deg,rgba(95,216,255,.06),transparent)}
+html body #crx .crxCore .crxH,html body #crx .crxThanks p.crxLast{color:#cfe2f5}
+html body #crx .crxMs:before{background:#1f6fb5;box-shadow:0 0 0 3px rgba(95,216,255,.22)}
+html body #crx .crxMs.cur:before{background:#5fd8ff}
+html body #crx button.crxBtn{background:rgba(6,13,30,.92);border-color:rgba(110,205,255,.35)}
+html body #crx button.crxBtn:hover,html body #crx button.crxBtn:focus-visible{border-color:#5fd8ff;background:rgba(28,70,160,.55)}
+html body #crx .crxSweep{background:linear-gradient(100deg,transparent,rgba(95,216,255,.3),rgba(255,255,255,.35),rgba(95,216,255,.3),transparent)}
+
+/* ---------------------------------------------------------------- 18. legacy log: empty threat pip only (the rest is threat meaning) */
+html body .lg-threat i:not(.on){background:#0d1630}
+
+/* ---------------------------------------------------------------- 19. radial Menu wheel, owner map/teleport, powers, reel, credit roll logo */
+html body .mwGlow{box-shadow:0 0 60px 8px rgba(95,216,255,.3),inset 0 0 50px rgba(59,130,255,.25)}
+html body .mwSmoke{background:radial-gradient(ellipse 45% 30% at 18% 78%,rgba(28,70,160,.45),transparent 70%),radial-gradient(ellipse 40% 28% at 84% 22%,rgba(28,70,160,.45),transparent 70%)}
+html body .mwHub{background:radial-gradient(circle,#0d1630 0,#080d1c 70%);border-color:rgba(110,205,255,.6);box-shadow:0 0 24px rgba(95,216,255,.35),inset 0 0 18px rgba(59,130,255,.25)}
+html body .mwHub small{color:#9fb3cf}
+html body .mwEmb{background:linear-gradient(180deg,#eaf6ff,#5fd8ff);filter:drop-shadow(0 0 4px rgba(95,216,255,.6))}
+html body .mwX{background:rgba(6,13,30,.92);border-color:rgba(110,205,255,.6)}
+html body .mwX:hover,html body .mwX:focus-visible{background:rgba(28,70,160,.55);border-color:#5fd8ff}
+html body .mwSeg path{fill:#0d1630;stroke:rgba(110,205,255,.38)}
+html body .mwSeg.mwR1 path{fill:#080d1c}
+html body .mwSeg.mwLock path{fill:#080d1c;stroke:rgba(110,205,255,.2)}
+html body .mwSeg.mwLock.hot path{fill:#0d1630;stroke:#8ea6c8}
+html body #mwHot stop:first-child{stop-color:#06102a}
+html body #mwHot stop:last-child{stop-color:#1f6fb5}
+html body .adW2{border-color:rgba(110,205,255,.2);color:#8ea6c8;background:rgba(6,13,30,.92)}
+html body .adW2 .pill{background:#0d1630;color:#9fb3cf}
+html body #adMap{border-color:rgba(110,205,255,.38)}
+html body #minimap.adTp{box-shadow:0 0 0 3px rgba(95,216,255,.7)}
+html body.hud2 #hud #minimap.adTp{box-shadow:0 0 0 3px rgba(95,216,255,.7),0 0 18px rgba(60,180,255,.6)}
+html body #pwMore{background:linear-gradient(180deg,rgba(28,70,160,.45),rgba(6,13,30,.92));border-color:rgba(110,205,255,.6)}
+html body .pwSync .lab{color:#5fd8ff}
+html body .reelMark{background:linear-gradient(#eaf6ff,#f1c75b);box-shadow:0 0 10px #f1c75b}
+html body .crRoll .logo .l1{text-shadow:0 0 22px rgba(95,216,255,.35),3px 3px 0 #06102a}
+html body .crRoll .logo .l2{color:#7fd4ff;text-shadow:0 0 18px rgba(95,216,255,.55)}
+html body .crRoll .crBig{color:#f1c75b;text-shadow:0 0 18px rgba(241,199,91,.5)}
