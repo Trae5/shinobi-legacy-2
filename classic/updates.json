@@ -1,6 +1,15 @@
 {
-  "version": "v1.173.4",
+  "version": "v1.173.5",
   "entries": [
+    {
+      "v": "v1.173.5",
+      "date": "Dec 1, 2026",
+      "items": [
+        "The shop got a full makeover to match the blue HUD, with sharper cards and rarity glows.",
+        "Limited Collections now get their own dramatic banners, so you can see everything inside before you buy.",
+        "Shop items in Tetsu's Ninja Supply and village shops have new hand-drawn icons."
+      ]
+    },
     {
       "v": "v1.173.4",
       "date": "Dec 1, 2026",
