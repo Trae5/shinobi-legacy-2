@@ -287,7 +287,7 @@ function renderSettingsPanel(p, root, a, B) {
         slide("brightness", "Brightness", "Makes the whole game picture brighter or darker.", 0.7, 1.3, 0.05),
         sec("Performance"),
         onoff("showFps", "Show FPS", "Shows your frames per second and the graphics level in the corner of the screen."),
-        show("Frame Rate Limit", "The game runs at your screen's refresh rate.", "Coming in a later update"));
+        ...(globalThis.__slPerf127 ? [] : [show("Frame Rate Limit", "The game runs at your screen's refresh rate.", "Coming in a later update")]));
     } else if (m === "audio") {
       e(sec("Sound"), pill("muted", "Sound", "Turns every sound in the game on or off.", [[!1, "On"], [!0, "Off"]]),
         slide("master", "Master Volume", "The volume of everything in the game.", 0, 1, 0.05),

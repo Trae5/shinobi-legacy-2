@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.11",
+  "version": "v1.173.12",
   "entries": [
+    {
+      "v": "v1.173.12",
+      "date": "Dec 1, 2026",
+      "items": [
+        "New Graphics settings: quality presets (Auto to Ultra), an FPS limit from 30 to 240, Smart Performance and a cleaner FPS counter. Fixes for freezes and slowdowns that used to need a reload."
+      ]
+    },
     {
       "v": "v1.173.11",
       "date": "Dec 1, 2026",

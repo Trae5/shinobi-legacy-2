@@ -5,7 +5,7 @@
 // value and default is the one the up78 menu (set78.js) writes. Every change applies live and is saved automatically.
 // Favourites live in localStorage "slSet2Fav" (never in the game save). Off switch: localStorage.slSet2 = "0" opens the
 // up78 menu instead (set78.js, unchanged). Extension rows (globalThis.slSettingsRows.add(cat, fn)) keep working.
-import { renderSettingsPanel as render78 } from "./set78.js?v=up94";
+import { renderSettingsPanel as render78 } from "./set78.js?v=up127";
 export const VERSION = "set2.94";
 const W = globalThis;
 const FAV_KEY = "slSet2Fav";
@@ -353,7 +353,7 @@ function renderSettingsPanel(p, root, a, B) {
         slide("drawDistance", "View Distance", "How far into the world you can see. Lower runs faster on older devices.", 70, 260, 10, (s) => s + " m"),
         slide("brightness", "Brightness", "Makes the whole game picture brighter or darker.", 0.7, 1.3, 0.05),
         onoff("showFps", "Show FPS", "Shows your frames per second and the graphics level in the corner."),
-        info("Frame Rate Limit", "The game runs at your screen's refresh rate.", "Coming in a later update"));
+        W.__slPerf127 ? null : info("Frame Rate Limit", "The game runs at your screen's refresh rate.", "Coming in a later update"));
     },
     interface: (e) => e(
       slide("hudScale", "HUD Scale", "The size of the health bars, hotbar and mission tracker.", 0.8, 1.2, 0.05),
