@@ -1,6 +1,14 @@
 {
-  "version": "v1.173.24",
+  "version": "v1.173.25",
   "entries": [
+    {
+      "v": "v1.173.25",
+      "date": "Dec 2, 2026",
+      "items": [
+        "Changed: You now choose your village during character creation. That's where you spawn and the village you're a citizen of. Existing characters keep their home village.",
+        "Changed: The Village and Rogue screens no longer show on the main menu. Open the Village panel in game, and find the Rogue Path in its Home tab."
+      ]
+    },
     {
       "v": "v1.173.24",
       "date": "Dec 2, 2026",
