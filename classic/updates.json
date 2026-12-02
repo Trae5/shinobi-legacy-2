@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.25",
+  "version": "v1.173.26",
   "entries": [
+    {
+      "v": "v1.173.26",
+      "date": "Dec 2, 2026",
+      "items": [
+        "Added: The Item Shop's Coming soon card now shows a live countdown to the release."
+      ]
+    },
     {
       "v": "v1.173.25",
       "date": "Dec 2, 2026",

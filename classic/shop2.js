@@ -285,12 +285,23 @@ function openSoon() {
   const v = E.S.view;
   const m = h("div", { id: "sl2soon", class: "stRoot soon", role: "dialog", "aria-label": "Item Shop coming soon", onclick: (e) => { if (e.target === m) closeSoon(); }, onkeydown: (e) => { if (e.key === "Escape") closeSoon(); e.stopPropagation(); } },
     h("div", { class: "stSoon" }, h("button", { class: "stX", "aria-label": "Close", onclick: closeSoon }, "×"),
-      h("i", { class: "stSoonTok", html: TOKEN_SVG }), h("span", { class: "stBadge" }, "COMING SOON"), h("h3", {}, "Item Shop"),
+      h("i", { class: "stSoonTok", html: TOKEN_SVG }), h("span", { class: "stBadge" }, "COMING SOON"), h("h3", {}, "Item Shop"), soonCd(),
       h("p", {}, "Cosmetics, weapon skins, new looks and utility scrolls, all bought with Shinobi Tokens you earn by playing. No real money, nothing pay-to-win."),
       h("div", { class: "stSoonBal" }, h("small", {}, "Your Shinobi Tokens"), tok(v ? v.bal : 0, "lg")),
       h("p", { class: "muted" }, E.rewardsLive() ? "Tokens you earn now are kept for when the shop opens." : "Your level rewards and achievements already count, and will be ready to claim when Rewards open."),
       h("div", { class: "stRow" }, h("button", { class: "stBtnS gold", onclick: () => { closeSoon(); openRewards(); } }, "Rewards"), ownerOk() ? h("button", { class: "stBtnS ghost", onclick: () => { closeSoon(); openShop("featured", { preview: true }); } }, "Owner preview") : null)));
   D().body.append(m); E.refresh(true).then(() => { const b = m.querySelector(".stSoonBal .stAmt b"); if (b && E.S.view) b.textContent = fmt(E.S.view.bal); });
+}
+// up147: release countdown on the Coming soon card (Dec 2, 10:15 AM Central = 16:15Z)
+const SOON_AT = Date.parse("2026-12-02T16:15:00Z");
+function soonCd() {
+  if (!(Date.now() < SOON_AT + 3600e3)) return null;
+  const el = h("div", { class: "stSoonCd", style: "margin:8px 0 4px;font-weight:800;letter-spacing:.04em;color:#ffdf94;font-size:clamp(15px,4.2vw,20px);text-align:center" }, "");
+  const paint = () => { if (!el.isConnected && el.__t) { clearInterval(el.__t); return; } const ms = SOON_AT - Date.now();
+    if (ms <= 0) { el.textContent = "Releasing now..."; return; }
+    const t = Math.ceil(ms / 1000), hh = Math.floor(t / 3600), mm = Math.floor(t % 3600 / 60), ss = t % 60, p2 = (n) => String(n).padStart(2, "0");
+    el.textContent = "Releases in " + (hh ? hh + ":" : "") + p2(mm) + ":" + p2(ss); };
+  paint(); el.__t = setInterval(paint, 1000); return el;
 }
 function closeSoon() { const m = D().getElementById("sl2soon"); if (m) { m.remove(); inputOff(false); } }
 export function openRewards() {
