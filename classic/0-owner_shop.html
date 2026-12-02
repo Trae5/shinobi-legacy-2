@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Owner: Item Shop</title>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:#0b1220;color:#e6eefc;display:flex;justify-content:center;padding:24px}
+.card{width:100%;max-width:420px;background:#121c31;border:1px solid #2a3b63;border-radius:14px;padding:20px}
+h1{font-size:20px;margin:0 0 4px}
+p{color:#9fb0d0;font-size:14px;margin:0 0 14px}
+label{display:block;font-size:14px;margin:10px 0 6px}
+input[type=password]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #2a3b63;background:#0b1220;color:#fff;font-size:16px}
+button{display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;color:#fff}
+#lock{background:#b33a3a}#release{background:#2e8b57}#check{background:#2f5fb3}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px}
+#msg{margin-top:16px;padding:10px;border-radius:8px;background:#0b1220;min-height:20px;font-size:14px;white-space:pre-wrap}
+#st{margin-top:10px;font-size:13px;color:#9fb0d0;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>Owner: Item Shop</h1>
+<p>Lock or release the Item Shop for everyone. Needs the owner code. Nothing is saved on this device.</p>
+<label for="ownerCode">Owner code</label>
+<input type="password" id="ownerCode" name="ownerCode" autocomplete="off" placeholder="Owner code">
+<button id="lock" type="button">🔒 Lock Item Shop</button>
+<div class="row"><input type="checkbox" id="sure"><label for="sure" style="margin:0">I'm sure I want to release the shop now</label></div>
+<button id="release" type="button" disabled>🛒 Release Item Shop</button>
+<button id="check" type="button">Check status</button>
+<div id="msg" role="status">Ready.</div>
+<div id="st"></div>
+</div>
+<script>
+(function(){
+  var API="https://shinobi-legacy.sotrixy08.workers.dev";
+  var $=function(id){return document.getElementById(id);};
+  var busy=false;
+  function show(t){$("msg").textContent=t;}
+  function fmt(s){
+    if(!s)return "";
+    var at=s.shopOpenAt?new Date(s.shopOpenAt).toLocaleString():"none";
+    return "Item Shop live: "+(s.shopLive?"YES":"no")+"\nScheduled open: "+at+"\nMarketplace live: "+(s.shop143Live?"YES":"no")+"\nArmory live: "+(s.armoryLive?"YES":"no")+"\nEpoch: "+s.epoch;
+  }
+  function status(){
+    return fetch(API+"/api/status",{cache:"no-store"}).then(function(r){return r.json();}).then(function(s){$("st").textContent=fmt(s);return s;}).catch(function(){$("st").textContent="Status could not be loaded.";});
+  }
+  function run(action,okText){
+    if(busy)return;
+    var code=$("ownerCode").value.trim();
+    if(!code){show("Type the owner code first.");return;}
+    busy=true;show("Working…");
+    fetch(API+"/api/admin",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:action,ownerCode:code})})
+      .then(function(r){return r.json().catch(function(){return {error:"Server error "+r.status};});})
+      .then(function(j){
+        if(j&&j.ok){show(okText);if(j.status)$("st").textContent=fmt(j.status);}
+        else{var e=(j&&j.error)||"Failed";if(j&&j.wait)e+=" (wait "+Math.ceil(j.wait/1000)+"s)";if(j&&typeof j.left==="number")e+=" ("+j.left+" tries left)";show("Error: "+e);}
+      })
+      .catch(function(){show("Error: the game server cannot be reached.");})
+      .then(function(){busy=false;$("sure").checked=false;$("release").disabled=true;});
+  }
+  $("sure").addEventListener("change",function(){$("release").disabled=!this.checked;});
+  $("lock").addEventListener("click",function(){run("shop_off","🔒 Item Shop locked.");});
+  $("release").addEventListener("click",function(){if(!$("sure").checked)return;run("shop_on","🛒 Item Shop released.");});
+  $("check").addEventListener("click",function(){show("Checking…");status().then(function(){show("Status updated.");});});
+  status();
+})();
+</script>
+</body>
+</html>
