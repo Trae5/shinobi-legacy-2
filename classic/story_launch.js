@@ -193,6 +193,7 @@ export function openPicker(focus) {
   } else {
     storyBtns.push(el("button", { class: "big", id: "slPickPeek", onclick: () => { closePicker(); playTeaser("picker"); } }, "▶ Watch sneak peek"));
     if (ownerUnlocked()) storyBtns.push(el("button", { id: "slPickOwner", onclick: () => pickStory("owner") }, "🛡 Owner preview"));
+    if (ownerUnlocked()) storyBtns.push(el("button", { id: "slPickIntro142", onclick: () => playStoryIntro142() }, "🎬 Story intro (owner)"));
   }
   const box = el("div", { id: "slStoryPick", role: "dialog", "aria-modal": "true", "aria-label": "Choose where to play" },
     el("div", { class: "sspCard" },
@@ -208,6 +209,18 @@ export function openPicker(focus) {
   S.picker = box;
   setTimeout(() => { try { (focus === "story" ? (storyBtns[0] && !storyBtns[0].disabled ? storyBtns[0] : storyBtns[1] || mainBtn) : mainBtn).focus(); } catch (e) {} }, 30);
   return box;
+}
+/* up142b: the new cinematic intro belongs to Story Mode. Owner-only test button in the Story picker; it plays intro142
+   through the game's own SL.replayIntro (back to the menu afterwards). The main game's intro is unchanged. */
+export function playStoryIntro142() {
+  if (!ownerUnlocked()) return false;
+  closePicker(true);
+  const had = Object.prototype.hasOwnProperty.call(W, "__slIntro142"), prev = W.__slIntro142;
+  W.__slIntro142 = true;
+  try { W.SL && W.SL.replayIntro && W.SL.replayIntro(); }
+  catch (e) { console.warn("story intro142", e); }
+  finally { try { if (had) W.__slIntro142 = prev; else delete W.__slIntro142; } catch (e) { W.__slIntro142 = undefined; } }
+  return true;
 }
 export function closePicker(quiet) { const p = S.picker || q("#slStoryPick"); if (p) p.remove(); S.picker = null; }
 function pickMsg(t) { const m = q("#slStoryPickMsg"); if (m) m.textContent = t; }
