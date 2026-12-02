@@ -1,0 +1,42 @@
+/* up140 Village System 3.0. Every rule is prefixed .v140- so nothing else in the game is affected. */
+.v140-fab{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(150px + env(safe-area-inset-bottom));z-index:60;width:48px;height:48px;border-radius:50%;border:2px solid #d8c27a;background:radial-gradient(circle at 35% 30%,#3a3f56,#171a26);color:#f3e6b4;font:700 20px/44px system-ui,sans-serif;text-align:center;box-shadow:0 4px 14px #0008;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.v140-fab:active{transform:scale(.94)}
+.v140-fab .v140-dot{position:absolute;top:2px;right:2px}
+.v140-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e25b4a;box-shadow:0 0 6px #e25b4a}
+.v140-panel{position:fixed;z-index:61;right:12px;top:60px;bottom:12px;width:min(440px,calc(100vw - 24px));flex-direction:column;background:rgba(18,20,30,.96);border:1px solid #5b5440;border-radius:14px;color:#ece6d2;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px #000a;overflow:hidden}
+.v140-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:linear-gradient(90deg,#2a2618,#1c1e2a);border-bottom:1px solid #4a4433;font-weight:700;color:#f3e6b4}
+.v140-head .v140-sel{margin-left:auto}
+.v140-x{background:none;border:0;color:#cfc6a8;font-size:22px;line-height:1;cursor:pointer;padding:2px 6px}
+.v140-status{padding:4px 12px;font-size:12px;color:#b7ae92;background:#15171f}
+.v140-tabs{display:flex;overflow-x:auto;gap:2px;padding:6px;background:#14161e;scrollbar-width:none}
+.v140-tabs::-webkit-scrollbar{display:none}
+.v140-tab{flex:0 0 auto;padding:7px 11px;border-radius:8px;background:#22252f;color:#c9c1a6;border:0;font:600 13px system-ui,sans-serif;cursor:pointer}
+.v140-tab.on{background:#d8c27a;color:#1a1a1a}
+.v140-body{flex:1;overflow-y:auto;padding:10px 12px;-webkit-overflow-scrolling:touch}
+.v140-sec{margin:10px 0 6px;color:#f3e6b4;font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.v140-card{background:#1f222d;border:1px solid #343848;border-radius:10px;padding:9px 10px;margin:0 0 8px}
+.v140-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 0}
+.v140-li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #2b2e3a}
+.v140-li:last-child{border-bottom:0}
+.v140-bar{height:4px;width:0;background:linear-gradient(90deg,#7fd36a,#d8c27a)}
+.v140-b{padding:8px 12px;border-radius:8px;border:1px solid #4b4f60;background:#2a2d3a;color:#ece6d2;font:600 13px system-ui,sans-serif;cursor:pointer;min-height:36px}
+.v140-b:disabled{opacity:.45;cursor:default}
+.v140-b.v140-primary,.v140-primary{background:#d8c27a;border-color:#d8c27a;color:#1a1a1a}
+.v140-b.v140-danger,.v140-danger{background:#7a2a22;border-color:#a8483c;color:#fff}
+.v140-in,.v140-sel{padding:7px 9px;border-radius:8px;border:1px solid #4b4f60;background:#161821;color:#ece6d2;font:13px system-ui,sans-serif;min-height:34px;max-width:100%}
+.v140-hint{margin:4px 0 8px;font-size:12px;color:#a59d84}
+.v140-news{padding:6px 0;border-bottom:1px dashed #333747;font-size:13px}
+.v140-news small{color:#8f8873;margin-right:6px}
+.v140-map{position:relative;width:100%;aspect-ratio:1/1;max-height:340px;background:radial-gradient(circle,#2a2f25,#14171c);border:1px solid #3a3e4c;border-radius:12px;overflow:hidden}
+.v140-pin{position:absolute;transform:translate(-50%,-50%);padding:3px 7px;border-radius:10px;font:700 11px system-ui,sans-serif;color:#111;white-space:nowrap;box-shadow:0 2px 6px #0008}
+.v140-car{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:2px;background:#f3e6b4;box-shadow:0 0 6px #f3e6b4}
+.v140-toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:63;padding:9px 14px;border-radius:10px;background:rgba(20,22,30,.95);border:1px solid #d8c27a;color:#f3e6b4;font:600 13px system-ui,sans-serif;max-width:86vw;text-align:center;pointer-events:none}
+.v140-bubble{position:fixed;z-index:59;transform:translate(-50%,-100%);padding:5px 9px;border-radius:10px;background:rgba(255,250,235,.92);color:#222;font:12px/1.3 system-ui,sans-serif;max-width:200px;pointer-events:none}
+.v140-cer{position:fixed;left:50%;bottom:calc(36px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:64;width:min(640px,92vw);background:rgba(10,10,16,.85);border:1px solid #d8c27a;border-radius:12px;overflow:hidden;color:#fff;font:15px/1.45 system-ui,sans-serif;pointer-events:none}
+.v140-cap{padding:12px 16px;text-align:center}
+@media (max-width:640px){
+  .v140-panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;height:min(78vh,620px)}
+  .v140-fab{width:44px;height:44px;line-height:40px;font-size:18px}
+  .v140-b{min-height:40px}
+}
+@media (prefers-reduced-motion:reduce){.v140-fab:active{transform:none}}
