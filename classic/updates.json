@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.21",
+  "version": "v1.173.22",
   "entries": [
+    {
+      "v": "v1.173.22",
+      "date": "Dec 2, 2026",
+      "items": [
+        "Behind-the-scenes groundwork for upcoming cinematics. Nothing changes in gameplay yet."
+      ]
+    },
     {
       "v": "v1.173.21",
       "date": "Dec 2, 2026",
