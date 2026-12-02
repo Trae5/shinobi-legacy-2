@@ -1,6 +1,15 @@
 {
-  "version": "v1.173.23",
+  "version": "v1.173.24",
   "entries": [
+    {
+      "v": "v1.173.24",
+      "date": "Dec 2, 2026",
+      "items": [
+        "New: Rogue Shinobi 2.0. Abandoning your village is now a full path of its own, with rogue ranks from D to SS, rogue reputation and exclusive missions and rewards.",
+        "New: Forbidden Armory. A limited weapon shop with six exclusive weapons. Stock is shared by every player and each one carries its own serial number, so once they're gone, they're gone.",
+        "New: Village System 3.0. Each of the five villages now has a leader, villagers going about their day and a Village panel with roles, elections and village events."
+      ]
+    },
     {
       "v": "v1.173.23",
       "date": "Dec 2, 2026",
