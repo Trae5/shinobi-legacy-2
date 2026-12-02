@@ -367,7 +367,7 @@ function entWeapon(e){
   return "default";
 }
 const WCACHE = new WeakMap();
-function wOf(e){ const now = nowS(); let c = WCACHE.get(e); if(!c || now - c.t > .5){ c = { t: now, w: entWeapon(e) }; WCACHE.set(e, c); } return WEAPONS[c.w] || WEAPONS.default; }
+function wOf(e){ if(e && e.__c136w && WEAPONS[e.__c136w]) return WEAPONS[e.__c136w]; const now = nowS(); let c = WCACHE.get(e); if(!c || now - c.t > .5){ c = { t: now, w: entWeapon(e) }; WCACHE.set(e, c); } return WEAPONS[c.w] || WEAPONS.default; }
 
 // ---------------------------------------------------------------- sound
 const RL = new RateLimiter();

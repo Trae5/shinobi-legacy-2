@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.20",
+  "version": "v1.173.21",
   "entries": [
+    {
+      "v": "v1.173.21",
+      "date": "Dec 2, 2026",
+      "items": [
+        "Groundwork for three upcoming features: a new taijutsu training path, an eye awakening upgrade, and a new rogue shinobi path. All three are coming soon."
+      ]
+    },
     {
       "v": "v1.173.20",
       "date": "Dec 2, 2026",
