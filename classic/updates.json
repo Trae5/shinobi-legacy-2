@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.19",
+  "version": "v1.173.20",
   "entries": [
+    {
+      "v": "v1.173.20",
+      "date": "Dec 2, 2026",
+      "items": [
+        "Groundwork for two upcoming features: a limited-edition weapon shop and a new village government system. Both are coming soon."
+      ]
+    },
     {
       "v": "v1.173.19",
       "date": "Dec 1, 2026",
