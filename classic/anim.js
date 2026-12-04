@@ -272,7 +272,7 @@ const DEFS = {
     [.33, { Rsx: -.6, Rex: -1.5, Lsx: -.7, Lex: -1.5, trx: .55, bx: .35, Llx: -.3, Lkx: .9, Rlx: .2, Rkx: 1.0, bpy: -.15 }],
     [.6, { Rsx: -.5, Rex: -1.2, trx: .45, bx: .25, bpy: -.18 }],
     [.86, G(P_SWORD_GUARD)]] },
-  sBlock: { loop: true, fin: .1, rec: .16, lower: .7, keys: [[0, { Rsx: -1.05, Rsz: .55, Rex: -1.15, Lsx: -1.0, Lsz: .45, Lex: -1.25, try: .15, trx: .08, bx: .04, Llz: -.12, Rlz: .12, Lkx: .45, Rkx: .45, Llx: .1, Rlx: -.18, bpy: -.08, hdx: .05 }]] },
+  sBlock: { loop: true, fin: .1, rec: .16, lower: .7, keys: [[0, { Rsx: -.95, Rsz: -.02, Rsy: -.1, Rex: -1.55, Lsx: -.95, Lsz: .34, Lsy: .08, Lex: -1.5, try: -.22, hry: .18, trx: .1, bx: .05, hdx: .1, hdy: .12, Llz: -.1, Rlz: .1, Lkx: .5, Rkx: .4, Llx: -.26, Rlx: .18, bpy: -.11 }]] },
   sDodge: { nom: .36, fix: .36, fin: .03, rec: .14, lower: 1, keys: [
     [0, { bx: .2, Rsx: .2, Rsz: .2, Lsx: -.6 }],
     [.06, { bx: .55, trx: .2, bpy: -.28, Rsx: .9, Rsz: .3, Rex: -.15, Lsx: -1.1, Lsz: -.2, Lex: -.4, Llx: -.9, Lkx: .5, Rlx: .7, Rkx: .4 }],
@@ -367,7 +367,7 @@ const DEFS = {
     [0, G(P_OH_GUARD)],
     [.06, { Rsx: -1.35, Rsz: -.35, Rex: -1.2, try: -.65, trx: .02, bx: -.04, Lsx: .4, Lsz: -.6, Lex: -.5, bpy: -.06 }],
     [.12, { Rsx: -1.25, Rsz: .35, Rex: -1.0, try: -.4, bx: .02 }],
-    [.24, { Rsx: -1.2, Rsz: .15, Rex: -1.3, Rez: 0, try: -.5, trx: .08, bx: .04, Lsx: .25, Lsz: -.5, Lex: -.9, Llz: -.1, Rlz: .12, Lkx: .45, Rkx: .4, Llx: .25, Rlx: -.3, bpy: -.08, hdx: .05, hdy: .3 }]] },
+    [.24, { Rsx: -1.1, Rsz: -.12, Rex: -1.6, Rez: 0, try: -.45, trx: .1, bx: .04, Lsx: -.95, Lsz: .3, Lex: -1.5, Llz: -.1, Rlz: .1, Lkx: .5, Rkx: .4, Llx: -.25, Rlx: .16, bpy: -.1, hdx: .1, hdy: .28 }]] },
   // counter: riposte thrust straight out of a blocked hit
   oCounter: { nom: .3, strike: .085, keys: [
     [0, { Rsx: -1.2, Rsz: .15, Rex: -1.3, try: -.5 }],
@@ -437,7 +437,7 @@ const DEFS = {
     [.33, { Rlx: -.3, Rkx: .2, Llx: .3, Lkx: 1.1, bx: .3, trx: .3, Lsx: -.4, Rsx: -.4, bpy: -.15 }],
     [.6, { Rlx: -.2, Rkx: .6, bx: .2, bpy: -.15 }],
     [.84, G(P_FIST_GUARD)]] },
-  dBlock: { loop: true, fin: .09, rec: .14, lower: .6, keys: [[0, { Lsx: -1.5, Lsz: -.45, Lex: -1.9, Rsx: -1.5, Rsz: .45, Rex: -1.9, trx: .14, hdx: .12, bx: .06, Lkx: .42, Rkx: .42, Llx: -.15, Rlx: .2, Llz: -.08, Rlz: .08, bpy: -.07 }]] },
+  dBlock: { loop: true, fin: .09, rec: .14, lower: .72, keys: [[0, { Lsx: -1.18, Lsz: .26, Lsy: .08, Lex: -2.0, Rsx: -1.28, Rsz: -.2, Rsy: -.12, Rex: -2.1, trx: .1, try: -.38, hry: .3, hdx: .14, hdy: .2, bx: .05, bpy: -.12, Llx: -.34, Lkx: .58, Rlx: .22, Rkx: .44, Llz: -.12, Rlz: .12 }]] },
   dThrow: { nom: .22, fix: .22, strike: .05, fin: .03, rec: .2, keys: [
     [0, { Rsx: -2.35, Rsz: .3, Rex: -1.2, try: .5, Lsx: -.9, Lsz: -.2, Lex: -.4, trx: -.06 }],
     [.06, { Rsx: -.85, Rsz: -.15, Rex: -.05, try: -.5, trx: .14, bx: .08, Lsx: .2, Llx: -.4, Lkx: .4, Rlx: .3, Rkx: .35 }],
@@ -956,7 +956,19 @@ function actionLayer(S, o, dt, st, grounded){
   const w = S.aW; if(w <= 0) return;
   const P = S.act; for(let c = 0; c < N; c++) P[c] = o[c];
   sample(a, a.loop ? 0 : actTime(S), P);
-  if(a.loop){ const b = Math.sin(S.clock * 3) * .01; P[C.bpy] += b; }
+  if(a.loop){ // held poses (block) breathe instead of freezing
+    const b = Math.sin(S.clock * 1.9), b2 = Math.sin(S.clock * 1.9 - .8);
+    P[C.bpy] += b * .013; P[C.trx] += b * .022; P[C.Rsx] += b2 * .03; P[C.Lsx] += b2 * .03;
+    P[C.Rex] += b2 * .05; P[C.Lex] += b2 * .05; P[C.hdx] += -b * .022; P[C.Rkx] += b * .012; P[C.Lkx] += b * .012;
+  } else if(!S.aOut){ // follow-through: past the strike the swing keeps travelling, then damps out (no dead stop into guard)
+    const at = actTime(S), u = at - a.strike;
+    if(u > 0){
+      const dec = Math.exp(-u * 4.2), ph = Math.sin(u * 17);
+      const amp = ph * dec * .1, sw = a.hand === "L" ? -1 : 1;
+      P[C.Rsx] += amp * .9 * sw; P[C.Lsx] += amp * .7 * sw; P[C.Rex] += amp * 1.1 * sw; P[C.Lex] += amp * .8 * sw;
+      P[C.trx] += amp * .7; P[C.try] += amp * .5 * sw; P[C.hdx] += -amp * .35; P[C.hdy] += -amp * .3 * sw;
+    }
+  }
   const moving = sm(.8, 3, S.spd), lowW = w * a.lower * (grounded ? (1 - .65 * moving) : .8), bodyW = w * a.body * (grounded ? 1 - .5 * moving : .8);
   for(let c = 0; c < N; c++){
     if(!a.mask[c]) continue;
@@ -1029,12 +1041,18 @@ function reactLayer(S, o, dt, st, ent){
   // flinch / hurt / stagger / block impact: additive, away from the blow, scaled by strength
   if(t >= R.dur){ S.rx = null; return; }
   const inT = R.kind === "block" ? .04 : .05, k = t < inT ? easeOut(t / inT) : 1 - ease((t - inT) / (R.dur - inT));
-  const upperOnly = R.kind === "flinch" ? .5 : 1, w = k * s;
+  // settle: a hit snaps in, then the body wobbles once or twice and dies out instead of easing straight back
+  const stl = t > inT ? Math.sin((t - inT) * 24) * Math.exp(-(t - inT) * 8.5) * k * .2 : 0;
+  const upperOnly = R.kind === "flinch" ? .5 : 1, w = (k + stl) * s;
   if(R.kind === "block"){
-    o[C.Lsx] += .35 * w; o[C.Rsx] += .35 * w; o[C.Lex] += .25 * w; o[C.Rex] += .25 * w; o[C.trx] += -.16 * w; o[C.bx] += -.1 * w; o[C.hdx] += -.12 * w; o[C.Lkx] += .15 * w; o[C.Rkx] += .15 * w; o[C.bpy] += -.03 * w;
+    o[C.Lsx] += -.06 * w; o[C.Rsx] += -.06 * w; o[C.Lsz] += .05 * w; o[C.Rsz] += -.05 * w; o[C.Lex] += -.1 * w; o[C.Rex] += -.1 * w; o[C.trx] += -.08 * w; o[C.bx] += -.05 * w; o[C.hdx] += .05 * w; o[C.Lkx] += .12 * w; o[C.Rkx] += .12 * w; o[C.bpy] += -.04 * w;
     return;
   }
-  o[C.trx] += -hz * .55 * w; o[C.trz] += hx * .45 * w; o[C.try] += hx * .3 * w; o[C.hdx] += -hz * .45 * w; o[C.hdy] += -hx * .35 * w;
+  o[C.trx] += -hz * .55 * w; o[C.trz] += hx * .45 * w; o[C.try] += hx * .3 * w;
+  // head lags the torso by a beat: it whips a moment after the chest, which is what sells a hit
+  const hk = t > .04 ? (t - .04 < inT ? easeOut((t - .04) / inT) : 1 - ease((t - .04 - inT) / Math.max(.001, R.dur - inT))) : 0;
+  const hw = (hk + (t > .04 ? Math.sin((t - .04) * 24) * Math.exp(-(t - .04) * 8.5) * hk * .2 : 0)) * s;
+  o[C.hdx] += -hz * .45 * hw * 1.15; o[C.hdy] += -hx * .35 * hw * 1.15;
   o[C.Lsx] += .45 * w; o[C.Rsx] += .45 * w; o[C.Lsz] += -.35 * w; o[C.Rsz] += .35 * w; o[C.Lex] += -.35 * w; o[C.Rex] += -.35 * w;
   if(upperOnly === 1){
     o[C.bx] += -hz * .28 * w; o[C.bz] += hx * .18 * w; o[C.bpy] += -.05 * w;
