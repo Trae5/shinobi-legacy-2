@@ -1,0 +1,24 @@
+/* up157 Baryon Mode: The Final Sacrifice (confirm card + farewell overlay). Scoped to #s157ask / #s157cine. */
+#s157ask{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(4,2,6,.78);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:16px;font-family:"Noto Sans JP",system-ui,sans-serif;color:#f4ecef}
+#s157ask .s157card{max-width:460px;width:100%;background:linear-gradient(180deg,#1d0f16,#0d0709);border:1px solid #c2414e;border-radius:14px;padding:20px 20px 16px;box-shadow:0 0 40px rgba(194,65,78,.35)}
+#s157ask .s157kick{font-size:11px;letter-spacing:.28em;color:#ff8a5c;font-weight:700}
+#s157ask h2{margin:4px 0 10px;font-size:22px;font-weight:800;color:#fff}
+#s157ask p{margin:0 0 10px;font-size:14px;line-height:1.45}
+#s157ask ul{margin:0 0 14px;padding-left:18px;font-size:13px;line-height:1.5;color:#e6d6db}
+#s157ask .s157row{display:flex;gap:10px;flex-wrap:wrap}
+#s157ask button{font:inherit;cursor:pointer;border-radius:10px;min-height:48px;touch-action:none;-webkit-user-select:none;user-select:none}
+#s157ask .s157hold{position:relative;overflow:hidden;flex:1 1 220px;border:1px solid #ff6b4a;background:#3a1216;color:#fff;font-weight:700}
+#s157ask .s157fill{position:absolute;left:0;top:0;bottom:0;width:0%;background:linear-gradient(90deg,#ff6b4a,#ffb070);opacity:.55}
+#s157ask .s157lbl{position:relative}
+#s157ask .s157no{flex:0 0 auto;padding:0 18px;border:1px solid #5a4a50;background:#1a1416;color:#ddd}
+#s157ask .s157hint{margin-top:10px;font-size:11px;color:#a8969c}
+#s157cine{position:fixed;inset:0;z-index:2147482990;background:#000;opacity:0;transition:opacity .25s linear;touch-action:none}
+#s157cine canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#s157cine .s157sub{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);max-width:min(88vw,720px);text-align:center;font-family:"Noto Sans JP",system-ui,sans-serif;color:#fff;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .6s ease}
+#s157cine .s157sub.on{opacity:1}
+#s157cine .s157sub b{display:block;font-size:12px;letter-spacing:.2em;color:#ffcf9a;margin-bottom:4px;text-transform:uppercase}
+#s157cine .s157sub span{font-size:clamp(15px,2.4vw,20px);line-height:1.4}
+#s157cine .s157skip{--k:0;position:absolute;right:14px;top:14px;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.45);color:#ddd;font:12px system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#s157cine .s157skip i{position:absolute;left:0;top:0;bottom:0;width:calc(var(--k)*100%);background:rgba(255,255,255,.25)}
+#s157cine .s157skip span{position:relative}
+@media (prefers-reduced-motion:reduce){#s157cine,#s157cine .s157sub{transition:none}}

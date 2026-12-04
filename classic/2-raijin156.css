@@ -1,0 +1,51 @@
+/* up156 Flying Raijin: HUD readout, phone KUNAI / RAIJIN / COMBO buttons, the Flying Raijin panel, the arrival flash.
+   Dark, premium, gold accents. Hidden unless the feature is active. Thin and translucent so it never covers other players. */
+.r156{display:none;--r156:#ffc83a;--r156b:#fff1b0;--r156d:rgba(10,9,6,.82);position:fixed;inset:auto 0 0 0;pointer-events:none;z-index:41;font-family:inherit}
+.r156.on{display:block}
+.r156Info{position:fixed;left:50%;bottom:116px;transform:translateX(-50%);padding:3px 12px;border-radius:10px;background:rgba(10,9,6,.62);border:1px solid rgba(255,200,58,.45);color:#fff;font-size:11px;line-height:15px;white-space:nowrap;text-shadow:0 1px 2px #000;display:flex;gap:10px;align-items:center}
+.r156Info b{color:var(--r156);letter-spacing:.12em;font-size:10px}
+.r156Cd{color:var(--r156b)}
+.r156Btns{display:none}
+.r156.touch .r156Btns{display:flex;flex-direction:column;gap:8px;position:fixed;right:14px;bottom:calc(44% + 108px);pointer-events:auto}
+.r156B{width:64px;height:64px;border-radius:50%;border:2px solid var(--r156);background:radial-gradient(circle at 50% 40%,rgba(255,220,120,.18),var(--r156d) 70%);color:var(--r156b);font:inherit;font-size:10px;font-weight:700;letter-spacing:.06em;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .1s ease,box-shadow .3s ease}
+.r156B:active{transform:scale(.92);box-shadow:0 0 18px var(--r156)}
+.r156Main{width:76px;height:76px;font-size:11px;box-shadow:0 0 10px rgba(255,200,58,.35)}
+.r156Sm{width:40px;height:40px;font-size:16px;align-self:flex-end}
+.r156.notp .r156Main,.r156.notp [data-a=combo]{opacity:.4}
+@media (max-height:520px){.r156.touch .r156Btns{flex-direction:row;bottom:auto;top:12px;right:120px}.r156B{width:52px;height:52px}.r156Main{width:58px;height:58px}.r156Info{bottom:86px}}
+/* arrival flash: a short golden ring at the screen edge, never the centre */
+.r156Warp{position:fixed;inset:0;pointer-events:none;z-index:42;box-shadow:inset 0 0 70px 10px rgba(255,200,58,.55);animation:r156w .3s ease-out forwards}
+@keyframes r156w{from{opacity:1}to{opacity:0}}
+/* panel */
+.r156P{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:10px;font-family:inherit}
+.r156Card{position:relative;width:min(640px,100%);max-height:92vh;overflow:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(180deg,#17140c,#0b0a07);border:1px solid rgba(255,200,58,.55);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.6),0 0 0 1px rgba(255,241,176,.06) inset;color:#eee;padding:16px 16px 18px;font-size:13px}
+.r156Card h2{margin:0 0 8px;font-size:18px;letter-spacing:.18em;text-transform:uppercase;color:#ffc83a}
+.r156Card h3{margin:14px 0 6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#f3dc92;border-bottom:1px solid rgba(255,200,58,.25);padding-bottom:3px}
+.r156Card small{color:#bba977}
+.r156X{position:absolute;right:10px;top:8px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,200,58,.5);background:transparent;color:#ffc83a;font-size:20px;line-height:1}
+.r156Title{margin:-2px 0 8px;color:#fff1b0;text-shadow:0 0 8px #ffc83a;font-weight:700;letter-spacing:.08em}
+.r156Top{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.r156Top>div{background:rgba(255,200,58,.07);border:1px solid rgba(255,200,58,.2);border-radius:9px;padding:6px 8px}
+.r156Top small{display:block;font-size:10px}
+.r156Top b{color:#ffe08a;font-size:15px}
+.r156Card ul,.r156Card ol{margin:0;padding-left:18px}
+.r156Card li{margin:3px 0}
+.r156Card li.ok{color:#ffe08a}
+.r156Card li.ok::marker{color:#ffc83a}
+.r156Card li.cur em{display:block;font-style:normal;color:#fff1b0;font-size:12px}
+.r156Card li.sel{color:#fff;text-shadow:0 0 6px #ffc83a}
+.r156Tg li{cursor:pointer}
+.r156T{width:100%;border-collapse:collapse;font-size:12px}
+.r156T th,.r156T td{padding:3px 4px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06)}
+.r156T th{color:#bba977;font-weight:600}
+.r156Card button:not(.r156X){font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,200,58,.55);background:rgba(255,200,58,.1);color:#ffe08a;min-height:34px}
+.r156Card button:disabled{opacity:.4}
+.r156Card select{font:inherit;font-size:12px;background:#12100a;color:#eee;border:1px solid rgba(255,200,58,.35);border-radius:7px;padding:5px;min-height:34px;max-width:100%}
+.r156Slot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0;padding:5px 7px;border-radius:8px;border:1px solid rgba(255,255,255,.07)}
+.r156Slot.eq{border-color:#ffc83a;box-shadow:0 0 8px rgba(255,200,58,.25)}
+.r156Slot .r156Eq{margin-left:auto}
+.r156Mk{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.r156Why{display:block;margin-top:4px}
+.r156Keys{display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:420px){.r156Card{padding:12px;font-size:12px}.r156Mk select{flex:1 1 45%}}
+@media (prefers-reduced-motion:reduce){.r156B{transition:none}.r156Warp{animation:none;opacity:0}}
