@@ -1,0 +1,77 @@
+/* up154 Shinobi Mastery: charcoal and brushed metal, one accent per category (--acc on cards, --tacc on tabs). */
+.m154Panel{position:fixed;inset:4vh 4vw;z-index:9400;display:flex;flex-direction:column;gap:10px;padding:14px 16px;color:#e8e8ea;
+  font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;border-radius:14px;border:1px solid #5a5d63;
+  background:linear-gradient(160deg,#26282c 0%,#1a1b1e 55%,#232529 100%);
+  box-shadow:0 0 0 1px #0008 inset,0 1px 0 #ffffff14 inset,0 18px 60px #000c;animation:m154In .22s ease-out}
+.m154Panel::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:repeating-linear-gradient(90deg,#ffffff05 0 1px,transparent 1px 3px);mix-blend-mode:screen}
+@keyframes m154In{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes m154Glow{0%,100%{box-shadow:0 0 0 0 var(--acc,#ccc)}50%{box-shadow:0 0 14px -2px var(--acc,#ccc)}}
+@keyframes m154Shine{from{background-position:-200% 0}to{background-position:200% 0}}
+.m154Head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.m154Head h2{margin:0;font-size:20px;letter-spacing:.18em;font-weight:800;
+  background:linear-gradient(90deg,#9ea3ab,#f4f5f7,#9ea3ab);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:m154Shine 6s linear infinite}
+.m154Tot{flex:1;color:#b9bcc2}
+.m154B{cursor:pointer;color:#eceef1;border:1px solid #63666d;border-radius:9px;padding:7px 12px;font:inherit;
+  background:linear-gradient(180deg,#3d4046,#2a2c30);box-shadow:0 1px 0 #ffffff1c inset;transition:transform .12s,border-color .12s,background .12s}
+.m154B:hover{border-color:#9aa0a8;transform:translateY(-1px)}
+.m154B:active{transform:translateY(1px)}
+.m154B.on{border-color:var(--tacc,#d8b26a);box-shadow:0 0 0 1px var(--tacc,#d8b26a) inset}
+.m154B.ghost{background:transparent}
+.m154B.big{font-size:18px;padding:12px 22px;min-width:120px}
+.m154B[disabled]{opacity:.45;cursor:default;transform:none}
+.m154X{padding:4px 10px}
+.m154Tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.m154Tabs .m154B{white-space:nowrap;border-bottom:3px solid var(--tacc,#888)}
+.m154Tabs .m154B.on{background:linear-gradient(180deg,color-mix(in srgb,var(--tacc,#888) 30%,#33363b),#26282c)}
+.m154Body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}
+.m154List,.m154Side{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+.m154Card{position:relative;cursor:pointer;padding:10px 12px;border-radius:11px;border:1px solid #4a4d53;border-left:4px solid var(--acc,#ccc);
+  background:linear-gradient(180deg,#2e3035,#232428);transition:transform .14s,border-color .14s}
+.m154Card:hover{transform:translateX(2px);border-color:var(--acc,#ccc)}
+.m154Card.sel{animation:m154Glow 2.4s ease-in-out infinite;border-color:var(--acc,#ccc)}
+.m154CardTop{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.m154Lv{color:var(--acc,#ccc);font-weight:700;font-variant-numeric:tabular-nums}
+.m154Bar{height:7px;margin:7px 0 4px;border-radius:5px;background:#15161a;overflow:hidden;box-shadow:0 1px 2px #000a inset}
+.m154Bar i{display:block;height:100%;border-radius:inherit;transition:width .5s ease;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--acc,#ccc) 60%,#000),var(--acc,#ccc),#fff8,var(--acc,#ccc));background-size:200% 100%;animation:m154Shine 3s linear infinite}
+.m154Card small{color:#a7abb2}
+.m154Held{display:block;color:#e0b45a!important}
+.m154Detail{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:10px;background:#1b1c1f;border:1px solid #3c3f45}
+.m154Ms{display:flex;gap:10px;align-items:center;padding:5px 6px;border-radius:7px;border-bottom:1px solid #2f3136}
+.m154Ms.got{background:#ffffff08}
+.m154MsL{min-width:44px;text-align:right;font-weight:800;color:#c9ccd2;font-variant-numeric:tabular-nums}
+.m154Ms>span:nth-child(2){flex:1}
+.m154Ok{color:#7fdc8f;font-weight:700}
+.m154Lock{color:#9a9ea5}
+.m154Row{display:flex;flex-wrap:wrap;gap:6px}
+.m154Muted{color:#9fa3aa;margin:0}
+.m154Extras h4{margin:12px 0 4px;letter-spacing:.08em;text-transform:uppercase;font-size:12px;color:#c4c7cc}
+.m154Dual,.m154Req{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:5px 8px;border-radius:8px;background:#ffffff06;margin-bottom:4px}
+.m154Req.got{color:#7fdc8f}
+.m154Tal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.m154Tal .m154B span{display:flex;flex-direction:column;text-align:left;gap:2px}
+.m154Tal .m154B small{color:#a7abb2}
+.m154Foot{margin:0;font-size:12px;color:#8e9298}
+.m154Pick,.m154Drill{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:min(440px,92%);max-height:88%;overflow:auto;
+  display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:13px;border:1px solid #6a6e75;
+  background:linear-gradient(170deg,#2b2d32,#1b1c1f);box-shadow:0 20px 50px #000d;animation:m154In .18s ease-out}
+.m154Pick h3,.m154Drill h3{margin:0 0 4px;letter-spacing:.06em}
+.m154Show ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.m154Track{position:relative;height:26px;border-radius:13px;background:#121316;border:1px solid #44474d;overflow:hidden}
+.m154Zone{position:absolute;top:0;bottom:0;background:linear-gradient(180deg,#d8b26a99,#d8b26a44);border-left:1px solid #f1d491;border-right:1px solid #f1d491}
+.m154Mark{position:absolute;top:2px;bottom:2px;width:6px;margin-left:-3px;border-radius:3px;background:#f4f5f7;box-shadow:0 0 8px #fff}
+.m154Seals{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.m154Seals .m154B{font-size:22px;padding:10px}
+.m154Hud{position:fixed;right:12px;bottom:170px;z-index:60;display:flex;flex-direction:column;align-items:center;gap:0;padding:6px 9px;border-radius:12px}
+.m154Hud span{font-size:20px;line-height:1}
+.m154Hud small{font-size:10px;letter-spacing:.08em;color:#c9ccd2}
+.m154Hud.has{--acc:#e0b45a;border-color:#e0b45a;animation:m154Glow 2s ease-in-out infinite}
+@media (max-width:760px){
+  .m154Panel{inset:0;border-radius:0;padding:10px}
+  .m154Body{grid-template-columns:1fr;overflow:auto}
+  .m154List,.m154Side{overflow:visible}
+  .m154Head h2{font-size:16px}
+  .m154Hud{bottom:210px;right:8px}
+}
+@media (prefers-reduced-motion:reduce){.m154Panel *,.m154Panel,.m154Hud{animation:none!important;transition:none!important}}
