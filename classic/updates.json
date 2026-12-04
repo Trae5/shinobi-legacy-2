@@ -1,6 +1,25 @@
 {
-  "version": "v1.173.26",
+  "version": "v1.173.27",
   "entries": [
+    {
+      "v": "v1.173.27",
+      "date": "Dec 4, 2026",
+      "items": [
+        "Added: World Time. The world now has a live clock with day, night and weather, and hidden discoveries to find across the map.",
+        "Added: Legendary Techniques. Train to learn Rasengan and Chidori, then their stronger forms.",
+        "Added: Mission HQ, a new home for your missions.",
+        "Added: Ninja Tracker, a new Map panel tab that points you to the Wandering Sage and active bosses.",
+        "Added: Shinobi Mastery. Level up each element, bloodline, weapon, taijutsu style, summon and tailed beast, all the way to 1000.",
+        "Added: Chakra Charging. Hold C (or the CHARGE CHAKRA button on phone) to charge your chakra.",
+        "Added: Flying Raijin. Place marks and teleport to them.",
+        "Added: Baryon Mode: The Final Sacrifice.",
+        "Added: Project: Second Dawn, a six-quest journey to bring your tailed beast back.",
+        "Changed: Stats now open with Shift+C.",
+        "Changed: The Academy Headband Trials are gone. New characters start as Genin.",
+        "Fixed: The Wandering Sage now guides you to him properly.",
+        "Fixed: A slowdown that could freeze the game after playing for a while."
+      ]
+    },
     {
       "v": "v1.173.26",
       "date": "Dec 2, 2026",

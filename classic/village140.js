@@ -159,11 +159,13 @@
     ceremony(w); ambient(g);
     if (ui) ui.badge();
   }
+  /*hg153{ up153 hook guard: copy the other modules' "__" marks onto a new wrapper, skip when our own wrapper is already in the chain, depth cap 32 */function hg153on(k){try{var v=W.localStorage&&W.localStorage.getItem(k);return v!=="0"&&v!=="off";}catch(e){return true;}}function hg153has(f,t){for(var i=0;f&&i<64;i++,f=f._sl153in)if(f._sl153===t||f["__"+t])return true;return false;}function hg153cap(f,dk,t){if(f&&(f[dk]|0)>=32){if(!hg153cap[t]){hg153cap[t]=1;try{console.warn("up153: "+t+" hook chain at the depth cap, not wrapping again");}catch(e){}}return true;}return false;}function hg153mark(w,f,dk,t){if(f)for(var k of Object.keys(f))if(k.startsWith("__"))w[k]=f[k];w[dk]=(f?(f[dk]|0):0)+1;w._sl153=t;w._sl153in=f||null;return w;}function hg153dd(a){if(!Array.isArray(a))return a;var s=new Set();return a.filter(function(x){if(!x)return false;var k=x.id!=null?"i"+x.id:"n"+x.name+"@"+x.at;if(s.has(k))return false;s.add(k);return true;});}/*}hg153*/
   function wrap(g) {
     if (!g.render || g.render.__v140) return;
+    var HG = hg153on("slWrapGuard"); if (HG && (hg153has(g.render, "v140") || hg153cap(g.render, "__slDepth", "render"))) return;
     var orig = g.render;
     var wrapped = function () { try { if (pop && R.here) pop.frame(); } catch (e) { R.err = String(e); } return orig.apply(this, arguments); };
-    wrapped.__v140 = 1; g.render = wrapped;
+    if (HG) hg153mark(wrapped, orig, "__slDepth", "v140"); wrapped.__v140 = 1; g.render = wrapped;
   }
 
   /* ---------------- System 1 + 3: NPC leaders, officials, guards and villagers (pooled, LOD, capped) ---------------- */
