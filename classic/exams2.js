@@ -126,6 +126,7 @@ export function migrate(p, acd){
   const ex = ensureLegacy(p), v = ensureV2(p); if(!ex || !v) return out;
   acd = acd === undefined ? acdOf(p) : acd;
   const ae = acd && acd.exam;
+  try{ if(globalThis.SL150mig) globalThis.SL150mig(p, ex, v, acd); }catch(_e){}
   // 1. academy diploma -> Genin (paid once, it never was)
   if(ae && ae.passed){
     if((ex.passed | 0) < 1){ const r = grant(p, 1, { src: "migrate:academy" }); out.push({ k: "academy", paid: r.paid }); }
@@ -287,6 +288,7 @@ export function trialsState(p){
 export function startAcademy(stageIdx, opts){
   opts = opts || {};
   if(!on()) return false;
+  try{ if(globalThis.SL150block && globalThis.SL150block("startAcademy")) return true; }catch(_e){}
   const why = canRunHere(); if(why){ toast("🎓 " + why, "warn"); return true; }
   const p = profile(); if(!p) return true;
   if(ST.busy){ toast("🎓 You're already in the middle of the Trials.", "warn"); return true; }
@@ -305,6 +307,7 @@ export function startAcademy(stageIdx, opts){
   return true;
 }
 export function showRecord(p){
+  try{ if(globalThis.SL150block && globalThis.SL150block("showRecord")) return; }catch(_e){}
   const v = ensureV2(p), rec = v.rec.genin || {}, a = acdOf(p);
   const rows = el("div", { class: "ex2Tbl" });
   if(rec.stages) for(const s of TRIALS.stages){ rows.append(el("div", {}, s.icon + " " + s.name), el("b", {}, gradeChip(rec.stages[s.key] && rec.stages[s.key].g))); }
@@ -589,6 +592,7 @@ export function menu(n, e, rerender){
   // the ladder
   const lad = el("div", { class: "achSec" }, el("h3", {}, "🪜 The rank ladder"));
   const tg = trialsState(p), rec = v.rec;
+  if(!(globalThis.SL150hide && globalThis.SL150hide()))
   {
     const c = tg.cur, cd = tg.cd, g = rec.genin;
     const status = tg.passed ? (g && g.grade ? "Passed · grade " + g.grade : g && g.honorary ? "Passed (honorary)" : "Passed (legacy)") : cd > 0 ? "Retake in " + fmtCd(cd) : c ? "Stage " + (c.stage + 1) + "/5 · " + TRIALS.stages[c.stage].name : "Open now";
@@ -694,6 +698,7 @@ export function respawnModel(){
 /* ---------- in-world summons ---------- */
 export function summonsDue(p, t){
   if(!on() || !p || ST.busy || inBleach()) return false;
+  try{ if(globalThis.SL150hide && globalThis.SL150hide()) return false; }catch(_e){}
   t = t || now();
   const ex = ensureLegacy(p); if((ex.passed | 0) >= 1 || ex.active) return false;
   if(cdLeft(p, "academy", t) > 0) return false;
@@ -727,10 +732,11 @@ function trySummons(){
 }
 
 /* ---------- lethal guard: nobody dies (or loses an eye or an arm) inside an exam arena ---------- */
+/*hg153{ up153 hook guard: copy the other modules' "__" marks onto a new wrapper, skip when our own wrapper is already in the chain, depth cap 32 */function hg153on(k){try{var v=W.localStorage&&W.localStorage.getItem(k);return v!=="0"&&v!=="off";}catch(e){return true;}}function hg153has(f,t){for(var i=0;f&&i<64;i++,f=f._sl153in)if(f._sl153===t||f["__"+t])return true;return false;}function hg153cap(f,dk,t){if(f&&(f[dk]|0)>=32){if(!hg153cap[t]){hg153cap[t]=1;try{console.warn("up153: "+t+" hook chain at the depth cap, not wrapping again");}catch(e){}}return true;}return false;}function hg153mark(w,f,dk,t){if(f)for(var k of Object.keys(f))if(k.startsWith("__"))w[k]=f[k];w[dk]=(f?(f[dk]|0):0)+1;w._sl153=t;w._sl153in=f||null;return w;}function hg153dd(a){if(!Array.isArray(a))return a;var s=new Set();return a.filter(function(x){if(!x)return false;var k=x.id!=null?"i"+x.id:"n"+x.name+"@"+x.at;if(s.has(k))return false;s.add(k);return true;});}/*}hg153*/
 function wrapLethal(){
-  const f = W.__SL2lethal; if(f && f.__ex2) return;
+  const f = W.__SL2lethal; if(f && f.__ex2) return; const HG = hg153on("slWrapGuard"); if (HG && (hg153has(f, "ex2") || hg153cap(f, "__slDepth", "lethal"))) return;
   const w = function(pl){ try{ if(ST.busy && ST.arena && ST.arena.onLethal && ST.arena.onLethal(pl)) return true; }catch(e){} return f ? f.apply(this, arguments) : false; };
-  w.__ex2 = 1; W.__SL2lethal = w;
+  if (HG) hg153mark(w, f, "__slDepth", "ex2"); w.__ex2 = 1; W.__SL2lethal = w;
 }
 
 /* ---------- input locks + safety net (up45) ----------

@@ -152,9 +152,20 @@ function auraFx(p, n, dt) {
 
 /* ---------------- actions */
 function say(j, okText) { if (j && j.ok !== false) { if (okText) toast(okText, "good"); } else toast((j && j.why) || "Not now", "bad"); return j; }
+/*c155 gate*/function c155why(k) { // up155: the Shift+G shortcut asks the same up154 Taijutsu mastery question as the menu and HUD
+  try { const M = W.SLMastery154; if (!M || typeof M.visible !== "function" || !M.visible()) return ""; // mastery off or switched off: as before
+    if (typeof M.gateBlock === "function") return M.gateBlock(k) || "";
+    k = +k; const req = M.CORE && M.CORE.M154_GATE_REQ && M.CORE.M154_GATE_REQ[k]; if (!req || !M.V || !M.V.me) return "";
+    if (V.rec && V.rec.u >= k) return ""; // locks already earned stay earned
+    const T = M.V.me.tr && M.V.me.tr.tai, L = T ? T.L : 1, nm = (M.CFG && M.CFG.GATE_NAMES && M.CFG.GATE_NAMES[k]) || "";
+    if (L < req) return (nm || "This lock") + " needs Taijutsu mastery level " + req + " (you are " + L + ").";
+    if (!(M.V.me.gate && M.V.me.gate[k])) return "Clear the " + (nm || "gate") + " mastery trial first (SHINOBI MASTERY > Taijutsu).";
+  } catch (e) {} return "";
+}
 export async function openNext() {
   if (!visible() || V.busy) return null; if (transformed()) return say({ ok: false, why: "Return to your normal form first. The locks do not mix with transformations." });
   const cur = openLock(), k = cur ? cur + 1 : Math.min(D.G125_DIRECT_MAX, Math.max(1, (V.rec && V.rec.u) || 1)) && (cur + 1);
+  { const why = c155why(k); if (why) { toast(why, "bad"); return { ok: false, blocked: true, why }; } } /*c155 gate end*/
   return openLockN(k);
 }
 export async function openLockN(k) {

@@ -487,15 +487,17 @@ function post(u){
   if(u.camUndo){ const [c, P, Q] = u.camUndo; c.position.copy(P); c.quaternion.copy(Q); try { c.updateMatrixWorld(); } catch(e){} }
 }
 let lastDt = 1 / 60, lastT = 0;
+/*hg153{ up153 hook guard: copy the other modules' "__" marks onto a new wrapper, skip when our own wrapper is already in the chain, depth cap 32 */function hg153on(k){try{var v=W.localStorage&&W.localStorage.getItem(k);return v!=="0"&&v!=="off";}catch(e){return true;}}function hg153has(f,t){for(var i=0;f&&i<64;i++,f=f._sl153in)if(f._sl153===t||f["__"+t])return true;return false;}function hg153cap(f,dk,t){if(f&&(f[dk]|0)>=32){if(!hg153cap[t]){hg153cap[t]=1;try{console.warn("up153: "+t+" hook chain at the depth cap, not wrapping again");}catch(e){}}return true;}return false;}function hg153mark(w,f,dk,t){if(f)for(var k of Object.keys(f))if(k.startsWith("__"))w[k]=f[k];w[dk]=(f?(f[dk]|0):0)+1;w._sl153=t;w._sl153in=f||null;return w;}function hg153dd(a){if(!Array.isArray(a))return a;var s=new Set();return a.filter(function(x){if(!x)return false;var k=x.id!=null?"i"+x.id:"n"+x.name+"@"+x.at;if(s.has(k))return false;s.add(k);return true;});}/*}hg153*/
 export function wrapRender(game){
   if(!game || typeof game.render !== "function" || game.render.__awk) return false;
+  const HG = hg153on("slWrapGuard"); if (HG && (hg153has(game.render, "awk") || hg153cap(game.render, "__slDepth", "render"))) return false;
   const orig = game.render;
   const r = function(...a){
     let u = null;
     try { const n = (W.performance && W.performance.now()) || 0; lastDt = lastT ? Math.min(.1, Math.max(0, (n - lastT) / 1000)) : 1 / 60; lastT = n; u = pre(this); } catch(e){ u = null; }
     try { return orig.apply(this, a); } finally { try { post(u); } catch(e){} }
   };
-  r.__awk = 1; r.__awkOrig = orig; game.render = r; wrapped = game;
+  if (HG) hg153mark(r, orig, "__slDepth", "awk"); r.__awk = 1; r.__awkOrig = orig; game.render = r; wrapped = game;
   return true;
 }
 function ensureWrap(){ try { const g = W.SL && W.SL.game; if(g && (!g.render || !g.render.__awk)) wrapRender(g); } catch(e){} }

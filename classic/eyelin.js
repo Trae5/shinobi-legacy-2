@@ -768,14 +768,15 @@ function hideUi(){ try{ if(!W.document) return; for(const i of ["eylHud", "eylTa
 
 /* ------------------------------------------------------------------ boot ------------------------------------------------------------------ */
 /* chain the game's death hook (phase6 assigns it more than once: re-wrap whenever it was replaced; S.seen stops double counting) */
+/*hg153{ up153 hook guard: copy the other modules' "__" marks onto a new wrapper, skip when our own wrapper is already in the chain, depth cap 32 */function hg153on(k){try{var v=W.localStorage&&W.localStorage.getItem(k);return v!=="0"&&v!=="off";}catch(e){return true;}}function hg153has(f,t){for(var i=0;f&&i<64;i++,f=f._sl153in)if(f._sl153===t||f["__"+t])return true;return false;}function hg153cap(f,dk,t){if(f&&(f[dk]|0)>=32){if(!hg153cap[t]){hg153cap[t]=1;try{console.warn("up153: "+t+" hook chain at the depth cap, not wrapping again");}catch(e){}}return true;}return false;}function hg153mark(w,f,dk,t){if(f)for(var k of Object.keys(f))if(k.startsWith("__"))w[k]=f[k];w[dk]=(f?(f[dk]|0):0)+1;w._sl153=t;w._sl153in=f||null;return w;}function hg153dd(a){if(!Array.isArray(a))return a;var s=new Set();return a.filter(function(x){if(!x)return false;var k=x.id!=null?"i"+x.id:"n"+x.name+"@"+x.at;if(s.has(k))return false;s.add(k);return true;});}/*}hg153*/
 function hookKill(){
   try{
-    const f = W.__SL2kill; if(f && f.__eyl) return;
+    const f = W.__SL2kill; if(f && f.__eyl) return; const HG = hg153on("slWrapGuard"); if (HG && (hg153has(f, "eyl") || hg153cap(f, "__slDepth", "kill"))) return;
     const w = function(e){
       try{ if(typeof f === "function") return f.apply(this, arguments); }
       finally{ try{ if(e && S.seen && !S.seen.has(e)){ S.seen.add(e); const p = profile(); p && on() && playing() && onKill(p, e); } }catch(x){} }
     };
-    w.__eyl = 1; W.__SL2kill = w;
+    if (HG) hg153mark(w, f, "__slDepth", "eyl"); w.__eyl = 1; W.__SL2kill = w;
   }catch(e){}
 }
 function tick(t){

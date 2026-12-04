@@ -64,6 +64,8 @@ function usedBy(code){
   try { const S = SLg(), k = S && S.settings && S.settings.keys; if (k) for (const [a, c] of Object.entries(k)) if (c === code) return a; } catch (e) {}
   try { const WM = W.SLWM, KK = WM && typeof WM.KEYS === "function" ? WM.KEYS() : null; if (KK) for (const [a, c] of Object.entries(KK)) if (c === code) return "wm:" + a; } catch (e) {}
   try { const SH = W.SLSheath; if (SH && typeof SH.key === "function" && SH.key() === code) return "sheath"; } catch (e) {}
+  try { const CH = W.SLCharge155; if (CH && typeof CH.key === "function" && CH.key() === code) return "charge155"; } catch (e) {} /*c155 used*/
+  try { const RJ = W.SLRaijin156; if (RJ && typeof RJ.keys === "function") for (const [a, c] of Object.entries(RJ.keys())) if (c === code) return "raijin " + a; } catch (e) {} /*r156 used*/
   return null;
 }
 export function rebind(code){
@@ -83,11 +85,15 @@ export function codeFor(action){
   if (action === "help123") return key();
   if (action === "sheath") { try { const SH = W.SLSheath; if (SH && typeof SH.key === "function") return SH.key(); } catch (e) {} return "Semicolon"; }
   if (action === "shiftlock") return "ShiftRight";
+  /*r156 keys*/if (/^r156(throw|tp|combo|panel)$/.test(action)) { const RD = { throw: "Shift+Minus", tp: "Shift+Equal", combo: "Shift+Semicolon", panel: "Shift+Slash" }, a = action.slice(4); try { const RJ = W.SLRaijin156; if (RJ && typeof RJ.key === "function") return RJ.key(a) || RD[a]; } catch (e) {} return RD[a]; }
+  /*c155 keys*/if (action === "charge155") { try { const CH = W.SLCharge155; if (CH && typeof CH.key === "function") return CH.key(); } catch (e) {} return "KeyC"; }
   try { const S = SLg(), k = S && S.settings && S.settings.keys; if (k && typeof k[action] === "string" && k[action]) return k[action]; } catch (e) {}
   return KDEF[action] || "";
 }
 export function kbd(action){
   if (action === "mark" && !marksOn()) return '<kbd class="h123K h123Kx">—</kbd>';
+  /*r156 kbd*/if (/^r156/.test(action)) { let on = false; try { const RJ = W.SLRaijin156; on = !!(RJ && typeof RJ.active === "function" && RJ.active()); } catch (e) {} if (!on) return '<kbd class="h123K h123Kx">—</kbd>'; }
+  /*c155 kbd*/if (action === "charge155") { let on = false; try { const CH = W.SLCharge155; on = !!(CH && typeof CH.active === "function" && CH.active()); } catch (e) {} if (!on) return '<kbd class="h123K h123Kx">—</kbd>'; }
   const c = codeFor(action);
   if (!c) return '<kbd class="h123K h123Kx" title="See Settings › Controls">key</kbd>';
   let lb = keyName(c); if (action === "shiftlock") lb += " / L-Ctrl";
@@ -96,10 +102,10 @@ export function kbd(action){
 // our own generic labels (the game's tables carry names we don't print)
 const KEY_GROUPS = {
   move: [["forward", "Move forward"], ["back", "Move back"], ["left", "Move left"], ["right", "Move right"], ["jump", "Jump"], ["dodge", "Dodge / dash"], ["shiftlock", "Shift-lock camera"], ["shiftside", "Swap shoulder"]],
-  combat: [["light", "Light attack"], ["heavy", "Heavy attack"], ["throw", "Throw"], ["block", "Block"], ["dodge", "Dodge"], ["sheath", "Draw / sheathe sword"], ["wpnWheel", "Weapon wheel"], ["pill", "Use healing pill"]],
+  combat: [["light", "Light attack"], ["heavy", "Heavy attack"], ["throw", "Throw"], ["block", "Block"], ["dodge", "Dodge"], ["sheath", "Draw / sheathe sword"], ["wpnWheel", "Weapon wheel"], ["pill", "Use healing pill"], ["r156throw", "Flying Raijin: throw / pick up kunai"], ["r156tp", "Flying Raijin: teleport to a mark"], ["r156combo", "Flying Raijin: equipped combination"], ["r156panel", "Flying Raijin panel"]],
   jutsu: Array.from({ length: 10 }, (_, i) => ["jutsu" + (i + 1), "Jutsu slot " + (i + 1)]),
   clan: [["clan1", "Clan ability 1"], ["clan2", "Clan ability 2"], ["clan3", "Clan ability 3"], ["clan4", "Clan ability 4"]],
-  menus: [["menu", "Shinobi Menu"], ["inventory", "Inventory"], ["stats", "Stats"], ["map", "Map"], ["interact", "Talk / interact"], ["help123", "Guidebook"]],
+  menus: [["menu", "Shinobi Menu"], ["inventory", "Inventory"], ["stats", "Stats"], ["charge155", "Charge chakra (hold)"], ["map", "Map"], ["interact", "Talk / interact"], ["help123", "Guidebook"]],
   powers: [["gates", "Inner gates"], ["formUp", "Form up"], ["formDown", "Form down"], ["formSkill", "Form skill"], ["baryon", "Overdrive"], ["eyes", "Eye power"], ["summon", "Summon"], ["summonOff", "Dismiss summon"], ["mark", "Mark", "marks"]]
 };
 function keyTable(group){
