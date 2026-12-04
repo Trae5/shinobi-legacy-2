@@ -5,7 +5,10 @@
 // value and default is the one the up78 menu (set78.js) writes. Every change applies live and is saved automatically.
 // Favourites live in localStorage "slSet2Fav" (never in the game save). Off switch: localStorage.slSet2 = "0" opens the
 // up78 menu instead (set78.js, unchanged). Extension rows (globalThis.slSettingsRows.add(cat, fn)) keep working.
-import { renderSettingsPanel as render78 } from "./set78.js?v=up127";
+import { renderSettingsPanel as render78 } from "./set78.js?v=up162";
+// up162: Movement Style options come from mv.js (Classic, New and the default New 2); the old two if mv.js is not loaded
+const MS = { opts(a) { try { const m = globalThis.__slMove; if (m && m.menu) return m.menu(a); } catch (e) {} return [["classic", "Classic"], ["new", "New"]]; },
+  n2on() { try { const m = globalThis.__slMove; return !!(m && m.opts && m.opts().some((o) => o[0] === "new2")); } catch (e) { return false; } } };
 export const VERSION = "set2.94";
 const W = globalThis;
 const FAV_KEY = "slSet2Fav";
@@ -268,7 +271,7 @@ function renderSettingsPanel(p, root, a, B) {
   const act = (label, desc, text, fn, id) => { const b = t("button", { type: "button", class: "s2Btn", id, onclick: () => { ui(); fn(); } }, text); const c = card({ fid: "a:" + (id || label), label, desc, kw: kwOf(id || label) }, b); c._enter = () => b.click(); return c; };
   const info = (label, desc, text) => card({ fid: "i:" + label, label, desc, kw: kwOf(label) }, t("span", { class: "s2V" }, text));
   const sec = (title, extra) => t("div", { class: "s2Sec", role: "presentation" }, t("span", {}, title), extra || null);
-  const KW = { sensitivity: "camera mouse look speed", invertY: "camera flip vertical", shiftSide: "shoulder camera shift lock aim", camShake: "screen shake impact hits", moveStyle: "animation walk run 2.0 flips",
+  const KW = { sensitivity: "camera mouse look speed", invertY: "camera flip vertical", shiftSide: "shoulder camera shift lock aim", camShake: "screen shake impact hits", moveStyle: "animation animations walk run 2.0 flips new 2 guard block",
     playCine: "cinematic cutscene play", introSubs: "subtitles captions intro", introVoices: "voice speech tts intro", quality: "graphics detail performance fps low medium high auto", resScale: "resolution render scale pixel",
     drawDistance: "view distance fog far", brightness: "gamma light dark", showFps: "fps frame counter performance", muted: "mute sound silence", master: "volume", music: "volume bgm", sfx: "volume effects",
     touchSize: "mobile phone tablet buttons", touchAlpha: "mobile phone transparency buttons", hudScale: "hud size ui scale", showMinimap: "map hud", showTracker: "quest mission hud", waypoint: "marker arrow quest mission",
@@ -317,7 +320,7 @@ function renderSettingsPanel(p, root, a, B) {
   // ---- pages ----
   const BUILD = {
     gameplay: (e) => e(
-      pick("moveStyle", "Movement Style", "Classic keeps the original walk, run and jump. New adds the 2.0 lean, turn bank, stop brace and flips.", [["classic", "Classic"], ["new", "New"]], () => { try { W.__slSetMove && W.__slSetMove(a.moveStyle); } catch (y) {} }),
+      pick("moveStyle", "Movement Style", (MS.n2on() ? "New 2 (default) is the newest animation set: new guard poses, swings that follow through and heavier hit reactions, on the classic walk and run. " : "") + "Classic keeps the original walk, run and jump. New adds the 2.0 lean, turn bank, stop brace and flips.", MS.opts(a), () => { try { W.__slSetMove && W.__slSetMove(a.moveStyle); } catch (y) {} }),
       pill("playCine", "Play Cinematic", "Plays the short cinematic when you press Play.", [["on", "ON"], ["off", "OFF"]]),
       W.__SLr2key || lsGet("slRealm2Med") != null ? lsPill("realmMed", "slRealm2Med", "Inner Realm Meditation", "Pressing the Inner Realm key sits you down to meditate for a moment first.") : null,
       W.__SLr2down || lsGet("slRealm2Wake") != null ? lsPill("realmWake", "slRealm2Wake", "Awaken in Your Inner Realm", "When you fall in the Shinobi world you wake in your inner realm before the hospital.") : null,

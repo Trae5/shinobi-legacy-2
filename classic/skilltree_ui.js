@@ -71,6 +71,8 @@ function ensureCss(){
 }
 
 // ---------------------------------------------------------------- the window
+/*st160{ up160 kill switch: localStorage slStats160Fix = "0"/"off" */function st160on(){ try { const v = W.localStorage && W.localStorage.getItem("slStats160Fix"); return v !== "0" && v !== "off"; } catch (e) { return true; } }
+function st160charge(){ try { const C = W.SLCharge155; if(!C || !C.L) return; C.L.keyDown = false; C.L.touch = false; if(C.charging && C.charging()){ C.stop("menu"); C.L.latch = true; } } catch (e) {} }/*}st160*/
 let UI = null;
 export const isOpen = () => !!(UI && UI.open);
 export const _ui = () => UI;
@@ -86,7 +88,7 @@ export function open(cat){
     preview: null, cmp: null, modal: null, sheet: null, mobile: false, vw: 0, vh: 0, drag: null, dragT: -1e9, renders: 0 };
   if(!D.CAT[UI.cat]) UI.cat = "tai";
   if(UI.sel && (!D.NODES[UI.sel] || D.NODES[UI.sel].cat !== UI.cat)) UI.sel = null;
-  build(); claim();
+  build(); claim(); if(st160on()) st160charge(); /*st160*/
   for(const t of ["keydown", "keyup", "keypress"]) W.addEventListener(t, onKey, true);
   W.addEventListener("resize", onResize);
   try { DOC().addEventListener("pointerlockchange", onLock); } catch (e) {}
@@ -111,7 +113,7 @@ export function key(){
   return open();
 }
 function favCat(p){ const per = spentPer(p); let best = "tai", v = -1; for(const C of D.CATS) if((per[C.id] || 0) > v){ v = per[C.id] || 0; best = C.id; } return best; }
-function statsKeyCode(){ try { const k = W.SL && W.SL.settings && W.SL.settings.keys; return (k && k.stats) || "KeyC"; } catch (e) { return "KeyC"; } }
+function statsKeyCode(){ try { const k = W.SL && W.SL.settings && W.SL.settings.keys; return (k && k.stats) || "Shift+KeyC"; } catch (e) { return "Shift+KeyC"; } } /*sk160: Stats default is Shift+C*/
 function onKey(ev){
   if(!isOpen()) return;
   claim();
@@ -127,7 +129,7 @@ function onKey(ev){
     close(); return;
   }
   if(typing) return;
-  if(c && c === statsKeyCode()){ ev.preventDefault && ev.preventDefault(); close(); return; }
+  if(c && (c === statsKeyCode() || (st160on() && ev.shiftKey && "Shift+" + c === statsKeyCode()))){ ev.preventDefault && ev.preventDefault(); close(); return; } /*st160: Shift+C closes Stats again*/
   const i = D.CATS.findIndex((C) => C.id === UI.cat);
   if(k === "q" || k === "Q" || c === "KeyQ") setCat(D.CATS[(i + D.CATS.length - 1) % D.CATS.length].id);
   else if(k === "e" || k === "E" || c === "KeyE") setCat(D.CATS[(i + 1) % D.CATS.length].id);
@@ -143,7 +145,8 @@ let busHooked = false;
 function hookBus(){
   if(busHooked) return; let c = null; try { c = typeof W.__SL2cctx === "function" ? W.__SL2cctx() : null; } catch (e) {}
   if(!c || !c.bus || !c.bus.on) return; busHooked = true;
-  const re = () => { if(isOpen() && !UI.busy) later(() => { if(isOpen()) renderAll(); }, 0); };
+  const re = () => { if(!isOpen() || UI.busy) return; if(st160on()){ if(UI.re160) return; UI.re160 = 1; later(() => { if(UI) UI.re160 = 0; if(isOpen()) renderAll(); }, 0); return; } /*st160: one pending re-render at a time*/
+    later(() => { if(isOpen()) renderAll(); }, 0); };
   try { c.bus.on("levelup", re); c.bus.on("rebirth", re); c.bus.on("ryo", re); } catch (e) {}
 }
 const jdefOf = (id) => { try { const c = W.__SL2cctx && W.__SL2cctx(); return c && c.JUTSU && c.JUTSU[id] || null; } catch (e) { return null; } };

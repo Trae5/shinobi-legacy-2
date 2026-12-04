@@ -73,6 +73,14 @@ function C155_pose(aura) { return C155_POSES[aura] || "stand"; }
 /*hg155{ wrap guard: copy of hg154 with 155 tags */function hg155on(k){try{var v=W.localStorage&&W.localStorage.getItem(k);return v!=="0"&&v!=="off";}catch(e){return true;}}function hg155has(f,t){for(var i=0;f&&i<64;i++,f=f._sl155in)if(f._sl155===t||f["__"+t])return true;return false;}function hg155cap(f,dk,t){if(f&&(f[dk]|0)>=32){if(!hg155cap[t]){hg155cap[t]=1;try{console.warn("up155: "+t+" hook chain at the depth cap, not wrapping again");}catch(e){}}return true;}return false;}function hg155mark(w,f,dk,t){if(f)for(var k of Object.keys(f))if(k.startsWith("__"))w[k]=f[k];w[dk]=(f?(f[dk]|0):0)+1;w._sl155=t;w._sl155in=f||null;return w;}/*}hg155*/
 export const HG = { on: hg155on, has: hg155has, cap: hg155cap, mark: hg155mark };
 
+/*fx160{ up160: a charge never outlives a lost keyup or an open panel. Kill switch: localStorage slCharge160Fix = "0"/"off" */
+function fx160on() { try { const v = W.localStorage && W.localStorage.getItem("slCharge160Fix"); return v !== "0" && v !== "off"; } catch (e) { return true; } }
+export const FX160 = { busy: false, reentry: 0, menu: 0, wd: 0, stall: 0, cap: 0, capped: 0, slow: 0, maxMs: 0, keyupWin: 0 };
+function menu160() { try { const s = W.SL; if (s && (s.menuOpen === true || (s.input && s.input.enabled === false))) return true; const K = W.SLSkills; if (K && typeof K.isOpen === "function" && K.isOpen()) return true; } catch (e) {} return false; }
+function hr160() { try { return W.performance && W.performance.now ? W.performance.now() : Date.now(); } catch (e) { return Date.now(); } }
+function keyup160(ev) { if (!fx160on() || !ev || ev.type !== "keyup") return; if (ev.code === key().replace(/^Shift\+/, "") && L.keyDown) { L.keyDown = false; FX160.keyupWin++; } }
+/*}fx160*/
+
 /* ---------------- state */
 export const stats = { frames: 0, gained: 0, undone: 0, sessions: 0, stops: {}, ticks: 0, clipped: 0, wraps: {}, calls: 0, errors: 0, lastErr: "", migrated: 0, reported: 0 };
 export const S = { ok: false, live: false, owner: false, v: "", nextFetch: 0, busy: false };
@@ -91,6 +99,9 @@ function inDuel() { try { const M = W.SLMastery154; if (M && typeof M.inDuel ===
 
 /* ---------------- keys */
 const KEY_LS = "slCharge155Key", PAD_LS = "slCharge155Pad", MIG_LS = "slCharge155Mig";
+
+function sk160on() { try { const v = W.localStorage && W.localStorage.getItem("slStatsKey160"); return v !== "0" && v !== "off"; } catch (e) { return true; } } /*sk160: Stats is Shift+C, plain C is Chakra Charging only. Kill switch: localStorage slStatsKey160 = "0"/"off" */
+function shift160() { try { const i = W.SL && W.SL.input; return !!(i && i.shiftT); } catch (e) { return false; } }
 export const DEFAULT_KEY = "KeyC", DEFAULT_PAD = 10;
 export function key() { if (L.key) return L.key; return (L.key = ls(KEY_LS) || DEFAULT_KEY); }
 export function pad() { if (L.pad !== null) return L.pad; const v = parseInt(ls(PAD_LS), 10); return (L.pad = v >= 0 && v <= 31 ? v : DEFAULT_PAD); }
@@ -116,6 +127,7 @@ export function migrate() {
   const k = keysObj(); if (!k) return false;
   // shelved partners (pt_data duo1) own Shift+C when they are switched back on: then Stats is never moved
   if (active() && W.SL_PARTNERS_ENABLED === true) return false;
+  if (sk160on()) { if (W.SL_PARTNERS_ENABLED === true) return false; if (k.stats === "KeyC") { k.stats = "Shift+KeyC"; lsSet(MIG_LS, "1"); stats.migrated++; save(); return true; } return false; } /*sk160: always, charge on or off, never moved back*/
   if (active()) { if (k.stats === "KeyC" && key() === "KeyC") { k.stats = "Shift+KeyC"; lsSet(MIG_LS, "1"); stats.migrated++; save(); return true; } return false; }
   if (ls(MIG_LS) === "1" && k.stats === "Shift+KeyC") { k.stats = "KeyC"; lsSet(MIG_LS, null); save(); return true; }
   return false;
@@ -126,8 +138,9 @@ export function onKey(ev) {
   if (!ev) return;
   if (ev.type === "keydown" && capture) { const c = codeOf(ev); if (!c && ev.code !== "Escape") return; const f = capture; capture = null; ev.preventDefault && ev.preventDefault(); ev.stopImmediatePropagation && ev.stopImmediatePropagation(); f(ev.code === "Escape" ? "Escape" : c); return; }
   if (ev.type === "keyup") { if (ev.code === key().replace(/^Shift\+/, "")) L.keyDown = false; return; }
+  if (ev.type === "keydown" && ev.code === "KeyC" && sk160on()) migrate(); /*sk160: before the game reads its keys (window bubble)*/
   if (ev.type !== "keydown" || !active() || ev.ctrlKey || ev.metaKey || ev.altKey || typing(ev)) return;
-  if (codeOf(ev) === key()) { L.keyDown = true; if (!ev.repeat) L.latch = false; }
+  if (codeOf(ev) === key() && !(sk160on() && !/^Shift\+/.test(key()) && shift160())) { L.keyDown = true; if (!ev.repeat) L.latch = false; }
 }
 function blur() { L.keyDown = false; L.touch = false; L.padDown = false; }
 function padHeld() {
@@ -146,9 +159,23 @@ export function canStart(p) {
   if (p.grounded === false) return "air";
   if (p.blocking) return "action";
   try { const s = SLg(); if (s && s.playing === false) return "menu"; } catch (e) {}
+  if (fx160on() && menu160()) return "menu"; /*fx160*/
   return "";
 }
-export function frame(p, t, dt) {
+export function frame(p, t, dt) { /*fx160: no re-entrancy, panel stop, frame-budget watchdog, session cap */
+  if (!fx160on()) return frame0(p, t, dt);
+  if (FX160.busy) { FX160.reentry++; return; }
+  FX160.busy = true; const a = hr160();
+  try {
+    if (menu160()) { if (L.keyDown || L.touch) { L.keyDown = false; L.touch = false; } if (L.sess && p === player()) { stop("menu"); L.latch = true; FX160.menu++; } }
+    else if (L.sess && now() - L.sess.t0 > 120000) { stop("cap"); L.latch = true; L.keyDown = false; FX160.cap++; }
+    return frame0(p, t, dt);
+  } finally {
+    FX160.busy = false; const ms = hr160() - a; if (ms > FX160.maxMs) FX160.maxMs = ms;
+    if (ms > 8) { if (++FX160.slow >= 3 && L.sess) { stop("wd"); L.latch = true; L.keyDown = false; FX160.wd++; FX160.slow = 0; } } else FX160.slow = 0;
+  }
+}
+function frame0(p, t, dt) {
   stats.frames++; dt = C155_num(dt, 0, 0.25, 0);
   if (!active() || p !== player()) { if (L.sess && p === player()) stop("off"); L.lastC = null; return; }
   const max = +p.maxChakra || 0, tNow = now();
@@ -275,7 +302,7 @@ function vfx(p, tier, pose, color, dt) {
 }
 export function remoteFx(dt) {
   const g = game(), R = g && g.mp && g.mp.remotes; if (!R || typeof R.forEach !== "function") return;
-  R.forEach((rp) => { try { const vx = rp && (rp.vx || (rp.s && rp.s.vx) || (rp.view && rp.view.vx) || (rp.last && rp.last.vx)); const c = vx && vx.c155; if (typeof c !== "string" || !/^[0-3][sfam][betsc]$/.test(c) || !rp.pos) return;
+  let n160 = 0; R.forEach((rp) => { if (fx160on() && ++n160 > 64) { FX160.capped++; return; } try { const vx = rp && (rp.vx || (rp.s && rp.s.vx) || (rp.view && rp.view.vx) || (rp.last && rp.last.vx)); const c = vx && vx.c155; if (typeof c !== "string" || !/^[0-3][sfam][betsc]$/.test(c) || !rp.pos) return;
     const aura = { b: "base", e: "ember", t: "tide", s: "storm", c: "crown" }[c[2]], pose = { s: "stand", f: "focus", a: "advanced", m: "meditate" }[c[1]];
     vfx(rp, +c[0], pose, AURA_C[aura] || NATURE.base, dt); } catch (e) {} });
 }
@@ -330,6 +357,7 @@ function settingsRow() {
 let lastF = 0, hookT = 0, hudT = 0, tickT = 0;
 function loop(ts) {
   try {
+    if (fx160on() && lastF && now() - lastF > 2000) { blur(); FX160.stall++; if (L.sess) { stop("stall"); L.latch = true; } } /*fx160*/
     const t = now(), dt = lastF ? Math.min(0.1, (t - lastF) / 1000) : 0; lastF = t;
     if (t >= S.nextFetch) { S.nextFetch = t + (S.live ? 120000 : 60000); refresh().catch(err); }
     if (t - hookT > 3000) { hookT = t; hookWant(); hookSpeed(); hookVx(); settingsRow(); migrate(); }
@@ -343,12 +371,13 @@ function loop(ts) {
   } catch (e) { err(e); }
   W.requestAnimationFrame ? W.requestAnimationFrame(loop) : setTimeout(loop, 50);
 }
-export const API = { VERSION: VER, CORE: { C155, C155_VERSION, C155_gain, C155_allowed, C155_tier, C155_aura, C155_pose, C155_move, C155_rate }, S, L, stats, active, killed, key, keyLabel, rebind, pad, setPad, charging, moveMul, held, frame, stop, refresh, hook: () => [hookWant(), hookSpeed(), hookVx()] };
+export const API = { FX160, VERSION: VER, CORE: { C155, C155_VERSION, C155_gain, C155_allowed, C155_tier, C155_aura, C155_pose, C155_move, C155_rate }, S, L, stats, active, killed, key, keyLabel, rebind, pad, setPad, charging, moveMul, held, frame, stop, refresh, hook: () => [hookWant(), hookSpeed(), hookVx()] };
 export function boot() {
   if (W.__c155Booted) return; W.__c155Booted = true; W.SLCharge155 = API; css();
   const D = d(); if (D && D.addEventListener) { D.addEventListener("keydown", onKey, true); D.addEventListener("keyup", onKey, true); }
-  if (W.addEventListener) { W.addEventListener("blur", blur); }
+  if (W.addEventListener) { W.addEventListener("blur", blur); W.addEventListener("keyup", keyup160, true); W.addEventListener("pagehide", blur); } /*fx160: window capture runs before any panel swallows the keyup */
   if (D && D.addEventListener) D.addEventListener("visibilitychange", () => { if (D.visibilityState === "hidden") { blur(); if (L.sess) stop("leave"); } });
+  try { if (sk160on()) migrate(); } catch (e) {} /*sk160*/
   loop();
 }
 if (typeof window !== "undefined" && !W.__c155NoBoot) boot();

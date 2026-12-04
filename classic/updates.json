@@ -1,6 +1,16 @@
 {
-  "version": "v1.173.27",
+  "version": "v1.173.28",
   "entries": [
+    {
+      "v": "v1.173.28",
+      "date": "Dec 4, 2026",
+      "items": [
+        "Added: A new animation set, New 2, now the default. The two older sets are still in Settings > Gameplay > Movement Style.",
+        "Changed: Stats now open with Shift+C.",
+        "Fixed: A freeze when charging chakra with Stats open.",
+        "Fixed: The chakra charge bar and the Flying Raijin panel no longer overlap the HUD."
+      ]
+    },
     {
       "v": "v1.173.27",
       "date": "Dec 4, 2026",

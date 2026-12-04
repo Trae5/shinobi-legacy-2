@@ -179,6 +179,9 @@ const EMBLEM = `<svg class="fsEmb" viewBox="0 0 200 200" aria-hidden="true"><g f
 
 function inBleach() { try { const S = window.SL, b = S && S.bw; return !!((b && b.active) || (document.body && document.body.classList && document.body.classList.contains("bwOn"))); } catch (e) { return false; } }
 
+// up162: Movement Style options come from mv.js (Classic, New and the default New 2); the old two if mv.js is not loaded
+const MS = { opts(a) { try { const m = globalThis.__slMove; if (m && m.menu) return m.menu(a); } catch (e) {} return [["classic", "Classic"], ["new", "New"]]; },
+  n2on() { try { const m = globalThis.__slMove; return !!(m && m.opts && m.opts().some((o) => o[0] === "new2")); } catch (e) { return false; } } };
 function renderSettingsPanel(p, root, a, B) {
   const Y = (p.rows && p.rows.rows) || {};
   const { h: t, clear: J, keyName: K, ACTION_LABELS: U, DEFAULT_KEYS: H, saveSettings: $, saveMenuStyle: G, defaultSettings: Q, listSlots: Z, currentSlot: ee, SLOT_COUNT: te, slotUnlocked: ne, rankOf: oe,
@@ -263,7 +266,7 @@ function renderSettingsPanel(p, root, a, B) {
         onoff("invertY", "Invert Camera Y", "Moving up looks down and moving down looks up, like a flight game."),
         pick("shiftSide", "Shift Lock Shoulder", "Which shoulder the camera sits over in shift lock. Swap it any time with the shoulder key (L).", [["left", "Left"], ["right", "Right"]]),
         pick("camShake", "Camera Shake", "How much the screen shakes from hits, explosions and transformations.", [[1, "Full"], [0.5, "Low"], [0, "Off"]]),
-        pick("moveStyle", "Movement Style", "Classic keeps the original walk, run and jump. New adds the 2.0 lean, turn bank, stop brace and flips.", [["classic", "Classic"], ["new", "New"]], () => { const x = JSON.parse(w); x.moveStyle = a.moveStyle; w = JSON.stringify(x); try { window.__slSetMove && window.__slSetMove(a.moveStyle); } catch (y) {} }),
+        pick("moveStyle", "Movement Style", (MS.n2on() ? "New 2 (default) is the newest animation set: new guard poses, swings that follow through and heavier hit reactions, on the classic walk and run. " : "") + "Classic keeps the original walk, run and jump. New adds the 2.0 lean, turn bank, stop brace and flips.", MS.opts(a), () => { const x = JSON.parse(w); x.moveStyle = a.moveStyle; w = JSON.stringify(x); try { window.__slSetMove && window.__slSetMove(a.moveStyle); } catch (y) {} }),
         sec("Story & Cinematics"),
         pill("playCine", "Play Cinematic", "Plays the short cinematic when you press Play.", [["on", "On"], ["off", "Off"]]),
         pill("introSubs", "Intro Subtitles", "Shows subtitles for the spoken lines in the intro.", [["on", "On"], ["off", "Off"]]),

@@ -20,25 +20,39 @@
 //  - Classic movement ignores injuries: leg injuries (inj.js) no longer cut run speed (-25%) or jump (-30% velocity,
 //    -51% height); they still heal, show to others and hurt the HP they hurt before. New keeps the up32 penalties.
 //    window.__slInjMove = false turns them off in both (inj.js); window.__slInjMoveClassic = true keeps them in Classic.
-export const VERSION = "mv1.1";
-const KEY = "shinobi_legacy_settings_v1", OWN = "slMoveStyle", WAIT = 250;
-const norm = v => v === "new" ? "new" : "classic";
+//  - up162: third style "new2" = animation set New 2 (anim.js, globalThis.__slAnimSet = "new2") on the Classic walk/run
+//    (N2_LOCO). New 2 is the default for anyone who never picked a style (nothing saved in settings.moveStyle or
+//    slMoveStyle); an explicit Classic / New choice is kept. Switches live. Kill switch: localStorage slAnimNew2 = "0"
+//    (or "off") hides New 2 and anyone on it (picked or default) gets Classic, the previous default.
+export const VERSION = "mv1.2";
+const KEY = "shinobi_legacy_settings_v1", OWN = "slMoveStyle", WAIT = 250, KILL = "slAnimNew2", N2_LOCO = "classic";
+const STYLES = ["new2", "classic", "new"];
+export function n2Off(){ for(const s of stores()){ try { const v = s.getItem(KILL); if(v === "0" || v === "off") return true; } catch (e) {} } return false; }
+const norm = v => v === "new" ? "new" : v === "new2" && !n2Off() ? "new2" : "classic";
+const dflt = () => n2Off() ? "classic" : "new2";
+function apply(style){ globalThis.__slOldMove = (style === "new2" ? N2_LOCO : style) === "classic"; globalThis.__slAnimSet = style === "new2" ? "new2" : ""; }
 function stores(){ const r = []; try { if(globalThis.localStorage) r.push(globalThis.localStorage); } catch (e) {} try { if(globalThis.sessionStorage) r.push(globalThis.sessionStorage); } catch (e) {} return r; }
 export function readStyle(){
-  for(const s of stores()){ try { const j = JSON.parse(s.getItem(KEY) || "null"); if(j && (j.moveStyle === "new" || j.moveStyle === "classic")) return j.moveStyle; } catch (e) {} }
-  for(const s of stores()){ try { const v = s.getItem(OWN); if(v === "new" || v === "classic") return v; } catch (e) {} }
-  return "classic";
+  for(const s of stores()){ try { const j = JSON.parse(s.getItem(KEY) || "null"); if(j && STYLES.includes(j.moveStyle)) return norm(j.moveStyle); } catch (e) {} }
+  for(const s of stores()){ try { const v = s.getItem(OWN); if(STYLES.includes(v)) return norm(v); } catch (e) {} }
+  return dflt();
 }
 export function setMove(style){
   style = norm(style);
-  globalThis.__slOldMove = style === "classic";
+  apply(style);
   for(const s of stores()){
     try { s.setItem(OWN, style); } catch (e) {}
     try { const raw = s.getItem(KEY); if(raw){ const j = JSON.parse(raw); if(j && typeof j === "object" && j.moveStyle !== style){ j.moveStyle = style; s.setItem(KEY, JSON.stringify(j)); } } } catch (e) {}
   }
   return style;
 }
-export const style = () => globalThis.__slOldMove === false ? "new" : "classic";
+export const style = () => globalThis.__slAnimSet === "new2" ? "new2" : globalThis.__slOldMove === false ? "new" : "classic";
+// the Settings row (set.js and set78.js): its options, New 2 first (shown when nothing is saved); when the saved value
+// is missing or not one of them, the row shows the style actually running
+export function opts(){ const o = [["classic", "Classic"], ["new", "New"]]; return n2Off() ? o : [["new2", "New 2"]].concat(o); }
+export function menu(a){ const o = opts();
+  try { if(a && typeof a === "object" && !o.some(x => x[0] === a.moveStyle)){ const cur = style(); if(cur !== o[0][0] && o.some(x => x[0] === cur)) a.moveStyle = cur; } } catch (e) {}
+  return o; }
 
 /* ---- freeze settle ---- */
 const W = { last: 0, raf: 0, fills: 0 };
@@ -103,10 +117,12 @@ export const injStats = IM;
 
 function loop(t){ try { tick(t); } catch (e) {} try { align(); } catch (e) {} W.last = t; W.raf = globalThis.requestAnimationFrame(loop); }
 
-export const API = { version: VERSION, readStyle, setMove, style, tick, stats, align, viewYaw, viewStats: VA, injMoveOn, injStats: IM };
+export const API = { version: VERSION, readStyle, setMove, style, opts, menu, n2Off, tick, stats, align, viewYaw, viewStats: VA, injMoveOn, injStats: IM };
 export function boot(){
   try {
-    if(typeof globalThis.__slOldMove !== "boolean") globalThis.__slOldMove = readStyle() === "classic";
+    const s0 = readStyle();
+    if(typeof globalThis.__slOldMove !== "boolean") globalThis.__slOldMove = (s0 === "new2" ? N2_LOCO : s0) === "classic";
+    if(typeof globalThis.__slAnimSet !== "string") globalThis.__slAnimSet = s0 === "new2" ? "new2" : "";
     globalThis.__slSetMove = setMove; globalThis.__slMove = API;
     wrapInj();
     if(!W.raf && typeof globalThis.requestAnimationFrame === "function" && globalThis.document) W.raf = globalThis.requestAnimationFrame(loop);

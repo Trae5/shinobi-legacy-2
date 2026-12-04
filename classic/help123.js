@@ -76,7 +76,7 @@ export function rebind(code){
 }
 // defaults for actions the settings object may not hold
 const KDEF = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", jump: "Space", dodge: "ShiftLeft", block: "KeyQ", light: "KeyJ", heavy: "KeyK", throw: "KeyF",
-  interact: "KeyE", pill: "KeyH", gates: "KeyB", formUp: "KeyY", formDown: "KeyU", formSkill: "KeyX", baryon: "KeyZ", menu: "Tab", inventory: "KeyI", stats: "KeyC",
+  interact: "KeyE", pill: "KeyH", gates: "KeyB", formUp: "KeyY", formDown: "KeyU", formSkill: "KeyX", baryon: "KeyZ", menu: "Tab", inventory: "KeyI", stats: "Shift+KeyC", /*sk160*/
   map: "KeyM", shiftside: "KeyL", eyes: "KeyO", mark: "Period", summon: "Comma", summonOff: "Shift+Comma", wpnWheel: "BracketLeft", clonesOff: "Shift+KeyX",
   beast: "KeyG", sage: "KeyV", realm: "KeyR", fullbeast: "KeyN" };
 for (let i = 1; i <= 10; i++) KDEF["jutsu" + i] = "Digit" + (i % 10);

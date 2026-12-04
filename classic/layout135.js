@@ -19,8 +19,10 @@ export const U = 8, M = 12, GAP = 4, MIN_W = 800;
 export const TL = ["#hud .hudTL"];
 export const TR = ["#hud .hudTR"];
 export const UTIL = ["#hud .hudBtns", "#fpsBox", "#perf127Dev"];
-export const BC = ["#hud .jbar", ".rinbar:not(.touch)", "#wmHud", "#mkHud", ".gkHud", "#scInd", "#sus2Moves", "#hud .prompt", "#r2Hint", "#eylTalk", "#sm2Dlg", "#sqDlg"];
-export const BC_CORE = ["#hud .jbar", ".rinbar:not(.touch)", "#wmHud", "#mkHud"];
+/*hud160{ kill switch localStorage slHud160 = "0"/"off" */const H160 = (() => { try { const v = globalThis.localStorage && globalThis.localStorage.getItem("slHud160"); return v !== "0" && v !== "off"; } catch (e) { return true; } })();
+export const C160 = H160 ? ["#c155 .c155Bar", "#r156 .r156Info"] : [];/*}hud160*/
+export const BC = ["#hud .jbar", ".rinbar:not(.touch)", ...C160, "#wmHud", "#mkHud", ".gkHud", "#scInd", "#sus2Moves", "#hud .prompt", "#r2Hint", "#eylTalk", "#sm2Dlg", "#sqDlg"];
+export const BC_CORE = ["#hud .jbar", ".rinbar:not(.touch)", ...C160, "#wmHud", "#mkHud"];
 export const BR = ["#sw117", "#uxCkBtn", "#ux98Btn", "#rnSwap", "#sqSkip"];
 export const BL = ["#mouseBtn"];
 export const CHAT = ".mpUi";
@@ -29,7 +31,7 @@ export const TRX = ["#sm2Trk", "#eylHud", "#sqTrk.sqFixed", ".lg-track", ".mpxPa
 export const TLX = ["#d2Hud", "#sm2Chip", "#sqTrk.sqLeft", ".sqHud"];
 export const POP = [["#uxCkPick", "#uxCkBtn"], ["#ux98Pan", "#ux98Btn"]];
 /* pieces that centre themselves (left:50% + translate(-50%)): only their top/bottom is set */
-export const OWN = new Set(["#hud .jbar", ".rinbar:not(.touch)", ".gkHud", "#scInd", "#sus2Moves", "#hud .prompt", "#r2Hint", "#eylTalk", "#sm2Dlg", "#sqDlg",
+export const OWN = new Set(["#hud .jbar", ".rinbar:not(.touch)", ...C160, ".gkHud", "#scInd", "#sus2Moves", "#hud .prompt", "#r2Hint", "#eylTalk", "#sm2Dlg", "#sqDlg",
   "#hud .zone", "#achPop", "#evPill", ".mpxDuel", "#slvHud", "#hud .bossbar", "#slLuckPill", "#ckSense", "#sus2Hud", "#mkTrial", ".mpxInv", "#sm2Notes", "#evBanner"]);
 /* parts that hang outside a box (the weapon-art resonance label sits 12 px under the ring, the takeover label 30 px above its view) */
 export const HANG = { "#wmHud": { b: 12 } };

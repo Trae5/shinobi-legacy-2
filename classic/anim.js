@@ -272,7 +272,7 @@ const DEFS = {
     [.33, { Rsx: -.6, Rex: -1.5, Lsx: -.7, Lex: -1.5, trx: .55, bx: .35, Llx: -.3, Lkx: .9, Rlx: .2, Rkx: 1.0, bpy: -.15 }],
     [.6, { Rsx: -.5, Rex: -1.2, trx: .45, bx: .25, bpy: -.18 }],
     [.86, G(P_SWORD_GUARD)]] },
-  sBlock: { loop: true, fin: .1, rec: .16, lower: .7, keys: [[0, { Rsx: -.95, Rsz: -.02, Rsy: -.1, Rex: -1.55, Lsx: -.95, Lsz: .34, Lsy: .08, Lex: -1.5, try: -.22, hry: .18, trx: .1, bx: .05, hdx: .1, hdy: .12, Llz: -.1, Rlz: .1, Lkx: .5, Rkx: .4, Llx: -.26, Rlx: .18, bpy: -.11 }]] },
+  sBlock: { loop: true, fin: .1, rec: .16, lower: .7, keys: [[0, { Rsx: -1.05, Rsz: .55, Rex: -1.15, Lsx: -1.0, Lsz: .45, Lex: -1.25, try: .15, trx: .08, bx: .04, Llz: -.12, Rlz: .12, Lkx: .45, Rkx: .45, Llx: .1, Rlx: -.18, bpy: -.08, hdx: .05 }]] },
   sDodge: { nom: .36, fix: .36, fin: .03, rec: .14, lower: 1, keys: [
     [0, { bx: .2, Rsx: .2, Rsz: .2, Lsx: -.6 }],
     [.06, { bx: .55, trx: .2, bpy: -.28, Rsx: .9, Rsz: .3, Rex: -.15, Lsx: -1.1, Lsz: -.2, Lex: -.4, Llx: -.9, Lkx: .5, Rlx: .7, Rkx: .4 }],
@@ -367,7 +367,7 @@ const DEFS = {
     [0, G(P_OH_GUARD)],
     [.06, { Rsx: -1.35, Rsz: -.35, Rex: -1.2, try: -.65, trx: .02, bx: -.04, Lsx: .4, Lsz: -.6, Lex: -.5, bpy: -.06 }],
     [.12, { Rsx: -1.25, Rsz: .35, Rex: -1.0, try: -.4, bx: .02 }],
-    [.24, { Rsx: -1.1, Rsz: -.12, Rex: -1.6, Rez: 0, try: -.45, trx: .1, bx: .04, Lsx: -.95, Lsz: .3, Lex: -1.5, Llz: -.1, Rlz: .1, Lkx: .5, Rkx: .4, Llx: -.25, Rlx: .16, bpy: -.1, hdx: .1, hdy: .28 }]] },
+    [.24, { Rsx: -1.2, Rsz: .15, Rex: -1.3, Rez: 0, try: -.5, trx: .08, bx: .04, Lsx: .25, Lsz: -.5, Lex: -.9, Llz: -.1, Rlz: .12, Lkx: .45, Rkx: .4, Llx: .25, Rlx: -.3, bpy: -.08, hdx: .05, hdy: .3 }]] },
   // counter: riposte thrust straight out of a blocked hit
   oCounter: { nom: .3, strike: .085, keys: [
     [0, { Rsx: -1.2, Rsz: .15, Rex: -1.3, try: -.5 }],
@@ -437,7 +437,7 @@ const DEFS = {
     [.33, { Rlx: -.3, Rkx: .2, Llx: .3, Lkx: 1.1, bx: .3, trx: .3, Lsx: -.4, Rsx: -.4, bpy: -.15 }],
     [.6, { Rlx: -.2, Rkx: .6, bx: .2, bpy: -.15 }],
     [.84, G(P_FIST_GUARD)]] },
-  dBlock: { loop: true, fin: .09, rec: .14, lower: .72, keys: [[0, { Lsx: -1.18, Lsz: .26, Lsy: .08, Lex: -2.0, Rsx: -1.28, Rsz: -.2, Rsy: -.12, Rex: -2.1, trx: .1, try: -.38, hry: .3, hdx: .14, hdy: .2, bx: .05, bpy: -.12, Llx: -.34, Lkx: .58, Rlx: .22, Rkx: .44, Llz: -.12, Rlz: .12 }]] },
+  dBlock: { loop: true, fin: .09, rec: .14, lower: .6, keys: [[0, { Lsx: -1.5, Lsz: -.45, Lex: -1.9, Rsx: -1.5, Rsz: .45, Rex: -1.9, trx: .14, hdx: .12, bx: .06, Lkx: .42, Rkx: .42, Llx: -.15, Rlx: .2, Llz: -.08, Rlz: .08, bpy: -.07 }]] },
   dThrow: { nom: .22, fix: .22, strike: .05, fin: .03, rec: .2, keys: [
     [0, { Rsx: -2.35, Rsz: .3, Rex: -1.2, try: .5, Lsx: -.9, Lsz: -.2, Lex: -.4, trx: -.06 }],
     [.06, { Rsx: -.85, Rsz: -.15, Rex: -.05, try: -.5, trx: .14, bx: .08, Lsx: .2, Llx: -.4, Lkx: .4, Rlx: .3, Rkx: .35 }],
@@ -548,6 +548,23 @@ DEFS.cEye = castDef([
 const MOVES = {}; for(const k in DEFS) MOVES[k] = compile(DEFS[k], k);
 export const MOVE_NAMES = Object.keys(MOVES);
 export const moveInfo = n => MOVES[n] && { name: n, nom: MOVES[n].nom, end: MOVES[n].end, strike: MOVES[n].strike, fix: MOVES[n].fix };
+// up162: animation set "New 2" (olly's pass). mv.js sets globalThis.__slAnimSet = "new2" for Movement Style New 2;
+// anything else leaves this module exactly as before (Classic / New). New 2 = its own guard poses (sword, one-hand,
+// unarmed), held guards that breathe, swings that follow through past the strike, and hit reactions that settle with
+// a short wobble and a head that lags the chest. Live: read per action start and per frame.
+const n2on = () => globalThis.__slAnimSet === "new2";
+const DEFS2 = {
+  sBlock: { loop: true, fin: .1, rec: .16, lower: .7, keys: [[0, { Rsx: -.95, Rsz: -.02, Rsy: -.1, Rex: -1.55, Lsx: -.95, Lsz: .34, Lsy: .08, Lex: -1.5, try: -.22, hry: .18, trx: .1, bx: .05, hdx: .1, hdy: .12, Llz: -.1, Rlz: .1, Lkx: .5, Rkx: .4, Llx: -.26, Rlx: .18, bpy: -.11 }]] },
+  oBlock: { nom: .7, fix: .7, fin: .05, rec: .16, lower: .7, keys: [
+    [0, G(P_OH_GUARD)],
+    [.06, { Rsx: -1.35, Rsz: -.35, Rex: -1.2, try: -.65, trx: .02, bx: -.04, Lsx: .4, Lsz: -.6, Lex: -.5, bpy: -.06 }],
+    [.12, { Rsx: -1.25, Rsz: .35, Rex: -1.0, try: -.4, bx: .02 }],
+    [.24, { Rsx: -1.1, Rsz: -.12, Rex: -1.6, Rez: 0, try: -.45, trx: .1, bx: .04, Lsx: -.95, Lsz: .3, Lex: -1.5, Llz: -.1, Rlz: .1, Lkx: .5, Rkx: .4, Llx: -.25, Rlx: .16, bpy: -.1, hdx: .1, hdy: .28 }]] },
+  dBlock: { loop: true, fin: .09, rec: .14, lower: .72, keys: [[0, { Lsx: -1.18, Lsz: .26, Lsy: .08, Lex: -2.0, Rsx: -1.28, Rsz: -.2, Rsy: -.12, Rex: -2.1, trx: .1, try: -.38, hry: .3, hdx: .14, hdy: .2, bx: .05, bpy: -.12, Llx: -.34, Lkx: .58, Rlx: .22, Rkx: .44, Llz: -.12, Rlz: .12 }]] },
+};
+DEFS2.oBlockL = mirror(DEFS2.oBlock);
+const MOVES2 = {}; for(const k in DEFS2) MOVES2[k] = compile(DEFS2[k], k);
+export const ANIM_SETS = ["classic", "new", "new2"];
 
 /* ------------------------------------------------------------------ per-model state */
 const ST = new WeakMap(); let SEED = 1;
@@ -798,7 +815,7 @@ function pickMove(S, st, grounded, ent){
   return null;
 }
 function startAction(S, name, st, ent){
-  const mc = MOVES[name]; if(!mc) return;
+  const mc = (n2on() && MOVES2[name]) || MOVES[name]; if(!mc) return;
   const had = !!S.a; S.a = mc; S.aState = st; S.aT = 0; S.aOut = false; S.aOutT = 0; S.aW = had ? S.aW : 0; S.aRec = mc.rec;
   // attack-speed stats stretch the light attack length (the hit frame itself is fixed at .1 s in game.js)
   const mul = ent && ent.d && ent.d.atkT ? ent.d.atkT : 1; S.aMul = st.startsWith("light") ? mul : 1;
@@ -956,11 +973,12 @@ function actionLayer(S, o, dt, st, grounded){
   const w = S.aW; if(w <= 0) return;
   const P = S.act; for(let c = 0; c < N; c++) P[c] = o[c];
   sample(a, a.loop ? 0 : actTime(S), P);
-  if(a.loop){ // held poses (block) breathe instead of freezing
+  if(a.loop && !n2on()){ const b = Math.sin(S.clock * 3) * .01; P[C.bpy] += b; }
+  else if(a.loop){ // New 2: held poses (block) breathe instead of freezing
     const b = Math.sin(S.clock * 1.9), b2 = Math.sin(S.clock * 1.9 - .8);
     P[C.bpy] += b * .013; P[C.trx] += b * .022; P[C.Rsx] += b2 * .03; P[C.Lsx] += b2 * .03;
     P[C.Rex] += b2 * .05; P[C.Lex] += b2 * .05; P[C.hdx] += -b * .022; P[C.Rkx] += b * .012; P[C.Lkx] += b * .012;
-  } else if(!S.aOut){ // follow-through: past the strike the swing keeps travelling, then damps out (no dead stop into guard)
+  } else if(!S.aOut && n2on()){ // New 2 follow-through: past the strike the swing keeps travelling, then damps out
     const at = actTime(S), u = at - a.strike;
     if(u > 0){
       const dec = Math.exp(-u * 4.2), ph = Math.sin(u * 17);
@@ -1041,18 +1059,23 @@ function reactLayer(S, o, dt, st, ent){
   // flinch / hurt / stagger / block impact: additive, away from the blow, scaled by strength
   if(t >= R.dur){ S.rx = null; return; }
   const inT = R.kind === "block" ? .04 : .05, k = t < inT ? easeOut(t / inT) : 1 - ease((t - inT) / (R.dur - inT));
-  // settle: a hit snaps in, then the body wobbles once or twice and dies out instead of easing straight back
-  const stl = t > inT ? Math.sin((t - inT) * 24) * Math.exp(-(t - inT) * 8.5) * k * .2 : 0;
+  const N2 = n2on();
+  // New 2 settle: a hit snaps in, then the body wobbles once or twice and dies out instead of easing straight back
+  const stl = N2 && t > inT ? Math.sin((t - inT) * 24) * Math.exp(-(t - inT) * 8.5) * k * .2 : 0;
   const upperOnly = R.kind === "flinch" ? .5 : 1, w = (k + stl) * s;
   if(R.kind === "block"){
-    o[C.Lsx] += -.06 * w; o[C.Rsx] += -.06 * w; o[C.Lsz] += .05 * w; o[C.Rsz] += -.05 * w; o[C.Lex] += -.1 * w; o[C.Rex] += -.1 * w; o[C.trx] += -.08 * w; o[C.bx] += -.05 * w; o[C.hdx] += .05 * w; o[C.Lkx] += .12 * w; o[C.Rkx] += .12 * w; o[C.bpy] += -.04 * w;
+    if(!N2){ o[C.Lsx] += .35 * w; o[C.Rsx] += .35 * w; o[C.Lex] += .25 * w; o[C.Rex] += .25 * w; o[C.trx] += -.16 * w; o[C.bx] += -.1 * w; o[C.hdx] += -.12 * w; o[C.Lkx] += .15 * w; o[C.Rkx] += .15 * w; o[C.bpy] += -.03 * w; }
+    else { o[C.Lsx] += -.06 * w; o[C.Rsx] += -.06 * w; o[C.Lsz] += .05 * w; o[C.Rsz] += -.05 * w; o[C.Lex] += -.1 * w; o[C.Rex] += -.1 * w; o[C.trx] += -.08 * w; o[C.bx] += -.05 * w; o[C.hdx] += .05 * w; o[C.Lkx] += .12 * w; o[C.Rkx] += .12 * w; o[C.bpy] += -.04 * w; }
     return;
   }
-  o[C.trx] += -hz * .55 * w; o[C.trz] += hx * .45 * w; o[C.try] += hx * .3 * w;
-  // head lags the torso by a beat: it whips a moment after the chest, which is what sells a hit
-  const hk = t > .04 ? (t - .04 < inT ? easeOut((t - .04) / inT) : 1 - ease((t - .04 - inT) / Math.max(.001, R.dur - inT))) : 0;
-  const hw = (hk + (t > .04 ? Math.sin((t - .04) * 24) * Math.exp(-(t - .04) * 8.5) * hk * .2 : 0)) * s;
-  o[C.hdx] += -hz * .45 * hw * 1.15; o[C.hdy] += -hx * .35 * hw * 1.15;
+  if(!N2){ o[C.trx] += -hz * .55 * w; o[C.trz] += hx * .45 * w; o[C.try] += hx * .3 * w; o[C.hdx] += -hz * .45 * w; o[C.hdy] += -hx * .35 * w; }
+  else {
+    o[C.trx] += -hz * .55 * w; o[C.trz] += hx * .45 * w; o[C.try] += hx * .3 * w;
+    // head lags the torso by a beat: it whips a moment after the chest
+    const hk = t > .04 ? (t - .04 < inT ? easeOut((t - .04) / inT) : 1 - ease((t - .04 - inT) / Math.max(.001, R.dur - inT))) : 0;
+    const hw = (hk + (t > .04 ? Math.sin((t - .04) * 24) * Math.exp(-(t - .04) * 8.5) * hk * .2 : 0)) * s;
+    o[C.hdx] += -hz * .45 * hw * 1.15; o[C.hdy] += -hx * .35 * hw * 1.15;
+  }
   o[C.Lsx] += .45 * w; o[C.Rsx] += .45 * w; o[C.Lsz] += -.35 * w; o[C.Rsz] += .35 * w; o[C.Lex] += -.35 * w; o[C.Rex] += -.35 * w;
   if(upperOnly === 1){
     o[C.bx] += -hz * .28 * w; o[C.bz] += hx * .18 * w; o[C.bpy] += -.05 * w;
