@@ -1,0 +1,34 @@
+/* boot_plus.css (bp1): visual layer for boot_plus.js on the loading screen. Decoration only; off with
+   window.__slBootPlus = false (then nothing here matches, every rule is scoped to elements boot_plus.js adds or to
+   #loading.slBoot). The real progress logic stays in boot_progress.js. */
+#loading.slBoot .bpScene{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#loading.slBoot .bpSky{position:absolute;inset:0;background:radial-gradient(ellipse 70% 45% at 50% 18%,rgba(70,110,220,.28),transparent 70%),radial-gradient(ellipse 60% 35% at 50% 100%,rgba(255,170,90,.10),transparent 70%),linear-gradient(#050a1e,#0b1640 62%,#0a1230)}
+#loading.slBoot .bpCv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#loading.slBoot .bpHills{position:absolute;left:0;right:0;bottom:0;width:100%;height:42vh;min-height:160px;display:block}
+#loading.slBoot .bpHills .f{opacity:.9;animation:bpFlick 3.2s ease-in-out infinite}
+#loading.slBoot .bpHills .f.b{animation-duration:4.6s;animation-delay:-1.3s}
+#loading.slBoot .bpHills .f.c{animation-duration:2.4s;animation-delay:-.6s}
+@keyframes bpFlick{0%,100%{opacity:.9}45%{opacity:.55}50%{opacity:.25}55%{opacity:.7}}
+/* keep the existing art and text above the scene */
+#loading.slBoot .slbWrap,#loading.slBoot .slbText,#loading.slBoot .tag{position:relative;z-index:2}
+/* logo: feathered edge, drop-in, gentle float */
+#loading.slBoot .slbLogo{-webkit-mask-image:radial-gradient(ellipse 72% 70% at 50% 50%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 72% 70% at 50% 50%,#000 62%,transparent 100%);animation:bpDrop .7s cubic-bezier(.2,.8,.25,1) both,bpFloat 6s ease-in-out .7s infinite}
+@keyframes bpDrop{from{opacity:0;transform:translateY(-18px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes bpFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+/* heading, bar, numbers, tips */
+#loading.slBoot .tag{letter-spacing:.32em;text-transform:uppercase;text-shadow:0 0 14px rgba(90,160,255,.55)}
+#loading.slBoot .slbProg{width:min(420px,80vw)}
+#loading.slBoot .slbTrack{position:relative;box-shadow:0 0 14px rgba(47,124,255,.45),inset 0 0 0 1px rgba(140,190,255,.25)}
+#loading.slBoot .slbTrack:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(5,10,30,.55) 22px 24px)}
+#loading.slBoot .slbFill{filter:brightness(1.15) drop-shadow(0 0 6px rgba(90,170,255,.8))}
+#loading.slBoot .slbPct{font-size:1.15em}
+#loading.slBoot .slbStage{text-transform:uppercase}
+#loading.slBoot .slbTip{background:rgba(8,14,40,.62);border:1px solid rgba(120,170,255,.22);border-radius:999px;padding:.35em 1em}
+/* shuriken riding the leading edge: --w = track width, --p = progress 0..1 (set by boot_plus.js) */
+#loading.slBoot .bpStar{position:absolute;left:0;top:0;width:18px;height:18px;margin:-6px 0 0 -9px;z-index:5;pointer-events:none;opacity:0;transform:translateX(calc(var(--w,0px) * var(--p,0)));transition:opacity .3s}
+#loading.slBoot .bpStar.on{opacity:1}
+#loading.slBoot .bpStar svg{display:block;width:100%;height:100%;animation:bpSpin .7s linear infinite;filter:drop-shadow(0 0 5px rgba(120,190,255,.9))}
+@keyframes bpSpin{to{transform:rotate(360deg)}}
+@media (orientation:portrait){#loading.slBoot .bpHills{height:30vh}}
+@media (max-height:420px){#loading.slBoot .bpHills{height:34vh;min-height:110px}#loading.slBoot .slbTip{padding:.2em .8em}}
+@media (prefers-reduced-motion:reduce){#loading.slBoot .bpHills .f,#loading.slBoot .slbLogo,#loading.slBoot .bpStar svg{animation:none!important}}
