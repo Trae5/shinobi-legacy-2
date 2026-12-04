@@ -24,7 +24,7 @@
   var OUT_MS=450,TIP_MS=2800;
   var TIPS=['Tip: new reward codes show up in the Update Log.','Tip: redeem codes with the \ud83c\udf81 button on the main menu.',
     'Five hidden villages. One legacy.','Train hard. Every mission makes you stronger.','Tip: link a cloud save to keep your shinobi safe.',
-    'Your village. Your power. Your legacy.','Tip: clan scrolls and rerolls can change your destiny.','Stay sharp, shinobi. The world is almost ready.'];
+    'Your village. Your power. Your legacy.','Tip: clan scrolls and rerolls can change your destiny.','Stay sharp, shinobi. The world is almost ready.','Tip: an element you hold makes its jutsu hit harder and train 1.5\u00d7 faster.','Tip: every new slot gets one free element spin; later rerolls use Element Spin Scrolls.'];
   var readyAt=0,endAt=0,holdFrom=0,holding=false,faded=false,tipEl=null,tipI=-1,tipT=0;
   var now=cfg.now||function(){return (W.performance&&W.performance.now)?W.performance.now():Date.now()};
   var raf=cfg.raf||W.requestAnimationFrame||function(f){return setTimeout(function(){f(now())},50)};

@@ -143,7 +143,8 @@ export function makeLimiter() {
   L.effective = () => { if (!L.cap) return 0; const c = Math.min(L.cap, MAX_CAP); return L.hz ? Math.min(c, L.hz) : c; };
   // returns -1 = duplicate loop (do not reschedule), 0 = skip this vsync, 1 = run the frame
   L.gate = (ts) => {
-    if (ts === L.lastTs) { L.dup++; return -1; }
+    // up163: game.js now retires older loops itself; a repeated timestamp (coarse or clamped clocks) is a normal frame
+    if (ts === L.lastTs) { L.dup++; if (globalThis.__slLoopFix163 === false) return -1; }
     L.lastTs = ts;
     const dt = L.prevTs < 0 ? 0 : ts - L.prevTs; L.prevTs = ts;
     if (dt > 0 && dt < 100) { L.dts.push(dt); if (L.dts.length > 90) L.dts.shift(); if (L.dts.length >= 20 && (L.dts.length % 10 === 0 || !L.hz)) { const s = L.dts.slice().sort((a, b) => a - b); L.hz = snapHz(1000 / s[s.length >> 1]); } }

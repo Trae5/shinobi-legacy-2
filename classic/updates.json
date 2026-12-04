@@ -1,6 +1,16 @@
 {
-  "version": "v1.173.28",
+  "version": "v1.173.29",
   "entries": [
+    {
+      "v": "v1.173.29",
+      "date": "Dec 4, 2026",
+      "items": [
+        "Fixed: The game could freeze (screen stops while UI and sound keep going), especially when dashing or with rain on.",
+        "Added: Low-End Boost (Settings > Video, on by default), which lowers effects automatically when the game is lagging, great for slower computers.",
+        "Added: A new animated loading screen.",
+        "Improved: Smoother performance and less background work."
+      ]
+    },
     {
       "v": "v1.173.28",
       "date": "Dec 4, 2026",

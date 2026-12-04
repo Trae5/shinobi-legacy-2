@@ -183,7 +183,7 @@ export function layoutUi(doc) {
 }
 function boot() {
   let q = 0; const run = () => { if (q) return; q = 1; requestAnimationFrame(() => { q = 0; try { layoutUi(); } catch (_) {} }); };
-  setInterval(run, 500); addEventListener("resize", run); addEventListener("orientationchange", run);
+  let n163 = 0; setInterval(() => { if (globalThis.__slLite163 && (n163 = (n163 + 1) % 3)) return; run(); }, 500); addEventListener("resize", run); addEventListener("orientationchange", run);
   let obs = null; const watch = () => { try { if (obs || typeof MutationObserver === "undefined") return; const t = document.getElementById("toasts"), l = document.querySelector(".mpUi .mpLog");
     if (!t && !l) return; obs = new MutationObserver(run); t && obs.observe(t, { childList: true }); l && obs.observe(l, { childList: true }); } catch (_) {} };
   const w = setInterval(() => { watch(); if (obs) clearInterval(w); }, 1000);
