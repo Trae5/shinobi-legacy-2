@@ -1,0 +1,17 @@
+/* up155 Manual Chakra Charging: chakra readout + phone CHARGE CHAKRA button. Hidden unless the feature is live. */
+.c155{display:none;--c155:#7fd4ff;position:fixed;inset:auto 0 0 0;pointer-events:none;z-index:40;font-family:inherit}
+.c155.on{display:block}
+.c155Bar{position:fixed;left:50%;bottom:94px;transform:translateX(-50%);width:min(320px,62vw);height:16px;border-radius:9px;background:rgba(8,12,24,.72);border:1px solid rgba(255,255,255,.18);overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.c155Fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,color-mix(in srgb,var(--c155) 55%,#000),var(--c155));transition:width .18s linear,background .6s ease}
+.c155Txt{position:relative;display:block;text-align:center;font-size:11px;line-height:16px;color:#fff;text-shadow:0 1px 2px #000;letter-spacing:.02em;white-space:nowrap}
+.c155.charging .c155Bar{border-color:var(--c155);box-shadow:0 0 12px var(--c155)}
+.c155.charging.t2 .c155Bar,.c155.charging.t3 .c155Bar{box-shadow:0 0 18px var(--c155),0 0 4px #fff inset}
+.c155Btn{display:none;pointer-events:auto;position:fixed;right:14px;bottom:44%;width:96px;height:96px;border-radius:50%;border:2px solid var(--c155);background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.16),rgba(8,12,24,.82) 70%);color:#fff;font:inherit;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .12s ease,box-shadow .4s ease}
+.c155Btn b{display:block;font-size:11px;line-height:1.15;letter-spacing:.04em}
+.c155Pct{display:block;font-size:20px;font-weight:700;margin-top:2px}
+.c155Key{display:none}
+.c155.touch .c155Btn{display:block}
+.c155:not(.touch) .c155Bar::after{content:none}
+.c155.charging .c155Btn{transform:scale(.94);box-shadow:0 0 22px var(--c155)}
+@media (pointer:fine){.c155.on:not(.touch) .c155Key{display:none}}
+@media (prefers-reduced-motion:reduce){.c155Fill,.c155Btn{transition:none}}
