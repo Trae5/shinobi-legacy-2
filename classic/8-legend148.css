@@ -1,0 +1,74 @@
+/* up148: Legendary Techniques. Premium dark panel, training minigame, cinematic, element screen, HUD chip.
+   Loaded by legend148.js as <link id="l148Css">. Everything is scoped to l148* classes so nothing else changes. */
+:root{--l148Gold:#ffb547;--l148Bg:#0b0d14;--l148Card:#141824;--l148Line:rgba(255,181,71,.28);--l148Txt:#eef0f6;--l148Mut:#9aa3b8;--l148Sph:#5fc8ff;--l148Bld:#b98cff}
+.l148Panel,.l148Game,.l148Cine,.l148El{position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;background:rgba(3,4,8,.78);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);color:var(--l148Txt);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
+.l148PCard,.l148GCard,.l148ElCard{position:relative;width:min(720px,100%);max-height:100%;overflow:auto;background:linear-gradient(180deg,#171b29,var(--l148Bg));border:1px solid var(--l148Line);border-radius:16px;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 18px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.04)}
+.l148PCard>header,.l148GCard>header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:12px 16px;background:rgba(14,16,24,.94);border-bottom:1px solid var(--l148Line)}
+.l148PCard>header h2{margin:0;flex:1;font-size:17px;letter-spacing:.12em;text-transform:uppercase;color:var(--l148Gold)}
+.l148GCard>header b{flex:1;color:var(--l148Gold);letter-spacing:.06em}
+.l148PBody{padding:12px 14px 18px;display:flex;flex-direction:column;gap:12px}
+.l148Rumor{margin:0;padding:8px 12px;border-left:3px solid var(--l148Gold);background:rgba(255,181,71,.06);border-radius:6px;font-style:italic;color:#e8d6b2}
+.l148Card{display:grid;grid-template-columns:120px 1fr;gap:14px;padding:14px;background:var(--l148Card);border:1px solid rgba(255,255,255,.07);border-radius:14px}
+.l148Card.l148sphere{border-color:rgba(95,200,255,.3)}.l148Card.l148blade{border-color:rgba(185,140,255,.3)}
+.l148Card.unknown{opacity:.85;grid-template-columns:80px 1fr}
+.l148Card h3{margin:0 0 2px;font-size:18px}.l148Card h4{margin:12px 0 6px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--l148Mut)}
+.l148Rar{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#1b1203;background:linear-gradient(90deg,#ffd27a,var(--l148Gold))}
+.l148Body p{margin:6px 0}.l148Body .muted,.l148PBody .muted{color:var(--l148Mut)}.l148Body .small{font-size:12px}
+.l148Art{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:radial-gradient(circle at 50% 50%,#1e2638,#07080d)}
+.l148Art.q{display:flex;align-items:center;justify-content:center;font-size:38px;color:var(--l148Mut)}
+.l148Art i{position:absolute;inset:18%;border-radius:50%}
+.l148Art.sphere i:first-child{background:radial-gradient(circle,#e9f8ff 0,#7fd6ff 35%,rgba(40,120,255,.2) 70%,transparent 72%);animation:l148Spin 2.4s linear infinite}
+.l148Art.sphere i:last-child{inset:10%;border:2px dashed rgba(127,214,255,.5);animation:l148Spin 5s linear infinite reverse}
+.l148Art.blade i:first-child{inset:auto 15% 20% 15%;height:6px;top:48%;border-radius:4px;background:linear-gradient(90deg,transparent,#efe2ff,#a970ff,transparent);box-shadow:0 0 18px #a970ff;animation:l148Flick .35s steps(2) infinite}
+.l148Art.blade i:last-child{inset:22%;background:radial-gradient(circle,rgba(185,140,255,.55),transparent 70%);animation:l148Pulse 1.2s ease-in-out infinite}
+.l148Pips{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}.l148Pips i{width:14px;height:6px;border-radius:3px;background:#2a3042}.l148Pips i.on{background:var(--l148Gold);box-shadow:0 0 6px var(--l148Gold)}
+.l148Inst{display:flex;flex-direction:column;gap:2px;margin:8px 0;padding:10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)}
+.l148Inst blockquote{margin:6px 0 0;padding:8px 10px;border-left:2px solid var(--l148Gold);background:rgba(0,0,0,.25);border-radius:6px}
+.l148Inst blockquote p{margin:3px 0}
+.l148Row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.l148Row .adIn{flex:1;min-width:140px}
+.l148Stages{margin:8px 0;padding-left:22px}.l148Stages li{margin:4px 0}.l148Stages li.done{color:#8fe3a0}.l148Stages li.done::marker{content:"✓ "}
+.l148Tree{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.l148Node{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:10px;background:#0f121b;border:1px solid rgba(255,255,255,.07);opacity:.7}
+.l148Node.has{opacity:1;border-color:var(--l148Line)}.l148Node.eq{box-shadow:0 0 0 1px var(--l148Gold),0 0 16px rgba(255,181,71,.25)}
+.l148Node small{color:var(--l148Mut)}
+.l148Mast{position:relative;height:16px;border-radius:8px;background:#1c2130;overflow:hidden}
+.l148Mast i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#c27d10,var(--l148Gold))}
+.l148Mast span{position:relative;display:block;font-size:10px;line-height:16px;padding:0 6px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l148Code{font:700 16px ui-monospace,Menlo,monospace;letter-spacing:.2em;color:var(--l148Gold)}
+.l148OwnLog{max-height:160px;overflow:auto;font-size:11px;color:var(--l148Mut)}
+.l148Panel .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;background:rgba(255,255,255,.08)}
+/* training minigame */
+.l148GCard{width:min(520px,100%);padding-bottom:12px}
+.l148GHow{font-size:12px;color:var(--l148Mut)}
+.l148Stage{position:relative;height:min(46vh,300px);margin:12px;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 50%,#1a2134,#06070b);touch-action:none;user-select:none;-webkit-user-select:none}
+.l148Core{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:radial-gradient(circle,#fff,var(--l148Gold) 45%,transparent 72%);animation:l148Pulse 1s ease-in-out infinite}
+.l148Ring{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;border:3px solid var(--l148Gold);transition:opacity .1s;will-change:transform}
+.l148Cue{position:absolute;left:0;right:0;bottom:12px;text-align:center;font:800 26px system-ui;color:#fff;text-shadow:0 0 10px var(--l148Gold)}
+.l148Bar{height:6px;margin:0 12px;border-radius:3px;background:#1c2130;overflow:hidden}.l148Bar i{display:block;height:100%;width:0;background:var(--l148Gold)}
+.l148Fb{min-height:22px;margin:8px 12px 0;text-align:center;font-weight:700}.l148Fb.ok{color:#8fe3a0}.l148Fb.bad{color:#ff8a8a}
+.l148Keys{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 12px 0}
+.l148K{min-width:56px;min-height:48px;font-size:18px;touch-action:manipulation}
+/* cinematic */
+.l148Cine{flex-direction:column;background:#000;animation:l148Fade .4s ease-out}
+.l148CineArt{width:min(60vw,280px);aspect-ratio:1;border-radius:50%;animation:l148Grow 1.6s ease-out both}
+.l148Cine.l148sphere .l148CineArt{background:radial-gradient(circle,#fff 0,#8fdcff 30%,rgba(40,120,255,.35) 60%,transparent 70%);box-shadow:0 0 80px #49b8ff}
+.l148Cine.l148blade .l148CineArt{background:radial-gradient(circle,#fff 0,#c9a6ff 25%,rgba(140,80,255,.35) 60%,transparent 70%);box-shadow:0 0 80px #9b5cff;animation:l148Grow 1.6s ease-out both,l148Flick .3s steps(2) 1.6s infinite}
+.l148CineTxt{margin-top:22px;padding:0 16px;text-align:center;font:800 clamp(16px,4.4vw,28px)/1.2 system-ui;letter-spacing:.14em;color:var(--l148Gold);text-shadow:0 0 18px rgba(255,181,71,.6);animation:l148Fade 1s .8s both}
+.l148Cine .l148Skip{position:absolute;right:14px;top:max(14px,env(safe-area-inset-top))}
+/* creation-style element screen (old saves without an element) */
+.l148ElCard{width:min(420px,100%);padding:22px 18px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.l148ElCard h2{margin:0;color:var(--l148Gold);letter-spacing:.08em}
+.l148ElOrb{width:110px;height:110px;border-radius:50%;background:conic-gradient(#ff7a3d,#7fe0ff,#4aa3ff,#b48a4a,#c9a6ff,#3b2b55,#ff7a3d);filter:blur(1px);animation:l148Spin 3s linear infinite}
+/* HUD chip and touch cast */
+#l148Hud{position:fixed;z-index:60;right:max(10px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 86px);display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
+#l148Hud button{pointer-events:auto;border:1px solid var(--l148Line);background:rgba(12,14,22,.82);color:var(--l148Gold);border-radius:999px;font:700 12px system-ui;padding:6px 10px;cursor:pointer}
+#l148Hud .l148Cast{width:52px;height:52px;padding:0;border-radius:50%;font-size:20px;touch-action:manipulation}
+.l148Mm{border-color:var(--l148Line)!important}
+@media (max-width:560px){.l148Card{grid-template-columns:1fr}.l148Art{max-width:150px;margin:0 auto}.l148Tree{grid-template-columns:1fr}.l148PCard>header h2{font-size:15px}}
+@media (prefers-reduced-motion:reduce){.l148Panel *,.l148Cine *,.l148Game *,.l148El *{animation:none!important;transition:none!important}}
+@keyframes l148Spin{to{transform:rotate(360deg)}}
+@keyframes l148Pulse{50%{transform:scale(1.08);opacity:.85}}
+@keyframes l148Flick{50%{opacity:.6}}
+@keyframes l148Fade{from{opacity:0}}
+@keyframes l148Grow{from{transform:scale(.1);opacity:0}to{transform:scale(1);opacity:1}}
