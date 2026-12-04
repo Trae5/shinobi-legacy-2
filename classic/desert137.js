@@ -932,8 +932,10 @@
     if (level > 0.01 && gestured && reg.full) R.wind.start();
     R.wind.set(level, reg.wind.gust);
   }
+  /*hg153{ up153 hook guard: copy the other modules' "__" marks onto a new wrapper, skip when our own wrapper is already in the chain, depth cap 32 */function hg153on(k){try{var v=W.localStorage&&W.localStorage.getItem(k);return v!=="0"&&v!=="off";}catch(e){return true;}}function hg153has(f,t){for(var i=0;f&&i<64;i++,f=f._sl153in)if(f._sl153===t||f["__"+t])return true;return false;}function hg153cap(f,dk,t){if(f&&(f[dk]|0)>=32){if(!hg153cap[t]){hg153cap[t]=1;try{console.warn("up153: "+t+" hook chain at the depth cap, not wrapping again");}catch(e){}}return true;}return false;}function hg153mark(w,f,dk,t){if(f)for(var k of Object.keys(f))if(k.startsWith("__"))w[k]=f[k];w[dk]=(f?(f[dk]|0):0)+1;w._sl153=t;w._sl153in=f||null;return w;}function hg153dd(a){if(!Array.isArray(a))return a;var s=new Set();return a.filter(function(x){if(!x)return false;var k=x.id!=null?"i"+x.id:"n"+x.name+"@"+x.at;if(s.has(k))return false;s.add(k);return true;});}/*}hg153*/
   function wrap() {
     var SL = W.SL, game = SL && SL.game; if (!game || typeof game.render !== "function" || game.render.__d137) return;
+    var HG = hg153on("slWrapGuard"); if (HG && (hg153has(game.render, "d137") || hg153cap(game.render, "__slDepth", "render"))) return;
     var orig = game.render;
     var wrapped = function () {
       var on = !!R.region && R.on;
@@ -941,7 +943,7 @@
       try { return orig.apply(this, arguments); }
       finally { if (on) { try { grade(game, false); } catch (e) {} } }
     };
-    wrapped.__d137 = 1; game.render = wrapped;
+    if (HG) hg153mark(wrapped, orig, "__slDepth", "d137"); wrapped.__d137 = 1; game.render = wrapped;
   }
   // Toggle for testing on device: __slDesert137.off() / .onAgain()
   R.off = function () { R.on = false; tick(); };

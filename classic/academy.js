@@ -32,6 +32,7 @@ const NATURE_ICON = { fire:"🔥", water:"💧", wind:"🌪", earth:"🪨", ligh
 /* ---------- exam stages ---------- */
 const EXAM_STAGES = ["written", "chakra", "clone", "course", "instructor"];
 const EXAM_STAGE_NAME = { written:"Written Exam", chakra:"Chakra Control", clone:"Clone Technique", course:"Obstacle Course", instructor:"Instructor Bout" };
+const t150 = (k, s, ...x) => { try { const r = globalThis.SL150t && globalThis.SL150t(k, s, ...x); return typeof r === "string" ? r : s; } catch (_e) { return s; } };
 
 /* ---------- ranks ---------- */
 const RANKS = [
@@ -81,6 +82,7 @@ function acdOf(save) {
   a.squad = a.squad || freshAcd().squad;
   a.missions = a.missions || freshAcd().missions;
   a.chunin = a.chunin || freshAcd().chunin;
+  try { if (globalThis.SL150acd && globalThis.SL150acd(a, save)) aSave(); } catch (_e) {}
   try { // dev-only: ?acadtest=<n>&acadpass=1 marks the exam passed for automated squad testing (never set on production URLs)
     const qp = new URLSearchParams(location.search);
     if (!a.exam.passed && qp.get("acadtest") && qp.get("acadpass") === "1") {
@@ -128,28 +130,28 @@ function academyNpcs(L, vid) {
       ap: { body: "male", hairstyle: "short", hair: "#4a4a55", eyes: "#2b2b33", outfit: "#2b3a55", headband: "forehead", skin: "#e8c7a6", build: "lean" },
       lines: [
         "Welcome to the " + vill + " Ninja Academy, recruit.",
-        "The graduation exam has five stages: written, chakra control, the clone technique, the obstacle course… and me.",
-        "Pass all five and you walk out of here a Genin with your own squad. Fail, and you come back tomorrow.",
-        "When you're ready, open the Academy panel in your menu and begin."
+        t150("hay1", "The graduation exam has five stages: written, chakra control, the clone technique, the obstacle course… and me."),
+        t150("hay2", "Pass all five and you walk out of here a Genin with your own squad. Fail, and you come back tomorrow."),
+        t150("hay3", "When you're ready, open the Academy panel in your menu and begin.")
       ]
     },
     {
       id: "aca_stu1_" + vid, name: "Academy Student Ren", role: "elder",
       color: "#3c4a63", hair: "#16161c", at: [spot(2.4, 2.1).x, spot(2.4, 2.1).z],
       ap: { body: "male", hairstyle: "spiky", hair: "#16161c", eyes: "#2b2b33", outfit: "#3c4a63", headband: "forehead", skin: "#e8c7a6", build: "slim" },
-      lines: ["First day? Don't worry, the written part is easier than everyone says.", "The obstacle course though… good luck with the log bridge."]
+      lines: [t150("ren1", "First day? Don't worry, the written part is easier than everyone says."), t150("ren2", "The obstacle course though… good luck with the log bridge.")]
     },
     {
       id: "aca_stu2_" + vid, name: "Academy Student Mina", role: "elder",
       color: "#4a3a55", hair: "#5a3a26", at: [spot(2.4, -2.1).x, spot(2.4, -2.1).z],
       ap: { body: "female", hairstyle: "ponytail", hair: "#5a3a26", eyes: "#2b2b33", outfit: "#4a3a55", headband: "forehead", skin: "#e8c7a6", build: "slim" },
-      lines: ["I failed the clone technique twice before it clicked. You'll get it.", "Watch your chakra meter on stage two — don't push it into the red."]
+      lines: [t150("mina1", "I failed the clone technique twice before it clicked. You'll get it."), t150("mina2", "Watch your chakra meter on stage two — don't push it into the red.")]
     },
     {
       id: "aca_stu3_" + vid, name: "Academy Student Goro", role: "elder",
       color: "#3a4a55", hair: "#7a5234", at: [spot(5.2, 0).x, spot(5.2, 0).z],
       ap: { body: "male", hairstyle: "short", hair: "#7a5234", eyes: "#2b2b33", outfit: "#3a4a55", headband: "forehead", skin: "#e8c7a6", build: "sturdy" },
-      lines: ["Sensei says chakra natures show themselves during the exam.", "Two natures, they say. Nobody knows which until the water sphere test."]
+      lines: [t150("goro1", "Sensei says chakra natures show themselves during the exam."), t150("goro2", "Two natures, they say. Nobody knows which until the water sphere test.")]
     }
   ];
 }
@@ -158,9 +160,9 @@ function academyNpcs(L, vid) {
 const INTRO_LINES = (vid, name) => ([
   { who: "Instructor Hayate", text: "So you're the new recruit. Welcome to the " + (VILLAGE_FULL[vid] || vid) + " Ninja Academy, " + name + "." },
   { who: "Instructor Hayate", text: "Every shinobi in this village started in this room. Desks, chalk, and a great deal of falling down." },
-  { who: "Instructor Hayate", text: "You wear the academy uniform until you earn your headband — and you earn that in the graduation exam, not the calendar." },
-  { who: "Instructor Hayate", text: "Five stages: a written exam, chakra control, the clone technique, the obstacle course, and finally… me." },
-  { who: "Instructor Hayate", text: "Pass all five and you leave a Genin with your own squad and a sensei of your own. Fail, and you come back tomorrow. Ready when you are." }
+  { who: "Instructor Hayate", text: t150("intro3", "You wear the academy uniform until you earn your headband — and you earn that in the graduation exam, not the calendar.") },
+  { who: "Instructor Hayate", text: t150("intro4", "Five stages: a written exam, chakra control, the clone technique, the obstacle course, and finally… me.") },
+  { who: "Instructor Hayate", text: t150("intro5", "Pass all five and you leave a Genin with your own squad and a sensei of your own. Fail, and you come back tomorrow. Ready when you are.") }
 ]);
 
 let INTRO_ACTIVE = false;
@@ -181,7 +183,7 @@ function runIntro(game, vid, onDone) {
     const a = acdOf();
     a.spawned = true;
     aSave();
-    toast("🎓 Welcome to the Academy, " + name + " — report to Instructor Hayate for your exam.");
+    toast(t150("welcome", "🎓 Welcome to the Academy, " + name + " — report to Instructor Hayate for your exam.", name));
     if (onDone) onDone();
   };
   ov = hh("div", { id: "acadIntro", class: "acadIntro", role: "dialog", "aria-label": "Academy introduction" },
@@ -308,16 +310,16 @@ function open(system, save, sfx) {
           hh("h4", {}, "🥋 Your record"),
           statRow("Rank", rankOf(pLv(), acdOf().exam.passed)),
           statRow("Uniform", a2.spawned ? (ex.passed ? "Graduated — headband earned" : "Academy uniform") : "—"),
-          statRow("Graduation exam", examState),
+          statRow(t150("statLbl", "Graduation exam"), t150("statVal", examState, ex)),
           ex.attempts ? statRow("Attempts", String(ex.attempts)) : null,
-          hh("p", {}, "Talk to Instructor Hayate inside your village's academy building. The exam has five stages: written, chakra control, clone technique, obstacle course, and the instructor bout."),
-      hh("button", { class: "btn small primary", style: "margin-top:8px", onclick: () => {
+          hh("p", {}, (globalThis.SL150hide && globalThis.SL150hide()) ? "The graduation exam has been retired: every new shinobi leaves the academy a Genin, headband and all." : "Talk to Instructor Hayate inside your village's academy building. The exam has five stages: written, chakra control, clone technique, obstacle course, and the instructor bout."),
+      (globalThis.SL150hide && globalThis.SL150hide()) ? null : hh("button", { class: "btn small primary", style: "margin-top:8px", onclick: () => {
         import("./academyExam.js?v=e7").then((m) => m.startExam(null)).catch((e) => { console.log("[academy] exam load err", e && e.message); toast("The exam room is stuck. Reload the page and try again."); });
       } }, a2.exam.passed ? "🎓 View diploma" : (a2.exam.stage > 0 ? "▶ Resume exam · Stage " + (a2.exam.stage + 1) : "🎓 Begin the graduation exam"))),
         hh("div", { class: "p1card" },
           hh("h4", {}, "🌀 Chakra natures"),
           renderNatureLine(a2),
-          hh("p", {}, ex.passed || a2.natures.primary ? "Your natures are recorded on your profile." : "Your chakra natures reveal themselves during the exam's chakra demonstration — no scrolls, no spins.")),
+          hh("p", {}, ex.passed || a2.natures.primary ? "Your natures are recorded on your profile." : t150("natP", "Your chakra natures reveal themselves during the exam's chakra demonstration — no scrolls, no spins."))),
         a2.squad.generated ? hh("div", { class: "p1card" },
           hh("h4", {}, "🤝 Squad " + (a2.squad.number || "")),
           hh("p", {}, a2.squad.members.map(m => m.name).join(" · ") + (a2.squad.sensei ? " — under " + a2.squad.sensei.name : "")))
@@ -336,7 +338,7 @@ function open(system, save, sfx) {
       if (els && els.length) {
         for (const el of els) wrap.append(hh("span", { class: "p1pill" }, (NATURE_ICON[el] || "🌀") + " " + (NATURE_NAME[el] || el)));
       } else {
-        wrap.append(hh("span", { class: "p1pill" }, "Undiscovered — revealed during the exam"));
+        wrap.append(hh("span", { class: "p1pill" }, t150("natPill", "Undiscovered — revealed during the exam")));
       }
     }
     return wrap;
@@ -362,8 +364,8 @@ function open(system, save, sfx) {
         hh("button", { class: "p1tab", id: "acadTab-squad", onclick: () => { V_ui(); rerender("squad"); } }, "🤝 Squad")),
       hh("div", { class: "p1body", id: "acadBody" }),
       hh("div", { class: "p1foot" },
-        hh("span", {}, "Academy · Graduation Exam · Chakra Discovery · Squads"),
-        hh("span", {}, "Graduation comes from the exam, not the calendar"))));
+        hh("span", {}, t150("foot1", "Academy · Graduation Exam · Chakra Discovery · Squads")),
+        hh("span", {}, t150("foot2", "Graduation comes from the exam, not the calendar")))));
   document.body.append(ov);
   ov.addEventListener("pointerdown", (e) => { if (e.target === ov) closeAcademy(); });
   rerender("academy");
@@ -375,6 +377,7 @@ function academyCenter(vid) { const p = ACADEMY_POS[vid]; return p ? [p[0], p[1]
 
 /* ---------- exam dialog buttons (Hayate's dialog extra) ---------- */
 function examDialogButtons() {
+  try { if (globalThis.SL150hide && globalThis.SL150hide()) return []; } catch (_e) {}
   const a = acdOf();
   const load = (stage) => () => {
     import("./academyExam.js?v=e7")

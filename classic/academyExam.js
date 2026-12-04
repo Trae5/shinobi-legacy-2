@@ -126,7 +126,7 @@ function cleanup(silent){
 
 /* ---------- stage flow ---------- */
 let devStageUsed = false;
-export function startExam(stageIdx) {if(window.__SL2ex2&&window.__SL2ex2.on()&&window.__SL2ex2.startAcademy(stageIdx))return;
+export function startExam(stageIdx) {try{if(globalThis.SL150block&&globalThis.SL150block("startExam"))return}catch(_e){}if(window.__SL2ex2&&window.__SL2ex2.on()&&window.__SL2ex2.startAcademy(stageIdx))return;
   const c = window.__SL2academyCtx;
   if (!c) { toast("🎓 Academy exam unavailable — try re-entering the village."); return; }
   const g = game();
