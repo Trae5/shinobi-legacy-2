@@ -79,6 +79,7 @@ const DLG = {
   5: ["You faced the beast within and came back. Your link mode is unlocked.", "One trial remains: three waves at the Trial Grounds below, and then the Guardian of this summit."],
   6: ["The Guardian kneels. The summit has judged you.", "Close your eyes. Let the six paths open."],
   done: ["Six Paths. You carry what few ever have. Use it gently.", "I will be here, if you ever want to hear the old teachings again."],
+  nobeast152: ["...You climbed all this way, and yet I feel no second heartbeat in you.", "The Path of the Sage needs a tailed beast sealed within you. I can only teach one who carries a beast.", "Seal a tailed beast within you first, then climb back up to me. The summit will wait."],
   hint4: ["The Spirit Gate stands at the edge of the shrine. Step through when you are ready."],
   hint5: ["The Trial Grounds are at the foot of the summit, to the south. Touch the trial stone to begin."],
 };
@@ -107,6 +108,15 @@ function toast(text, kind) { try { const b = bus(); b && b.emit("toast", { text,
 function sfx(n) { try { const c = ctx(); c && c.sfx && c.sfx[n] && c.sfx[n](); } catch (e) {} }
 function isMobile() { try { return !!(W.SL && W.SL.isTouch); } catch (e) { return false; } }
 function lowFx() { try { const s = W.SL; return !!(s && (s.isTouch || (s.settings && s.settings.quality === "low") || s.perfLevel === "low")); } catch (e) { return false; } }
+
+/* up152: Wandering Sage guidance fix. Kill switch: window.__slSage152 = false or localStorage slSage152 = "0" */
+let _f152 = true, _f152T = -1e9;
+export function on152() {
+  if (W.__slSage152 === false) return false;
+  const t = now(); if (t - _f152T < 1000 && !S.test) return _f152; _f152T = t;
+  try { _f152 = !(W.localStorage && W.localStorage.getItem("slSage152") === "0"); } catch (e) { _f152 = true; }
+  return _f152;
+}
 
 /* ---------- state ---------- */
 export const S = {
@@ -299,8 +309,60 @@ function buildSummit(T) {
   const gd = new T.Mesh(geo(new T.CircleGeometry(1.45, 40)), mkMat(T, 0x1a3a7a, .7, true, T.DoubleSide)); gd.position.y = 1.7; gate.add(gd);
   root.add(gate); root.userData.gate = { gr, gd, group: gate };
   const sage = buildSage(T); sage.position.set(g.sage.x, g.sage.y, g.sage.z); sage.rotation.y = Math.PI * .85; root.add(sage); root.userData.sage = sage;
+  if (on152()) { const ss = buildStairSign(T, g); root.add(ss); root.userData.stairSign = ss; }   // up152
   S.stats.built++;
   return root;
+}
+// up152: a sign at the foot of the south spiral stairs (part of the summit tree, freed with it)
+function buildStairSign(T, g) {
+  const f = g.foot, G = new T.Group(); G.name = "sqStairSign"; G.position.set(f.x, ground(f.x, f.z), f.z);
+  const wood = solidMat(T, 0x6b4a2e), post = new T.Mesh(geo(new T.CylinderGeometry(.12, .14, 2.6, 6)), wood); post.position.y = 1.3; G.add(post);
+  const board = new T.Mesh(geo(new T.BoxGeometry(1.7, .7, .12)), solidMat(T, 0x9a7650)); board.position.y = 2.2; G.add(board);
+  const arrow = new T.Mesh(geo(new T.ConeGeometry(.32, .6, 4)), mkMat(T, 0x8fdcff, .95, true)); arrow.position.y = 3.05; G.add(arrow);
+  const ring = new T.Mesh(geo(new T.RingGeometry(1.6, 2, 32)), mkMat(T, 0x5fc8ff, .55, true, T.DoubleSide)); ring.rotation.x = -Math.PI / 2; ring.position.y = .06; G.add(ring);
+  G.userData.arrow = arrow; G.userData.ring = ring;
+  return G;
+}
+// up152: a tall, cheap light beam over the summit, seen from about 1500 m (two open cylinders, no fog, no depth write)
+export const B152 = { show: 1600, drop: 1750, near: 45, H: 320, R: 2.6 };
+function buildBeacon(T) {
+  const G = new T.Group(); G.name = "sqBeacon152";
+  const beam = new T.Mesh(geo(new T.CylinderGeometry(B152.R, B152.R * 1.6, B152.H, 10, 1, true)), mkMat(T, 0x8fdcff, .3, true, T.DoubleSide)); beam.position.y = B152.H / 2; G.add(beam);
+  const core = new T.Mesh(geo(new T.CylinderGeometry(B152.R * .35, B152.R * .5, B152.H, 6, 1, true)), mkMat(T, 0xe8f8ff, .5, true, T.DoubleSide)); core.position.y = B152.H / 2; G.add(core);
+  for (const m of [beam, core]) { m.material.depthWrite = false; m.renderOrder = 5; m.frustumCulled = false; }
+  G.userData.beam = beam; G.userData.core = core; S.stats.built++;
+  return G;
+}
+function beaconFree() { if (!S.beacon152) return; try { freeTree(S.beacon152); } catch (e) {} S.beacon152 = null; S.stats.disposed++; }
+export function beaconStep(pl, dt) {
+  const q = st(), s = summitGeo(), d = pl ? hyp(pl.pos.x - s.cx, pl.pos.z - s.cz) : 1e9;
+  if (!(q && q.c < 6 && on152()) || (S.realm && S.realm.active) || d > B152.drop) { beaconFree(); return null; }
+  let B = S.beacon152;
+  if (!B) { if (d > B152.show) return null; const T = T3(), sc = scene(); if (!T || !sc) return null; B = S.beacon152 = buildBeacon(T); }
+  const sc = scene(); if (sc && B.parent !== sc) sc.add(B);
+  if (d < B152.near) { B.visible = false; return B; }
+  B.visible = true;
+  // the camera's far plane is often much nearer than 1500 m: past it, draw the beam on the same line of sight, scaled to look the same
+  const g = game(), cam = g && g.camera, cp = (cam && cam.position) || pl.pos, far = cam && cam.far > 0 ? cam.far : 1e9;
+  const by = s.gMin, ey = cp.y || 0, D = Math.hypot(s.cx - cp.x, by - ey, s.cz - cp.z) || 1, lim = far * .85, Dm = Math.hypot(D, B152.H);
+  const k = Dm > lim ? lim / Dm : 1;
+  B.position.set(cp.x + (s.cx - cp.x) * k, ey + (by - ey) * k, cp.z + (s.cz - cp.z) * k); B.scale.set(k, k, k); B.userData.k = k;
+  const t = now() / 1000, fade = clamp((d - B152.near) / 60, 0, 1) * clamp((B152.show - d) / 100 + 1, 0, 1);
+  B.userData.beam.material.opacity = (.24 + .08 * Math.sin(t * 1.6)) * fade; B.userData.core.material.opacity = (.42 + .1 * Math.sin(t * 2.3)) * fade;
+  return B;
+}
+// up152: one toast, the first time The Path of the Sage's first step is active (flag in the profile, plus a localStorage copy)
+export const TOAST152 = "The Forgotten Summit is marked on your map (far north-west)";
+function lsKey152() { const p = profile(); return "slSage152Toast:" + String((p && (p.name || p.id)) || "_").slice(0, 40); }
+export function toastStep152(q, pl) {
+  if (!q || q.t152 || !on152()) return false;
+  let seen = false; try { seen = !!(W.localStorage && W.localStorage.getItem(lsKey152()) === "1"); } catch (e) {}
+  q.t152 = 1; try { W.localStorage && W.localStorage.setItem(lsKey152(), "1"); } catch (e) {}
+  save(true);
+  if (seen) return false;
+  const s = summitGeo(); if (pl && hyp(pl.pos.x - s.cx, pl.pos.z - s.cz) < 150) return false;   // already there: no need
+  S.toast152 = (S.toast152 | 0) + 1; toast(TOAST152, "good");
+  return true;
 }
 function buildTrialStone(T) {
   const p = trialPos(), root = new T.Group(); root.name = "sqTrial"; root.position.set(p.x, p.y, p.z);
@@ -554,7 +616,7 @@ export function talk() {
   if (S.dlg) return dlgNext();
   const q = st(); if (!q) return false;
   const b = beastOf();
-  if (!b) { dialog(DLG.nobeast); return true; }
+  if (!b) { dialog(on152() ? DLG.nobeast152 : DLG.nobeast); return true; }
   const cur = current();
   if (cur === 1) { dialog(DLG[1], () => complete(1)); return true; }
   if (cur === 2) { dialog(DLG[2]); return true; }
@@ -672,17 +734,45 @@ export function myPins(prof) {
   if (!on()) return [];
   const g = game(), pl = g && g.player, O = objective(pl), out = [], s = summitGeo();
   const objNear = O && O.pt && hyp(O.pt.x - s.cx, O.pt.z - s.cz) < 30;
-  if (!objNear) out.push({ id: "sq_summit_map", name: "Forgotten Summit", icon: "\u26f0", cat: "sage", at: [Math.round(s.cx), Math.round(s.cz)], r: 20, sub: "The Path of the Sage" });
+  const f152 = on152(), nb152 = f152 && !beastOf();   // up152: the summit pin says where it is and what it needs (it already shows whenever the objective pin is elsewhere)
+  if (!objNear) out.push({ id: "sq_summit_map", name: "Forgotten Summit", icon: "\u26f0", cat: "sage", at: [Math.round(s.cx), Math.round(s.cz)], r: 20, sub: nb152 ? "Needs a tailed beast sealed within you" : f152 ? "The Path of the Sage (far north-west)" : "The Path of the Sage" });
   if (O && O.pt && !(S.realm && S.realm.active)) out.push({ id: "sq_obj", name: O.kind === "npc" ? SAGE : O.kind === "seal" ? "Sacred Seal" : O.kind === "gate" ? "Spirit Gate" : O.kind === "boss" ? "Guardian" : "Trial Grounds", icon: O.kind === "boss" ? "\u2620" : "\u25c6", cat: "sage", at: [Math.round(O.pt.x), Math.round(O.pt.z)], r: 4, sub: "QUEST: " + O.title });
   return out;
 }
+/*hg153{ up153 hook guard: copy the other modules' "__" marks onto a new wrapper, skip when our own wrapper is already in the chain, depth cap 32 */function hg153on(k){try{var v=W.localStorage&&W.localStorage.getItem(k);return v!=="0"&&v!=="off";}catch(e){return true;}}function hg153has(f,t){for(var i=0;f&&i<64;i++,f=f._sl153in)if(f._sl153===t||f["__"+t])return true;return false;}function hg153cap(f,dk,t){if(f&&(f[dk]|0)>=32){if(!hg153cap[t]){hg153cap[t]=1;try{console.warn("up153: "+t+" hook chain at the depth cap, not wrapping again");}catch(e){}}return true;}return false;}function hg153mark(w,f,dk,t){if(f)for(var k of Object.keys(f))if(k.startsWith("__"))w[k]=f[k];w[dk]=(f?(f[dk]|0):0)+1;w._sl153=t;w._sl153in=f||null;return w;}function hg153dd(a){if(!Array.isArray(a))return a;var s=new Set();return a.filter(function(x){if(!x)return false;var k=x.id!=null?"i"+x.id:"n"+x.name+"@"+x.at;if(s.has(k))return false;s.add(k);return true;});}/*}hg153*/
 function wrapPins() {
   const f = W.__SL2pins; if (f && f.__sq) return;
-  const w = function (p) { let a = []; try { a = f ? f.apply(this, arguments) || [] : []; } catch (e) {} try { a = a.concat(myPins(p)); } catch (e) {} return a; };
+  const HG = hg153on("slPinsGuard"); if (HG && (hg153has(f, "sq") || hg153cap(f, "__slPinDepth", "pins"))) return;
+  const w = function (p) { let a = []; try { a = f ? f.apply(this, arguments) || [] : []; } catch (e) {} try { a = a.concat(myPins(p)); } catch (e) {} if (HG) try { a = hg153dd(a); } catch (e) {} return a; };
+  if (HG) hg153mark(w, f, "__slPinDepth", "sq");
   w.__sq = 1; W.__SL2pins = w;
 }
 export const WPID = "sq_obj";
-export function waypointStep(prof, O, pl) {
+// up152: a leftover boss mark (b100_ / b107_) for a boss you already beat may be replaced; any other waypoint is the player's
+export function replaceableMark(prof) {
+  const ow = prof && prof.ow; if (!ow || !ow.wp) return true;
+  const id = ow.wpId == null ? "" : String(ow.wpId);
+  if (id === WPID) return true;
+  try {
+    if (id.startsWith("b100_")) { const r = prof.ck && prof.ck.rimuru && prof.ck.rimuru.b100; return !!r && (r.won | 0) > 0; }
+    if (id.startsWith("b107_")) { const r = prof.ck && prof.ck.b107 && prof.ck.b107.bosses && prof.ck.b107.bosses[id.slice(5)]; return !!r && ((r.won | 0) > 0 || (r.wins | 0) > 0); }
+  } catch (e) {}
+  return false;
+}
+// up152: the key is latched only once the Sage waypoint is really placed; a player waypoint unlatches it, so it is placed again once that is gone
+function waypointStep152(prof, O, pl) {
+  if (!prof || !O) { if (prof && prof.ow && prof.ow.wpId === WPID) { prof.ow.wp = null; prof.ow.wpId = null; } S.wpKey = ""; return; }
+  const ow = prof.ow || (prof.ow = { v: 1 });
+  if (ow.wp && ow.wpId !== WPID && !replaceableMark(prof)) { S.wpKey = ""; return; }   // the player set their own waypoint: leave it
+  if (!O.pt || O.kind === "boss" || O.kind === "foe" || (S.realm && S.realm.active) || (pl && hyp(pl.pos.x - O.pt.x, pl.pos.z - O.pt.z) < 16)) {
+    if (ow.wpId === WPID) { ow.wp = null; ow.wpId = null; S.wpKey = ""; }   // we took it down: put it back once you walk away
+    return;
+  }
+  if (O.key === S.wpKey) return;   // already placed for this step (cleared on the map by the player: stays cleared)
+  ow.wp = [Math.round(O.pt.x), Math.round(O.pt.z)]; ow.wpId = WPID; S.wpKey = O.key;
+}
+export function waypointStep(prof, O, pl) { return on152() ? waypointStep152(prof, O, pl) : waypointStepOld(prof, O, pl); }
+function waypointStepOld(prof, O, pl) {
   if (!prof || !O) { if (prof && prof.ow && prof.ow.wpId === WPID) { prof.ow.wp = null; prof.ow.wpId = null; } S.wpKey = ""; return; }
   if (O.key === S.wpKey) return;
   S.wpKey = O.key;
@@ -709,6 +799,7 @@ function siteAnim(dt) {
   const sum = S.built.summit;
   if (sum) {
     const sg = sum.userData.sage; if (sg) { const u = sg.userData; u.icon.position.y = 2.75 + Math.sin(t * 2) * .12; u.icon.rotation.y += dt * 1.8; u.icon.visible = !!q && (q.c >= 6 ? false : true); u.aura.material.opacity = .12 + .06 * Math.sin(t * 1.7); u.ring.rotation.z += dt * .4; }
+    const ss = sum.userData.stairSign; if (ss) { ss.visible = on152(); ss.userData.arrow.position.y = 3.05 + Math.sin(t * 2.5) * .15; ss.userData.arrow.rotation.y += dt * 1.5; ss.userData.ring.material.opacity = .35 + .2 * Math.sin(t * 3); }
     const ga = sum.userData.gate; if (ga) { const open = q && q.c >= 3; ga.gr.material.opacity = open ? .95 : .25; ga.gd.material.opacity = open ? .5 + .2 * Math.sin(t * 3) : .15; ga.gr.rotation.z += dt * (open ? 1.2 : .2); }
   }
   const tr = S.built.trial; if (tr) { tr.userData.rune.rotation.z += dt; tr.userData.arena.material.opacity = S.run ? .55 + .2 * Math.sin(t * 4) : 0; }
@@ -776,7 +867,14 @@ export function panelModel(pl) {
   const O = objective(pl); if (!O) return null;
   const doneList = QUESTS.filter((Q) => q.c >= Q.n).map((Q) => Q.title);
   const dist = O.dist != null ? (O.dir ? O.dir + " " : "") + O.dist + " m" : O.where || "";
-  return { head: "QUEST: THE PATH OF THE SAGE", quest: O.title, obj: O.text, prog: O.prog || "", dist, done: doneList };
+  const M = { head: "QUEST: THE PATH OF THE SAGE", quest: O.title, obj: O.text, prog: O.prog || "", dist, done: doneList };
+  if (on152()) panel152(M, q, O, pl);
+  return M;
+}
+// up152: say plainly when a tailed beast is needed (the distance and direction still show), and point to the stairs at the foot
+function panel152(M, q, O, pl) {
+  if (!beastOf()) { M.obj = "Needs a tailed beast sealed within you. " + (q.c < 1 ? "The Wandering Sage waits at the Forgotten Summit (far north-west)." : "Seal one, then return to the Sage."); M.prog = "TAILED BEAST REQUIRED"; M.need = "beast"; return; }
+  if (O.kind === "npc" && pl && SUM && hyp(pl.pos.x - SUM.cx, pl.pos.z - SUM.cz) < 60 && pl.pos.y < SUM.top - 3) M.obj = "Climb the spiral stairs on the south side of the summit.";
 }
 export function ui() {
   if (S.test) return;
@@ -833,25 +931,28 @@ export function resetTransient(keepPending) {
   if (S.awaken) endAwaken();
   for (const k of Object.keys(S.built)) { if (S.built[k]) { try { freeTree(S.built[k]); } catch (e) {} S.stats.disposed++; } delete S.built[k]; }
   if (S.marker) { try { freeTree(S.marker.G); } catch (e) {} S.marker = null; }
+  beaconFree();
   SUM = null; S.wpKey = ""; S.uiSig = "";
   if (!keepPending) S.pendingReturn = S.pendingReturn || null;
 }
 let _uiT = 0, _pinT = 0;
 export function tickBody(t) {
   const dt = Math.min(.05, (t - S.lastT) / 1000 || .016); S.lastT = t; S.frame++;
-  if (!on()) { if (S.realm) exitRealm("quit"); if (S.run) failTrial("off"); return; }
+  if (!on()) { beaconFree(); if (S.realm) exitRealm("quit"); if (S.run) failTrial("off"); return; }
   const SL = W.SL;
-  if (!SL || !SL.playing || !profile()) { if (S.realm) exitRealm("quit"); if (S.run) failTrial(); return; }
+  if (!SL || !SL.playing || !profile()) { if (S.beacon152) S.beacon152.visible = false; if (S.realm) exitRealm("quit"); if (S.run) failTrial(); return; }
   attachState();
   const g = game(), pl = g && g.player, blk = envBlock(); if (!pl || blk === "env") return;
   if (t - _pinT > 1000) { _pinT = t; wrapPins(); }
   // a pending return (death in the realm, a reload or a disconnect): once you are alive and in the world
   if (S.pendingReturn && !pl.dead && blk !== "world" && blk !== "inside") { teleport(pl, S.pendingReturn); S.pendingReturn = null; const q = st(); if (q) { q.realm = null; save(true); } }
-  if (blk === "world" || blk === "inside") { if (S.realm) exitRealm("left"); if (S.run) failTrial("You left."); markerStep(dt, pl, null); panelStep(null); return; }
+  if (blk === "world" || blk === "inside") { if (S.beacon152) S.beacon152.visible = false; if (S.realm) exitRealm("left"); if (S.run) failTrial("You left."); markerStep(dt, pl, null); panelStep(null); return; }
   if (S.achPending && !S.awaken) { S.achPending = false; showAchievement(); }
   const q = st(), cur = current();
+  if (cur === 1) toastStep152(q, pl);   // up152
   if (S.frame % 15 === 1) siteStep(pl);
   siteAnim(dt);
+  if (S.beacon152 || S.frame % 15 === 1) beaconStep(pl, dt);   // up152
   teleStep(dt); specials(dt, pl);
   if (S.realm) realmStep(dt, pl);
   if (S.run) trialStep(dt, pl);

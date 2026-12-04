@@ -128,14 +128,15 @@ function onAwaken(src) {
 function emit(code) { try { code && S.ctx && S.ctx.bus.emit("ckev", { k: "ck", id: code }); } catch (e) {} }
 
 /* ------------------------------------------------------------------ game hooks (all idempotent) */
+/*hg153{ up153 hook guard: copy the other modules' "__" marks onto a new wrapper, skip when our own wrapper is already in the chain, depth cap 32 */function hg153on(k){try{var v=W.localStorage&&W.localStorage.getItem(k);return v!=="0"&&v!=="off";}catch(e){return true;}}function hg153has(f,t){for(var i=0;f&&i<64;i++,f=f._sl153in)if(f._sl153===t||f["__"+t])return true;return false;}function hg153cap(f,dk,t){if(f&&(f[dk]|0)>=32){if(!hg153cap[t]){hg153cap[t]=1;try{console.warn("up153: "+t+" hook chain at the depth cap, not wrapping again");}catch(e){}}return true;}return false;}function hg153mark(w,f,dk,t){if(f)for(var k of Object.keys(f))if(k.startsWith("__"))w[k]=f[k];w[dk]=(f?(f[dk]|0):0)+1;w._sl153=t;w._sl153in=f||null;return w;}function hg153dd(a){if(!Array.isArray(a))return a;var s=new Set();return a.filter(function(x){if(!x)return false;var k=x.id!=null?"i"+x.id:"n"+x.name+"@"+x.at;if(s.has(k))return false;s.add(k);return true;});}/*}hg153*/
 function hookGame(game) {
   const ctx = S.ctx;
   // jutsu: table entries, effect handlers, cast gate
   JT.register(ctx, { engine: gameEngine, owns: (id) => store.can(id), preview: () => store.preview, ctx: () => S.ctx });
   // kills
-  if (typeof game.onEnemyKilled === "function" && !game.onEnemyKilled.__my) {
+  if (typeof game.onEnemyKilled === "function" && !game.onEnemyKilled.__my && !(hg153on("slWrapGuard") && (hg153has(game.onEnemyKilled, "my") || hg153cap(game.onEnemyKilled, "__slDepth", "enemyKilled")))) {
     const o = game.onEnemyKilled, f = function (e) { const r = o.apply(this, arguments); try { if (e && !e.isRemote) onKill(e); } catch (x) {} return r; };
-    f.__my = 1; game.onEnemyKilled = f;
+    if (hg153on("slWrapGuard")) hg153mark(f, o, "__slDepth", "my"); f.__my = 1; game.onEnemyKilled = f;
   }
   // bus: awakenings, aura flare on own jutsu
   if (!S.busOn && ctx.bus && ctx.bus.on) {
