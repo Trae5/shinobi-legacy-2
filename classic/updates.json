@@ -1,6 +1,13 @@
 {
-  "version": "v1.173.29",
+  "version": "v1.173.30",
   "entries": [
+    {
+      "v": "v1.173.30",
+      "date": "Dec 7, 2026",
+      "items": [
+        "Added: Blood Effects (Settings > Graphics: Off, Low or Full). Hit sparks, blood spray on big hits, fading ground splats and low-HP damage marks. Off by default."
+      ]
+    },
     {
       "v": "v1.173.29",
       "date": "Dec 4, 2026",
