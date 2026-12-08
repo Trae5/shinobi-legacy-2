@@ -197,9 +197,17 @@ export function scan(root) {
 let queued = 0;
 function queue() { if (queued) return; queued = 1; const run = () => { queued = 0; try { scan(); } catch (e) {} }; (W.requestAnimationFrame || ((f) => setTimeout(f, 16)))(run); }
 const SHOPSEL = ".stRoot, #shopModal, #vxShop";
+let _stR168 = null;
+function anyRoot168() {
+  try { if (W.__slDomq168 === false || (W.localStorage && W.localStorage.getItem("slDomq168") === "0")) return true; } catch (e) { return true; }
+  const d = D(); if (!d || !d.getElementById || !d.getElementsByClassName) return true;
+  if (!_stR168) _stR168 = d.getElementsByClassName("stRoot");
+  return !!(_stR168.length || d.getElementById("shopModal") || d.getElementById("vxShop"));
+}
 function relevant(muts) {
+  const chk = anyRoot168();
   for (const m of muts) {
-    const t = m.target; if (t && t.nodeType === 1 && t.closest && t.closest(SHOPSEL)) return true;
+    const t = m.target; if (chk && t && t.nodeType === 1 && t.closest && t.closest(SHOPSEL)) return true;
     for (const a of m.addedNodes || []) if (a.nodeType === 1 && ((a.matches && a.matches(SHOPSEL)) || (a.querySelector && a.querySelector(SHOPSEL)))) return true;
   }
   return false;

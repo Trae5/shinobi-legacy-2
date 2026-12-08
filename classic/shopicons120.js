@@ -488,9 +488,15 @@ export function scan(root) {
 }
 let queued = 0;
 function queue() { if (queued) return; queued = 1; const run = () => { queued = 0; try { scan(); } catch (e) {} }; (W.requestAnimationFrame || ((f) => setTimeout(f, 16)))(run); }
+function anyRoot168() {
+  try { if (W.__slDomq168 === false || (W.localStorage && W.localStorage.getItem("slDomq168") === "0")) return true; } catch (e) { return true; }
+  const d = D(); if (!d || !d.getElementById) return true;
+  return !!d.getElementById("sl2shop");
+}
 function relevant(muts) {
+  const chk = anyRoot168();
   for (const m of muts) {
-    const t = m.target; if (t && t.nodeType === 1 && t.closest && t.closest("#sl2shop")) return true;
+    const t = m.target; if (chk && t && t.nodeType === 1 && t.closest && t.closest("#sl2shop")) return true;
     for (const a of m.addedNodes || []) if (a.nodeType === 1 && (a.id === "sl2shop" || (a.querySelector && a.querySelector("#sl2shop")))) return true;
   }
   return false;

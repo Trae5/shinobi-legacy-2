@@ -1,6 +1,15 @@
 {
-  "version": "v1.173.32",
+  "version": "v1.173.33",
   "entries": [
+    {
+      "v": "v1.173.33",
+      "date": "Dec 7, 2026",
+      "items": [
+        "Improved: The game runs smoother. Buildings, trees and props that never move no longer recalculate every frame.",
+        "Improved: Shorter freeze when the game first loads. Villages now build one at a time.",
+        "Improved: Big villager crowds and shop screens use less CPU, so weaker computers lag less."
+      ]
+    },
     {
       "v": "v1.173.32",
       "date": "Dec 7, 2026",

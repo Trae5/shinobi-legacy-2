@@ -247,7 +247,7 @@ export class Life {
     // glance: head only, short, with cooldown, keeps walking
     A.glCd -= dt; if(A.glT > 0) A.glT -= dt; else if(pl && !pl.dead && d < CFG.glance.dist && A.glCd <= 0 && !A.chat){ A.glT = CFG.glance.dur; A.glCd = CFG.glance.cdMin + A.r() * (CFG.glance.cdMax - CFG.glance.cdMin); }
     if(pl && A.glT > 0) A.glYaw = clamp(wrap(Math.atan2(pl.pos.x - n.pos.x, pl.pos.z - n.pos.z) - n.yaw), -CFG.glance.max, CFG.glance.max);
-    const want = this.grid && this.grid.ready ? this.brain(n, A, dt) : this.simple(n, A, dt);
+    const want = this.grid && this.grid.ready ? (A.st === "idle" && (this.pb168 || 0) > 6 && pb168On() ? 0 : this.brain(n, A, dt)) : this.simple(n, A, dt);
     let k = want; if(k > 0){ const sf = pl && !pl.dead ? slowFactor(d) : 1; A.sm += (sf - A.sm) * Math.min(1, dt * 6); k *= A.sm; }
     if(k > 0 && A.tx !== undefined){ const dx = A.tx - n.pos.x, dz = A.tz - n.pos.z, L = Math.hypot(dx, dz); if(L > .05){ n.faceTo(A.tx, A.tz, dt * 6); o[0] = dx / L * k; o[1] = dz / L * k; } }
     else if(A.fyaw !== null){ n.yaw += wrap(A.fyaw - n.yaw) * Math.min(1, dt * 5); }
@@ -258,7 +258,8 @@ export class Life {
   simple(n, A, dt){ A.fyaw = null; A.pose = null; if(A.st !== "walk"){ A.wait -= dt; if(A.wait > 0) return 0; const g = this.g, f = g && g.night > .6 ? 8 : 30, a = A.r() * 6.283, c = A.r() * f, h = n.home || n.pos; A.tx = (Math.abs(h.x) > 60 || Math.abs(h.z) > 60 ? h.x : 0) + Math.cos(a) * c; A.tz = (Math.abs(h.x) > 60 || Math.abs(h.z) > 60 ? h.z : 0) + Math.sin(a) * c; A.st = "walk"; }
     if(Math.hypot(A.tx - n.pos.x, A.tz - n.pos.z) < .8){ A.st = "idle"; A.wait = 4 + A.r() * 6; return 0; } return CFG.speed.walk; }
   // ------------------------------------------------ path following
-  goTo(n, A, x, z, then){ const G = this.grid, s = G.nearestFree(n.pos.x, n.pos.z), t = G.nearestFree(x, z); A.pn = G.path(s, t, A.path); A.pi = 0; A.gx = x; A.gz = z; this.stats.replans++;
+  goTo(n, A, x, z, then){ const _t168 = this.env.now(); try { return this.goTo0(n, A, x, z, then); } finally { this.pb168 = (this.pb168 || 0) + (this.env.now() - _t168); } }
+  goTo0(n, A, x, z, then){ const G = this.grid, s = G.nearestFree(n.pos.x, n.pos.z), t = G.nearestFree(x, z); A.pn = G.path(s, t, A.path); A.pi = 0; A.gx = x; A.gz = z; this.stats.replans++;
     if(!A.pn){ A.st = "idle"; A.next = null; A.wait = 1 + A.r() * 2; this.endAct(n, A); return false; } A.next = then; A.st = "walk"; return true; }
   follow(n, A, spd){ const G = this.grid; if(A.pi < A.pn){ const i = A.path[A.pi], last = A.pi === A.pn - 1; A.tx = last ? A.gx : G.x(i); A.tz = last ? A.gz : G.z(i); const d = Math.hypot(A.tx - n.pos.x, A.tz - n.pos.z); if(d < (last ? .3 : .8)){ A.pi++; } return spd; }
     A.tx = A.gx; A.tz = A.gz; if(Math.hypot(A.gx - n.pos.x, A.gz - n.pos.z) > .3 && A.pn > 0) return spd; A.st = "arrived"; return 0; }
@@ -426,7 +427,7 @@ export class Life {
     for(const x of [-CFG.hub.R, CFG.hub.R]) for(const z of [-CFG.hub.R, CFG.hub.R]){ const [i, j] = ow.chunkOf(x, z); if(!ow.chunks.has(ow.key ? ow.key(i, j) : i * 64 + j)) return false; } return true; }
   // ------------------------------------------------ per frame
   // on = the no-stare walking (any Shinobi village); hub = the Leaf hub's props, grid and extra villagers
-  frame(g, dt, Re){ const t0 = this.env.now(); this.g = g; this.wrapInteract(g); const shin = !!g && !!g.world && !this.bw(), want = shin && this.leafHub(g) && !!this.env.K;
+  frame(g, dt, Re){ const t0 = this.env.now(); this.pb168 = 0; this.g = g; this.wrapInteract(g); const shin = !!g && !!g.world && !this.bw(), want = shin && this.leafHub(g) && !!this.env.K;
     this.on = shin;
     if(!want){ if(this.world) this.teardown(); return; }
     if(this.world !== g.world){ this.world && this.teardown(); this.world = g.world; this.tier = this.quality(); this.roads = hubRoads(g.world.streets, CFG.hub.cx, CFG.hub.cz); }
@@ -444,6 +445,7 @@ export class Life {
     this.ms = this.env.now() - t0; }
 }
 
+function pb168On(){ try{ if(W.__slNpcPath168 === false) return false; const l = W.localStorage; return !(l && l.getItem("slNpcPath168") === "0"); }catch(e){ return true; } }
 // ---------------------------------------------------------------- install (browser)
 export function install(env = liveEnv()){
   const L = new Life(env);
