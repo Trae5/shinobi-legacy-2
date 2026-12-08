@@ -9,7 +9,7 @@
      Sun Dec 13 00:00 CST       "THE LAST NIGHT"      the sky darkens through the day, a red moon with a blue glow, drifting
                                                       embers and ash, a low drone over the music, Final Orders board,
                                                       letterboxed global announcements.
-     Mon Dec 14 10:15 CST       hand-off              60 s build-up (dim, rumble, final 10 count, flash), then the hand-off:
+     Fri Dec 11 10:15 CST       hand-off              60 s build-up (dim, rumble, final 10 count, flash), then the hand-off:
                                                       window "sl:lastShinobi" CustomEvent + SL2m1.onBegin(cb) callbacks.
    Trixy, THE GOD OF SHINOBI, appears once per countdown day per player (localStorage sl2m1_trixy_<day>), only when the
    player is idle in a village / safe area with no menu, dialog or fight; skippable, never takes input away.
@@ -34,8 +34,8 @@
   function trixyOff() { return lsg("slTrixy168m1") === "0" || W.__slTrixy168m1 === false; }
 
   var T = {
-    FRI: Date.UTC(2026, 11, 11, 6, 0, 0), SAT: Date.UTC(2026, 11, 12, 6, 0, 0), SUN: Date.UTC(2026, 11, 13, 6, 0, 0),
-    MON: Date.UTC(2026, 11, 14, 6, 0, 0), END: Date.UTC(2026, 11, 14, 16, 15, 0)
+    FRI: Date.UTC(2026, 11, 7, 6, 0, 0), SAT: Date.UTC(2026, 11, 9, 6, 0, 0), SUN: Date.UTC(2026, 11, 10, 6, 0, 0),
+    MON: Date.UTC(2026, 11, 11, 6, 0, 0), END: Date.UTC(2026, 11, 11, 16, 15, 0) /* up171: Warning now, Wed unite, Thu last night, Fri 10:15 CST */
   };
   var LOAD = Date.now(), ovr = null;
   (function () { var s = lsg("slSL2m1Time"); if (s) { var t = Date.parse(s); if (isFinite(t)) ovr = t; } })();
@@ -78,7 +78,10 @@
       "The old wells are humming. My grandmother says they did that once before, long ago.",
       "There's a crack in the clouds over the hills. It was smaller yesterday. I'm sure of it.",
       "Even the crows went quiet today. Strange, isn't it?",
-      "The academy cancelled night drills. Nobody will say why."
+      "The academy cancelled night drills. Nobody will say why.",
+      "I dreamed of a world I've never seen. New villages, new skies. It felt more real than this one.",
+      "An old traveler swore there's land beyond the rift. A whole new world, waiting.",
+      "The elders keep saying one word when they think nobody's listening. \"Next.\""
     ],
     unite: [
       "Messengers from all five villages came through the gate at dawn. All five! That never happens.",
@@ -86,7 +89,10 @@
       "A Sand courier bought bread here this morning and paid double. Said we'd need friends soon.",
       "The Mission Desk posted Alliance Orders. Everyone's doing their part.",
       "Old rivals training side by side. Feels like the end of the world, or the start of something.",
-      "Whatever's coming, no single village can stop it alone. Everyone's saying it now."
+      "Whatever's coming, no single village can stop it alone. Everyone's saying it now.",
+      "The scouts say the rift shows another world on the other side. Mountains that aren't on any map.",
+      "My grandfather says every era ends so a new one can begin. He says this one is almost here.",
+      "Someone carved a mark on the gate last night. Nobody knows it. They say it's from the new world."
     ],
     lastnight: [
       "Look at the moon. It's red. I don't want to look at it anymore.",
@@ -94,7 +100,10 @@
       "They're saying tomorrow. When the clock reaches zero.",
       "I packed my things, then unpacked them. Where would I even go?",
       "If you're heading out tonight, stay close to the lights.",
-      "Whatever happens tomorrow, thank you for protecting this place."
+      "Whatever happens tomorrow, thank you for protecting this place.",
+      "When this world ends, they say a new one opens. A new generation of shinobi.",
+      "I heard the next world won't remember any of us. Do you think that's true?",
+      "Tomorrow the old world falls. After that... something new. Something nobody's ready for."
     ]
   };
   var ANN = {
@@ -285,8 +294,8 @@
   function eraPhase(ph) {
     try {
       var E = W.SLEra166; if (!E || !E.setPhase) return;
-      if (ph === "warning") E.setPhase("FRI \u2022 THE WARNING"); else if (ph === "unite") E.setPhase("SAT \u2022 FIVE NATIONS UNITE", "ORDERS", function () { boardOpen("unite"); });
-      else if (ph === "lastnight") E.setPhase(now() >= T.MON ? "MON \u2022 THE FINAL HOURS" : "SUN \u2022 THE LAST NIGHT", "ORDERS", function () { boardOpen("lastnight"); });
+      if (ph === "warning") E.setPhase("THE WARNING"); else if (ph === "unite") E.setPhase("WED \u2022 FIVE NATIONS UNITE", "ORDERS", function () { boardOpen("unite"); });
+      else if (ph === "lastnight") E.setPhase(now() >= T.MON ? "FRI \u2022 THE FINAL HOURS" : "THU \u2022 THE LAST NIGHT", "ORDERS", function () { boardOpen("lastnight"); });
       else E.setPhase("");
     } catch (e) {}
   }
