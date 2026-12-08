@@ -105,7 +105,7 @@
 
   /* ---------------- the loss cinematics with the real models (three.js on top of the 2D canvas) */
   function liteNow() {
-    try { if (W.__slLite163) return true; var s = W.SL; if (s && s.game && s.game.quality === "low") return true; if (s && s.settings && (s.settings.quality === "low" || s.settings.p163Lite === true)) return true; } catch (e) {}
+    try { if (W.__slLite163 || W.__slSafe176On) return true; var s = W.SL; if (s && s.game && s.game.quality === "low") return true; if (s && s.settings && (s.settings.quality === "low" || s.settings.p163Lite === true)) return true; } catch (e) {}
     return ls("slCine173") === "2d";
   }
   var ease = function (x) { return x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x); };
@@ -191,7 +191,7 @@
       };
       return api;
     } catch (e) {
-      err(e); stats.cine3dFail++; try { R && R.dispose(); } catch (x) {} try { cv && (cv.remove ? cv.remove() : cv.parentNode && cv.parentNode.removeChild(cv)); } catch (x) {}
+      err(e); stats.cine3dFail++; try { R && R.dispose(); R && R.forceContextLoss && R.forceContextLoss(); } catch (x) {} try { cv && (cv.remove ? cv.remove() : cv.parentNode && cv.parentNode.removeChild(cv)); } catch (x) {}
       return null;
     }
   }

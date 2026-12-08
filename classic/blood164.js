@@ -17,6 +17,7 @@
   const W = typeof window !== "undefined" ? window : globalThis;
   if (W.__slBlood164) return;
   let killed = false; try { killed = !!(W.localStorage && /^(0|off)$/i.test(W.localStorage.getItem("slBlood164") || "")); } catch (e) {}
+  if (!killed && W.__slSafe176On) killed = true; // up176f safe mode
   if (killed) { W.__slBlood164 = { v: "up164", killed: true, status: () => ({ killed: true, level: 0, eff: 0, active: false, made: 0 }) }; return; }
 
   const KEY = "bloodFx164", LV = { off: 0, low: 1, full: 2 };

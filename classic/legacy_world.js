@@ -149,10 +149,13 @@ function hallColliders(T) {
   try { if (TER.addWorldCollider) for (const s of HALL_LAYOUT.statues) { const [x, z] = hallWorld(s.lx, s.lz); const o = TER.addWorldCollider({ x, z, r: 1.7 }); if (o) S.hallCols.push(o); } } catch (e) {}
   void T;
 }
+const W176 = typeof window !== "undefined" ? window : globalThis;
 function ensureHall(g) {
   const T = T3(); if (!T || !g || !g.scene) return;
   const ow = !!(g.ow && g.ow.on); if (!ow) { if (S.hall) S.hall.visible = false; return; }
-  if (S.scene !== g.scene || !S.hall) { S.scene = g.scene; S.hall = null; S.hallBoards = []; S.hallStatues = []; S.hallRev = -1; try { S.hall = buildHall(T, g.scene); hallColliders(T); } catch (e) { if (!S.err++) console.warn("legacy hall", e); } }
+  const r176 = !(W176.__slSafe176 && W176.__slSafe176.off);
+  if (r176 && S.hall === null && S.scene === g.scene && Date.now() < (S.retry176 || 0)) return;
+  if (S.scene !== g.scene || !S.hall) { if (r176) S.retry176 = Date.now() + 15000; S.scene = g.scene; S.hall = null; S.hallBoards = []; S.hallStatues = []; S.hallRev = -1; try { S.hall = buildHall(T, g.scene); hallColliders(T); } catch (e) { if (!S.err++) console.warn("legacy hall", e); } }
   if (!S.hall) return; S.hall.visible = true;
   const pl = g.player; if (!pl) return; const d = hyp(pl.pos.x - H.x, pl.pos.z - H.z);
   if (d < 160 && Date.now() - S.hallAt > 60000) { S.hallAt = Date.now(); hallFetch(); }

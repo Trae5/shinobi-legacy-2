@@ -1,6 +1,14 @@
 {
-  "version": "v1.173.37",
+  "version": "v1.173.38",
   "entries": [
+    {
+      "v": "v1.173.38",
+      "date": "Dec 8, 2026",
+      "items": [
+        "Fixed: the game could freeze while running (the picture stopped while the game kept going); safe mode after a crash; Reload button if graphics are lost.",
+        "Improved: HUD cleanup: Missions, Six Paths, Second Dawn and Mastery moved into the Tab menu; nothing overlaps; NPC speech always on top; countdown no longer covers the Armory banner."
+      ]
+    },
     {
       "v": "v1.173.37",
       "date": "Dec 8, 2026",

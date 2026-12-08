@@ -358,7 +358,7 @@
     return hit;
   }
   function build3d(g) {
-    var T = T3(); if (!T || !g || !g.scene || dead3d) return null; colors(T);
+    var T = T3(); if (!T || !g || !g.scene || dead3d || W.__slSafe176On) return null; colors(T);
     var x = { T: T, g: g, world: g.world, scene: g.scene, made: [] }; B173 = x;
     x.moon = findMoon(g.scene); x.sky = x.moon && x.moon.parent || null; x.ownSky = !x.sky;
     if (!x.sky) { x.sky = new T.Group(); g.scene.add(x.sky); x.made.push(x.sky); }

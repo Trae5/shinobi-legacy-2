@@ -44,6 +44,16 @@ export const OVERLAY = ["#ui .dialog", "#realmTakeover"];
 export const NOTRANS = new Set(["#toasts", "#hud .hudBtns"]);
 /* the toasts lane is reserved even while empty, so a new toast never lands anywhere else */
 export const TOAST_RESERVE = { w: 280, h: 104 };
+/*hud174{ PC: the pieces layout135 did not know get their own spot (only with the up174 HUD on) */
+if (globalThis.__slHud174on) {
+  TC.unshift("#era166", ".a138pill");                    /* countdown pill first, the Armory banner right under it */
+  TC.push("#d147Hud", "#d158chip", ".t151Arrow");         /* world-time chip, Second Dawn objective, tracker arrow */
+  for (const s of ["#era166", ".a138pill", "#d147Hud", "#d158chip", ".t151Arrow"]) OWN.add(s);   /* they centre themselves */
+  TRX.unshift("#l148Hud");                                /* Legend chip under the minimap */
+  TLX.push("#m149Tr");                                    /* mission tracker under the player card */
+  BR.push(".a138abil", ".v140-fab");                      /* Armory ability + village buttons above the sword / eye buttons */
+}
+/*}hud174*/
 export const ALL = [...TL, ...TR, ...UTIL, ...BC, ...BR, ...BL, CHAT, ...TC, ...TRX, ...TLX, ...POP.map(p => p[0])];
 export function active(vw, touch) { return !touch && vw >= MIN_W; }
 export function hit(a, b, m = GAP) { return !!(a && b && a.w > 0 && a.h > 0 && b.w > 0 && b.h > 0 && a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m); }

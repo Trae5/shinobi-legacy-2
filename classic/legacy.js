@@ -31,7 +31,7 @@
 import * as D from "./legacy_data.js";
 import * as C from "./legacy_core.js";
 import * as UI from "./legacy_ui.js";
-import * as WD from "./legacy_world.js";
+import * as WD from "./legacy_world.js?v=up176f";
 
 const W = typeof window !== "undefined" ? window : globalThis;
 export const VER = "up106";

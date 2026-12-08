@@ -1313,7 +1313,7 @@ function teleStep(dt){
     if(pl && !pl.dead && hyp(pl.pos.x - t.x, pl.pos.z - t.z) < t.r) hurtPlayer(t.frac, t.from || { x: t.x, y: 0, z: t.z });
   }
 }
-function clearTeles(){ for(const t of TELES){ try{ if(t.m && t.m.parent) t.m.parent.remove(t.m); }catch(e){} } TELES.length = 0; }
+function clearTeles(){ for(const t of TELES){ try{ if(t.m && t.m.parent) t.m.parent.remove(t.m); if(t.m){ t.m.geometry.dispose(); t.m.material.dispose(); } }catch(e){} } TELES.length = 0; }  /* up176f: free the warning rings too */
 function foeStep(dt, pl){
   for(const F of S.foes){
     const e = F.e; if(e.dead) continue;
