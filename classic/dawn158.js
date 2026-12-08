@@ -632,14 +632,19 @@ export function cineTick(dt) {
   C.t += Math.min(0.1, Math.max(0, dt)); const g = padBtns(); if (C.st) { if (g.b) C.st("pad"); else C.sp("pad"); }
   if (C.skipT0) { const k = Math.min(1, (now() - C.skipT0) / SKIP_MS); if (C.chip) C.chip.style.setProperty("--k", k.toFixed(3)); if (k >= 1) { stats.skips++; return finishReunion(true); } } else if (C.chip) C.chip.style.setProperty("--k", "0");
   if (C.g && C.cv) { const dpr = Math.min(2, W.devicePixelRatio || 1), cw = Math.round((C.cv.clientWidth || W.innerWidth || 800) * dpr), ch = Math.round((C.cv.clientHeight || W.innerHeight || 450) * dpr);
-    if (C.cv.width !== cw || C.cv.height !== ch) { C.cv.width = cw; C.cv.height = ch; } const r = rdraw(C.g, cw, ch, C.beast, C.t, C.T, C.kit);
+    if (C.cv.width !== cw || C.cv.height !== ch) { C.cv.width = cw; C.cv.height = ch; } const r = rdraw(C.g, cw, ch, C.beast, C.t, C.T, b3kit173(C)); b3up173(C, r, cw, ch);
     if (C.card) C.card.classList.toggle("on", !!r.card); paintSub(C, r.lineIx); }
   if (C.t >= C.T.total) finishReunion(false);
 }
+/* up173: the reunion with the real models (BEAST173.cine3d); the 2D figures step aside while they draw */
+function b3kit173(C) { if (!C.b3 && !C.b3no && C.kit) { C.b3no = 1; try { C.b3 = W.BEAST173 && W.BEAST173.cine3d ? W.BEAST173.cine3d(C.cv, C.beast, { glow: ((C.kit.LOOK || {})[C.beast] || {}).glow || "#ffcf6a" }) : null; } catch (e) { C.b3 = null; } }
+  if (!C.b3) return C.kit; if (!C.kitX || C.kitX.__k !== C.kit) C.kitX = Object.assign({}, C.kit || {}, { __k: C.kit, drawBeast() {}, drawPlayer() {} }); return C.kitX; }
+function b3up173(C, r, cw, ch) { if (!C.b3) return; let ok = false; try { ok = C.b3.update(W.BEAST173.reunionArgs(r, C.T, C.t, cw, ch)); } catch (e) { ok = false; } if (!ok) { try { C.b3.dispose(); } catch (e) {} C.b3 = null; C.kitX = null; } }
 function paintSub(C, ix) { if (!C.sub || C.subIx === ix) return; C.subIx = ix; if (ix < 0) { C.sub.classList.remove("on"); return; } const l = C.T.lines[ix];
   C.sub.querySelector("b").textContent = speaker(l.who, C.beast); C.sub.querySelector("span").textContent = l.text; C.sub.classList.add("on"); }
 export function finishReunion(skipped) {
   const C = L.cine; if (!C || C.done) return; C.done = true; L.cine = null;
+  try { C.b3 && C.b3.dispose(); } catch (e) {} C.b3 = null;   // up173
   try { const D = d(); if (C.key) { D.removeEventListener("keydown", C.key, true); D.removeEventListener("keyup", C.key, true); } C.el && C.el.remove(); } catch (e) {}
   const s = SLg(); if (C.own && s && s.cine && s.cine.__d158) { s.cineActive = false; s.cine = null; } lockInput(false);
   const pr = profile(); if (pr && C.o.at != null && C.o.why !== "replay") { pr.d158 = pr.d158 && typeof pr.d158 === "object" ? pr.d158 : {}; pr.d158.cine = C.o.at; save(); }

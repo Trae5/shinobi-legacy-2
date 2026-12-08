@@ -283,9 +283,10 @@ export function reconcile() {
   }
   L.pend = null;   /* the server says nothing is pending: a stale local pend must not settle twice */
   if (L.settling && me.state !== "pending") { L.settling = false; L.expTx = null; }
-  if (me.vessel && p && p.beast) { p.beast = null; p.sync = 0; stats.stripped++; save(); toast("Your vessel is empty. Your partner gave everything at the end.", "warn"); }
+  const ok173 = !!(W.BEAST173 && W.BEAST173.okFor(me));   // up173: restored by the owner command on this device
+  if (me.vessel && p && p.beast && !ok173) { p.beast = null; p.sync = 0; stats.stripped++; save(); toast("Your vessel is empty. Your partner gave everything at the end.", "warn"); }
   const pr = profile();
-  if (me.vessel && pr && !(pr.s157 && pr.s157.designation)) { pr.s157 = { designation: me.designation, former: me.former && me.former.beast, at: me.former && me.former.at, v: S157_VERSION }; pr.titlesOwned = pr.titlesOwned || []; if (me.title && !pr.titlesOwned.includes(me.title)) pr.titlesOwned.push(me.title); save(); }
+  if (me.vessel && !ok173 && pr && !(pr.s157 && pr.s157.designation)) { pr.s157 = { designation: me.designation, former: me.former && me.former.beast, at: me.former && me.former.at, v: S157_VERSION }; pr.titlesOwned = pr.titlesOwned || []; if (me.title && !pr.titlesOwned.includes(me.title)) pr.titlesOwned.push(me.title); save(); }
   if (me.cine && me.former && L.localCine === me.cine.beast) { L.played[me.former.at] = 1; L.localCine = null; }   /* this sacrifice already played here */
   if (me.cine && !L.cine && !L.played[me.former && me.former.at]) startCine(me.cine.beast, { snap: me.cine.snap, why: "owed", name: pr && pr.name, at: me.former && me.former.at });
   if (me.restore && !L.ackBusy) applyRestore(me.restore).catch(err);
@@ -293,6 +294,7 @@ export function reconcile() {
 export async function applyRestore(R) {
   const p = pw(), pr = profile(); if (!p || !R || !S157_beastOk(R.beast)) return false; L.ackBusy = true;
   try {
+    try { if (W.BEAST173) W.BEAST173.restore(R.by === "owner" ? "owner" : "quest", pr, { server: 1 }); } catch (e) { err(e); }   // up173
     if (p.beast !== R.beast) { p.beast = R.beast; const s = R.snap || {}; p.sync = Math.max(0, Math.min(100, +s.sync || 0));
       p.trust = p.trust || {}; p.trust[R.beast] = Math.max(+p.trust[R.beast] || 0, +s.trust || 0); if (s.unsealed) { p.unsealed = p.unsealed || {}; p.unsealed[R.beast] = true; }
       if (pr && pr.s157) pr.s157.designation = ""; stats.restored++; save(); toast(`${(S157_BEASTS[R.beast] || {}).name || "Your partner"} is with you again`, "good"); }
@@ -391,6 +393,7 @@ function rnd(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 
 function hexA(h, a) { const n = parseInt(h.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; }
 
 export function drawBeast(g, beast, x, y, s, a, t, dis) {
+  if (L.fig3d) return;   // up173: the real beast model draws it
   const Lk = LOOK[beast] || LOOK.ninetails, B = S157_BEASTS[beast] || S157_BEASTS.ninetails, rig = B.rig, tails = B.tails;
   if (a <= 0.01) return; g.save(); g.globalAlpha = a; g.translate(x, y); g.scale(s, s);
   g.shadowColor = Lk.glow; g.shadowBlur = 30; g.fillStyle = Lk.fur; g.strokeStyle = Lk.fur;
@@ -422,6 +425,7 @@ export function drawBeast(g, beast, x, y, s, a, t, dis) {
 }
 // the player: a simple original silhouette (dark cloth, a glowing rim). pose: stand, faint, lie, rise, kneel, fist
 export function drawPlayer(g, x, y, s, pose, k, rim) {
+  if (L.fig3d) return;   // up173: the real player model draws it
   g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = "#15121a"; g.strokeStyle = "#15121a"; g.shadowColor = rim || "#ff8a3a"; g.shadowBlur = 14; g.lineCap = "round";
   const limb = (x1, y1, x2, y2, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
   if (pose === "lie") { g.beginPath(); g.ellipse(0, -10, 55, 12, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(-62, -12, 11, 0, Math.PI * 2); g.fill(); limb(-20, -6, -40, 6, 7); g.restore(); return; }
@@ -541,10 +545,13 @@ export function cineTick(dt) {
   while (C.ei < C.ev.length && C.ev[C.ei].t <= C.t) play(C.A, C.ev[C.ei++]);
   if (C.g && C.cv) { const D = d(), dpr = Math.min(2, W.devicePixelRatio || 1), cw = Math.round((C.cv.clientWidth || (W.innerWidth || 800)) * dpr), ch = Math.round((C.cv.clientHeight || (W.innerHeight || 450)) * dpr);
     if (C.cv.width !== cw || C.cv.height !== ch) { C.cv.width = cw; C.cv.height = ch; }
-    const r = drawFrame(C.g, cw, ch, C.beast, C.t, C.T); if (C.el) C.el.style.opacity = String(Math.max(0, Math.min(1, r.overlay)));
+    b3on173(C); const r = drawFrame(C.g, cw, ch, C.beast, C.t, C.T); b3up173(C, r, cw, ch); if (C.el) C.el.style.opacity = String(Math.max(0, Math.min(1, r.overlay)));
     paintSub(C, r.lineIx); }
   if (C.t >= C.T.total) finishCine(false);
 }
+/* up173: the real models (BEAST173.cine3d), 2D only when off / lite / failed */
+function b3on173(C) { if (C.b3 || C.b3no) return; C.b3no = 1; try { C.b3 = W.BEAST173 && W.BEAST173.cine3d ? W.BEAST173.cine3d(C.cv, C.beast, { glow: (LOOK[C.beast] || LOOK.ninetails).glow }) : null; } catch (e) { C.b3 = null; } L.fig3d = !!C.b3; }
+function b3up173(C, r, cw, ch) { if (!C.b3) return; let ok = false; try { ok = C.b3.update(W.BEAST173.farewellArgs(r, C.T, C.t, cw, ch)); } catch (e) { ok = false; } if (!ok) { try { C.b3.dispose(); } catch (e) {} C.b3 = null; L.fig3d = false; } }
 function paintSub(C, ix) {
   if (!C.sub) return; if (C.subIx === ix) return; C.subIx = ix;
   if (ix < 0) { C.sub.classList.remove("on"); return; }
@@ -553,6 +560,7 @@ function paintSub(C, ix) {
 }
 export function finishCine(skipped) {
   const C = L.cine; if (!C || C.done) return; C.done = true; L.cine = null;
+  try { C.b3 && C.b3.dispose(); } catch (e) {} C.b3 = null; L.fig3d = false;   // up173
   try { const D = d(); if (C.key) { D.removeEventListener("keydown", C.key, true); D.removeEventListener("keyup", C.key, true); } C.el && C.el.remove(); } catch (e) {}
   try { C.A && C.A.close(); } catch (e) {}
   const s = SLg(); if (C.ownCine && s && s.cine && s.cine.__s157) { s.cineActive = false; s.cine = null; }

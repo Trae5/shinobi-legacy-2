@@ -1,6 +1,14 @@
 {
-  "version": "v1.173.36",
+  "version": "v1.173.37",
   "entries": [
+    {
+      "v": "v1.173.37",
+      "date": "Dec 8, 2026",
+      "items": [
+        "Fixed: a sacrificed Tailed Beast could come back on its own (cloud saves, form re-grants, trials). Now only finishing Project: Second Dawn brings it back.",
+        "Improved: the beast farewell and reunion scenes now use your real character and the real beast model (2D fallback on Low quality / Low-End Boost)."
+      ]
+    },
     {
       "v": "v1.173.36",
       "date": "Dec 8, 2026",

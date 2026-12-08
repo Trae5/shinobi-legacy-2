@@ -49,7 +49,7 @@ export function chakraOf(p) {
   try { const U = S.ux, pl = SL() && SL().game && SL().game.player; if (U && U.sizeOf && pl) size = U.sizeOf(pl.maxChakra); } catch (e) {}
   return { c1, c2, size: size > 0 && isFinite(size) ? size : 1 };
 }
-export function beastOf(p) { const b = p && p.powers && p.powers.beast; return b && BEASTS[b] ? b : null; }
+export function beastOf(p) { const b = p && p.powers && p.powers.beast; if (b && globalThis.BEAST173 && globalThis.BEAST173.isLost(p)) return null; /* up173: a former vessel */ return b && BEASTS[b] ? b : null; }
 function beastCol(b) { try { const st = S.bx && S.bx.STYLE && S.bx.STYLE[b]; if (st && st.pal) return st.pal[0]; } catch (e) {} return 0xff6a10; }
 
 /* ---------------------------------------------------------------- meditation pose (anim.js-compatible: written after the animator) */
