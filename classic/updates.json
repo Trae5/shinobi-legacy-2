@@ -1,6 +1,14 @@
 {
-  "version": "v1.173.31",
+  "version": "v1.173.32",
   "entries": [
+    {
+      "v": "v1.173.32",
+      "date": "Dec 7, 2026",
+      "items": [
+        "Improved: Shadow clones far away now use a lighter model, so big clone fights run smoother.",
+        "Fixed: Memory slowly building up the longer you played. The game now cleans up old scenes, which helps weaker computers and cloud browsers."
+      ]
+    },
     {
       "v": "v1.173.31",
       "date": "Dec 7, 2026",

@@ -177,7 +177,24 @@ function harvest(g){
 function ctx(){ try{ return W.__SL2cctx ? W.__SL2cctx() : null; }catch(e){ return null; } }
 let _ctxC = null, _ctxT = 0;
 function ctxC(){ const t = now(); if(!_ctxC || t - _ctxT > 2000){ _ctxC = ctx(); _ctxT = t; } return _ctxC; }
-function ctxT(){ const c = ctxC(); return c && c.T3 || null; }
+function ctxT(){ const c = ctxC(); return t3x165(c && c.T3 || null); }
+/* up165: the game's T3 kit lacks Matrix4/Matrix3/BufferGeometry/BufferAttribute, so bakeAvatar always threw and the
+   far-tier clone batch never built. Fill only what is missing, into a private view (the shared kit is untouched).
+   Kill switch: localStorage.slClone165 = "0" or window.__slClone165 = false. */
+let _t3xSrc = null, _t3xOut = null;
+function t3x165(t){
+  try{
+    if(!t) return t;
+    if(W.__slClone165 === false) return t;
+    try{ if(W.localStorage && W.localStorage.getItem("slClone165") === "0") return t; }catch(e){}
+    if(t === _t3xSrc && _t3xOut) return _t3xOut;
+    const X = W.__SLT3x165; if(!X) return t;
+    const add = {}; let n = 0;
+    for(const k of ["Matrix4", "Matrix3", "BufferGeometry", "BufferAttribute"]) if(!t[k] && typeof X[k] === "function"){ add[k] = X[k]; n++; }
+    _t3xSrc = t; _t3xOut = n ? Object.assign(Object.create(t), add) : t;
+    return _t3xOut;
+  }catch(e){ return t; }
+}
 function groundY(x, z, fallback){
   if(W.__SL2groundFn){ try{ const v = W.__SL2groundFn(x,z); if(isFinite(v)) return v; }catch(e){} }
   return fallback;
