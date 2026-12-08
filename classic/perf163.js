@@ -25,6 +25,7 @@
   const hidden = () => !!(doc && (doc.hidden || doc.visibilityState === "hidden"));
   const set = () => (SL() && SL().settings) || {};
   const liteAllowed = () => set().p163Lite !== false;
+  const F173 = (function () { try { return W.__slFreeze173 !== false && !(W.localStorage && W.localStorage.getItem("slFreeze173") === "0"); } catch (e) { return true; } })(); F.f173 = F173; F.autoN173 = 0; F.re173 = -1e9; // up173f: one automatic Lite toggle per session
 
   // ---------------------------------------------------------------- toast (game bus first, own box as fallback)
   function toast(text, kind) {
@@ -75,13 +76,13 @@
     W.__slLite163 = on ? 1 : 0;
     W.__slRainN163 = on ? 450 : 0;
   }
-  function liteOn(why) {
-    if (F.lite || !liteAllowed()) return; F.lite = 1; F.liteWhy = why; apply();
+  function liteOn(why, man) {
+    if (F.lite || !liteAllowed()) return; if (F173 && !man) { if (F.autoN173 >= 1) return; F.autoN173++; } F.lite = 1; F.liteWhy = why; apply();
     let shown = false; try { shown = W.localStorage && W.localStorage.getItem("sl163LiteToast") === "1"; } catch (e) {}
     if (!shown) { toast("Low-End Boost is on: lighter rain and effects to keep the game smooth. You can turn it off in Settings > Video.", "good"); try { W.localStorage && W.localStorage.setItem("sl163LiteToast", "1"); } catch (e) {} }
   }
   function liteOff() { if (!F.lite) return; F.lite = 0; F.liteWhy = ""; apply(); }
-  F.liteOn = liteOn; F.liteOff = liteOff;
+  F.liteOn = (w) => liteOn(w, 1); F.liteOff = liteOff;
   function lite(t) {
     if (t < liteNext) return; liteNext = t + 500;
     if (!liteAllowed()) { if (F.lite) liteOff(); return; }
@@ -91,7 +92,7 @@
       if (lowTier) return liteOn("lowest auto tier");
       if (playing && fps && fps < 22) { slowSince = slowSince || t; if (t - slowSince > 6000) liteOn("fps " + Math.round(fps)); } else slowSince = 0;
     } else {
-      if (!lowTier && fps > 40) { fastSince = fastSince || t; if (t - fastSince > 20000) { fastSince = 0; liteOff(); } } else fastSince = 0;
+      if (F173) fastSince = 0; else if (!lowTier && fps > 40) { fastSince = fastSince || t; if (t - fastSince > 20000) { fastSince = 0; liteOff(); } } else fastSince = 0;
     }
   }
   // Settings > Video row (beside perf127's Graphics rows)
@@ -118,7 +119,7 @@
     }, false);
     cv.addEventListener("webglcontextrestored", () => {
       clearTimeout(restoreT); F.restored++;
-      try { const s = SL(), g = s && s.game, sc = g && g.scene; sc && sc.traverse && sc.traverse((o) => { const m = o.material; if (!m) return; for (const x of [].concat(m)) if (x) x.needsUpdate = true; }); } catch (er) {}
+      try { if (F173 && now() - F.re173 < 30000) throw 0; F.re173 = now(); const s = SL(), g = s && s.game, sc = g && g.scene; sc && sc.traverse && sc.traverse((o) => { const m = o.material; if (!m) return; for (const x of [].concat(m)) if (x) x.needsUpdate = true; }); } catch (er) {}
       try { console.warn("[up163] WebGL context restored"); } catch (er) {}
       lastTick = now(); try { typeof W.__slLoopKick163 === "function" && W.__slLoopKick163(); } catch (er) {}
       toast("Graphics recovered.", "good");

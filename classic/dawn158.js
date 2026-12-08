@@ -353,6 +353,11 @@ export const L = { ui: null, cine: null, enc: null, inPrev: null, lock: 0, track
 function err(e) { stats.errors++; try { stats.lastErr = String(e && e.message || e).slice(0, 200); } catch (x) {} }
 function ls(k) { try { return W.localStorage ? W.localStorage.getItem(k) : null; } catch (e) { return null; } }
 export function killed() { if (W.__slDawn158 === false) return true; const v = ls("slDawn158"); return v === "0" || v === "off"; }
+const F173 = (function () { try { return W.__slFreeze173 !== false && !(W.localStorage && W.localStorage.getItem("slFreeze173") === "0"); } catch (e) { return true; } })(); // up173f freeze fix
+const Z173 = { f: F173, idle: 0, busy: 0, probes: 0 }; stats.f173 = Z173; let kc173 = null, kcT173 = 0, pinsHit173 = false; const PS173 = new WeakSet();
+function killedC() { if (!F173) return killed(); if (W.__slDawn158 === false) return true; const t = Date.now(); if (kc173 === null || t - kcT173 > 1000 || t < kcT173) { kcT173 = t; kc173 = killed(); } return kc173; }
+function pinsHas173(f) { // our wrapper is somewhere under f? (wrappers above that don't keep the hg chain hide it)
+  if (PS173.has(f)) return true; Z173.probes++; pinsHit173 = false; try { f(); } catch (e) {} if (pinsHit173) { PS173.add(f); return true; } return false; }
 export function active() { return !killed() && S.ok && (S.live || S.owner); }
 const SLg = () => W.SL || null;
 const game = () => { const s = SLg(); return (s && s.game) || W.__SL2game || null; };
@@ -671,7 +676,7 @@ function npcStep() {
 }
 function spawnGuard(o) { const t = T3(), sc = scene(), w = S.me && D158_where(S.me.seed, o); if (!t || !sc || !w) return; try { const m = new t.Mesh(new t.IcosahedronGeometry(1.6, 1), new t.MeshBasicMaterial({ color: 0xff6a3a, wireframe: true })); m.position.set(w.x + 4, ground(w.x + 4, w.z) + 2.2, w.z); sc.add(m); L.guard = m; } catch (e) { err(e); } }
 function unspawnGuard() { if (L.guard) { dispose(L.guard); L.guard = null; } }
-function auraOn() { const pr = profile(); return !killed() && !!(pr && pr.d158 && pr.d158.reward && pr.d158.aura); }
+function auraOn() { const pr = profile(); return !killedC() && !!(pr && pr.d158 && pr.d158.reward && pr.d158.aura); }
 function auraStep(t) {
   const want = auraOn(), p = player(); if (!want || !p || !p.pos) { if (L.aura) { dispose(L.aura); L.aura = null; } return; }
   const T = T3(), sc = scene(); if (!T || !sc) return;
@@ -685,8 +690,8 @@ export async function setAura(on) { const r = await send("aura", { on: !!on }); 
 export function pinList() { if (!active()) return []; const me = S.me, o = curObj(me), w = me && o && guideAt(me, o); if (!w) return [];
   return [{ id: "d158_goal", name: (OBJ[o.id] || {}).t || "Second Dawn", icon: "🌅", cat: "story", at: [w.x, w.z], r: 3, sub: "Second Dawn: " + D158_Q[D158_qOf(o.id)].name }]; }
 export function wrapPins() {
-  const f = W.__SL2pins; if (f && f.__d158) return true; const on = hg158on("slPinsGuard"); if (on && (hg158has(f, "d158") || hg158cap(f, "__slPinDepth", "pins"))) return true;
-  const w = function () { let a = []; try { a = f ? f.apply(this, arguments) || [] : []; } catch (e) {} try { a = a.concat(pinList()); } catch (e) {} if (on) try { a = hg158dd(a); } catch (e) {} return a; };
+  const f = W.__SL2pins; if (f && f.__d158) return true; if (F173 && typeof f === "function" && pinsHas173(f)) return true; const on = hg158on("slPinsGuard"); if (on && (hg158has(f, "d158") || hg158cap(f, "__slPinDepth", "pins"))) return true;
+  const w = function () { pinsHit173 = true; let a = []; try { a = f ? f.apply(this, arguments) || [] : []; } catch (e) {} try { a = a.concat(pinList()); } catch (e) {} if (on) try { a = hg158dd(a); } catch (e) {} return a; };
   if (on) hg158mark(w, f, "__slPinDepth", "d158"); else if (f) for (const k of Object.keys(f)) if (k.startsWith("__")) w[k] = f[k]; w.__d158 = 1; W.__SL2pins = w; stats.wraps.pins = (stats.wraps.pins | 0) + 1; return true;
 }
 const WP = "d158_";
@@ -745,14 +750,15 @@ let lastT = 0, slowT = 0, keyOn = false;
 function keys() { if (!keyOn && d()) { keyOn = true; d().addEventListener("keydown", onKey, true); } }
 export function tick(t) {
   t = t || now(); const dt = lastT ? (t - lastT) / 1000 : 0; lastT = t;
-  if (killed()) { if (L.cine) finishReunion(true); if (L.enc) endEnc("retreat"); if (L.ui) closeUi(); hudStep(); auraStep(t); npcStep(); return; }
+  if (killedC()) { if (L.cine) finishReunion(true); if (L.enc) endEnc("retreat"); if (L.ui) closeUi(); hudStep(); auraStep(t); npcStep(); return; }
   if (t >= S.nextFetch) { S.nextFetch = t + (S.me && S.me.eligible ? 30000 : 90000); refresh().catch(err); }
   keys();
   if (L.cine) cineTick(dt); if (L.enc) encTick(t); padStep();
   if (t - slowT > 250) { slowT = t; wrapPins(); hudStep(); npcStep(); }
   auraStep(t);
 }
-function loop() { try { tick(); } catch (e) { err(e); } W.requestAnimationFrame ? W.requestAnimationFrame(loop) : setTimeout(loop, 50); }
+function idle173() { return !L.cine && !L.enc && !L.ui && !L.aura && !L.near && !L.padA && !L.padB && L.inPrev === null; }
+function loop() { try { tick(); } catch (e) { err(e); } if (F173 && idle173()) { Z173.idle++; setTimeout(loop, 250); return; } Z173.busy++; W.requestAnimationFrame ? W.requestAnimationFrame(loop) : setTimeout(loop, 50); }
 export const API = { VERSION: VER, CORE: { D158_VERSION, D158_TITLE, D158_ACH, D158_EMBLEM, D158_AURA, D158_SITES, D158_Q, D158_answer, D158_where, D158_next, D158_bond, D158_echoes }, S, L, stats, NPC, OBJ, BEAST,
   active, killed, refresh, replay, openPanel, track, act, curObj, rtimeline, rdraw, reunionLines, state: () => (S.me ? JSON.parse(JSON.stringify(S.me)) : null) };
 export function boot() { if (W.__d158Booted) return; W.__d158Booted = true; W.SLDawn158 = API; addAch(); loop(); }

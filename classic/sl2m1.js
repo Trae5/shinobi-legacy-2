@@ -169,6 +169,8 @@
 
   /* ---------------- helpers */
   var dead3d = 0, errs = 0, errs3 = 0;
+  var F173 = (function () { try { return W.__slFreeze173 !== false && !(W.localStorage && W.localStorage.getItem("slFreeze173") === "0"); } catch (e) { return true; } })(); // up173f freeze fix
+  var Z = { f: F173, builds: 0, buildFail: 0, keeps: 0, tex: 0, cctx: 0, skipNoise: 0, wraps: { world: 0, npc: 0, inter: 0 }, nextBuild: 0 }, B173 = null, TEX173 = {}, ctxT173 = 0, ctxG173 = null;
   function err(e) { errs++; try { API.state && (API.state.lastErr = String(e && e.message || e).slice(0, 200)); } catch (x) {} }
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function SLx() { return W.SL || null; }
@@ -179,7 +181,7 @@
   function T3() { var c = cctx(); return (c && c.T3) || null; }
   function synth() { return W.__slSynth || null; }
   function tone(a, b, c, d, e, f) { try { var s = synth(); s && s.tone(a, b, c, d, e, f || 0); } catch (x) {} }
-  function noise(a, b, c, d, e, f, g) { try { var s = synth(); s && s.noise(a, b, c, d, e, f, g || 0); } catch (x) {} }
+  function noise(a, b, c, d, e, f, g) { if (F173 && S && S.tier !== "full") { Z.skipNoise++; return; } try { var s = synth(); s && s.noise(a, b, c, d, e, f, g || 0); } catch (x) {} }
   function tier() {
     var f = lsg("slSL2m1Tier"); if (f === "low" || f === "full") return f;
     if (W.__slLite163) return "low"; var g = game(), q = g && g.quality; if (q === "low" || q === "medium") return "low"; return "full"; // "high" and "auto" get the full show
@@ -337,7 +339,8 @@
   var X = null; // { T, g, sky, scene, moon, moonCol, rift, beacons[], embers, smoke, tmp... }
   var C = {}; // reusable colours
   function colors(T) { if (C.ok) return; C.violet = new T.Color(0x2a1640); C.flash = new T.Color(0xb8a8ff); C.gold = new T.Color(0x6a5018); C.dark = new T.Color(0x07030a); C.red = new T.Color(0xff3a2a); C.ok = 1; }
-  function canvasTex(T, w, h, draw) { var cv = D.createElement("canvas"); cv.width = w; cv.height = h; var x = cv.getContext && cv.getContext("2d"); if (x) draw(x, w, h); return new T.CanvasTexture(cv); }
+  function canvasTex(T, w, h, draw) { if (F173) { var ck = w + "x" + h; if (TEX173[ck]) return TEX173[ck]; Z.tex++; return (TEX173[ck] = canvasTex0(T, w, h, draw)); } return canvasTex0(T, w, h, draw); }
+  function canvasTex0(T, w, h, draw) { var cv = D.createElement("canvas"); cv.width = w; cv.height = h; var x = cv.getContext && cv.getContext("2d"); if (x) draw(x, w, h); return new T.CanvasTexture(cv); }
   function points(T, n, col, size, add) {
     var geo = new T.PlaneGeometry(1, 1, n - 1, 0), pos = geo.attributes.position, A = pos.array;
     for (var i = 0; i < A.length; i++) A[i] = 0;
@@ -356,7 +359,7 @@
   }
   function build3d(g) {
     var T = T3(); if (!T || !g || !g.scene || dead3d) return null; colors(T);
-    var x = { T: T, g: g, world: g.world, scene: g.scene, made: [] };
+    var x = { T: T, g: g, world: g.world, scene: g.scene, made: [] }; B173 = x;
     x.moon = findMoon(g.scene); x.sky = x.moon && x.moon.parent || null; x.ownSky = !x.sky;
     if (!x.sky) { x.sky = new T.Group(); g.scene.add(x.sky); x.made.push(x.sky); }
     x.root = new T.Group(); x.sky.add(x.root); x.made.push(x.root);
@@ -393,6 +396,20 @@
     x.v3 = new T.Vector3();
     return x;
   }
+  function attached173(o, sc) { for (var i = 0; o && i < 24; i++, o = o.parent) if (o === sc) return true; return false; }
+  function keep3d(x, g) { // same game and scene, our objects still in it: only the world object changed, keep the layer
+    if (!x || x.g !== g || !g.scene || x.scene !== g.scene || !attached173(x.root, g.scene)) return false;
+    for (var i = 0; i < x.beacons.length; i++) if (x.beacons[i].pil.parent !== g.scene) return false; Z.keeps++; return true;
+  }
+  function build3dSafe(g) {
+    B173 = null; var x = null;
+    try { x = build3d(g); } catch (e) {
+      err(e); Z.buildFail++; var b = B173; B173 = null;
+      try { if (b) for (var i = 0; i < b.made.length; i++) { var o = b.made[i]; o && o.parent && o.parent.remove(o); } } catch (er) {}
+      if (Z.buildFail >= 3) dead3d = 1; Z.nextBuild = Date.now() + 10000; return null;
+    }
+    B173 = null; if (x) { Z.builds++; Z.nextBuild = Date.now() + 10000; } return x;
+  }
   function dispose3d() {
     if (!X) return;
     try {
@@ -420,20 +437,22 @@
 
   /* ---------------- per-frame (called right after the game's own world.update) */
   var S = { ph: "none", p: 0, t: 0, fl: 0, flNext: 6, eerieNext: 20, tier: "full", prevNow: 0 };
-  API.state = S;
+  API.state = S; API.z173 = Z;
   function frame(dt) {
     var x = X; if (!x) return; var g = x.g, T = x.T, sc = g.scene, ph = S.ph, full = S.tier === "full";
     S.t += dt;
     if (x.ownSky) { var pp = player(); pp && pp.pos && x.sky.position.set(pp.pos.x, pp.pos.y, pp.pos.z); }
     var bg = sc.background && sc.background.isColor ? sc.background : null, fog = sc.fog;
     if (ph === "warning") {
-      var k = 0.22 + 0.1 * Math.sin(S.t * 1.3) + 0.12 * S.p;
-      if (full && Math.sin(S.t * 7.1) * Math.sin(S.t * 2.3) > 0.93) k += 0.15; // flicker
+      var k, q173 = !F173 || (S.fn173 = ((S.fn173 | 0) + 1) & 3) === 0 || S.k173 == null;
+      if (q173) { k = 0.22 + 0.1 * Math.sin(S.t * 1.3) + 0.12 * S.p;
+      if (full && Math.sin(S.t * 7.1) * Math.sin(S.t * 2.3) > 0.93) k += 0.15; S.k173 = k; } else k = S.k173; // flicker
       bg && bg.lerp(C.violet, k); fog && fog.color.lerp(C.violet, k * 0.8);
       S.flNext -= dt; if (S.flNext <= 0) { S.fl = 0.18; S.flNext = (full ? 9 : 16) + (hash("f" + (S.t | 0)) % 11); noise(1.6, 220, 50, 0.7, 0.1, "lowpass", 1.2); }
       if (S.fl > 0) { S.fl -= dt; bg && bg.lerp(C.flash, 0.55); fog && fog.color.lerp(C.flash, 0.3); }
+      if (F173 && !full) x.rift.visible = false; else if (q173 || S.fl > 0 || !x.rift.visible) {
       x.rift.visible = true; x.rift.material.opacity = 0.55 + 0.25 * Math.sin(S.t * 2.1) + (S.fl > 0 ? 0.3 : 0);
-      var sp = 0.35 + 0.65 * S.p; x.rift.scale.set(0.6 + 0.6 * sp, sp, 1);
+      var sp = 0.35 + 0.65 * S.p; x.rift.scale.set(0.6 + 0.6 * sp, sp, 1); }
     } else x.rift.visible = false;
     if (ph === "unite") {
       bg && bg.lerp(C.gold, 0.1); fog && fog.color.lerp(C.gold, 0.06);
@@ -482,7 +501,7 @@
   }
   var lastF = 0;
   function wrapWorld(g) {
-    var w = g.world; if (!w || typeof w.update !== "function" || w.update.__sl2) return;
+    var w = g.world; if (!w || typeof w.update !== "function" || w.update.__sl2) return; if (F173) { if (w.__sl2w173) return; w.__sl2w173 = 1; } Z.wraps.world++;
     var orig = w.update, f = function () {
       var r = orig.apply(this, arguments);
       try { var t = W.performance ? W.performance.now() : Date.now(), dt = lastF ? Math.min(0.1, (t - lastF) / 1000) : 0.016; lastF = t; trackPlayer(dt); frame(dt); }
@@ -523,11 +542,11 @@
     for (var i = 0; i < g.npcs.length; i++) { var n = g.npcs[i]; if (n && n.__slGone) { n.__slGone = 0; try { n.model && n.model.root && (n.model.root.visible = true); } catch (e) {} } }
   }
   function wrapNpcLife() {
-    var f = W.__SLnpcLife; if (typeof f !== "function" || f.__sl2) return;
+    var f = W.__SLnpcLife; if (typeof f !== "function" || f.__sl2) return; if (F173) { if (W.__sl2npc173) return; W.__sl2npc173 = 1; } Z.wraps.npc++;
     var w = function (g, dt, Re) { var r = f(g, dt, Re); try { hideGone(g); } catch (e) {} return r; }; w.__sl2 = 1; W.__SLnpcLife = w;
   }
   function wrapInteract(g) {
-    if (!g || typeof g.interactTarget !== "function" || g.interactTarget.__sl2) return;
+    if (!g || typeof g.interactTarget !== "function" || g.interactTarget.__sl2) return; if (F173) { if (g.__sl2i173) return; g.__sl2i173 = 1; } Z.wraps.inter++;
     var o = g.interactTarget, f = function () { var r = o.apply(this, arguments); try { if (r && r.npc && r.npc.def && gone[r.npc.def.id] && vanishOn()) return null; } catch (e) {} return r; };
     f.__sl2 = 1; g.interactTarget = f;
   }
@@ -662,14 +681,15 @@
     if (ph === "begun" && !begunFired) { if (from === "lastnight" && build.on) handOff(); else { build.done = true; fireBegin(true); if (!lsg("sl2m1_begunSeen") && ui()) { lss("sl2m1_begunSeen", String(now())); el.begun.classList.add("on"); setTimeout(function () { el.begun.classList.remove("on"); }, 6000); } } }
   }
   function tick() {
-    var t = now(), ph = phaseAt(t), g = game(); CTX = cctxFresh();
+    var t = now(), ph = phaseAt(t), g = game();
+    if (!F173 || !CTX || g !== ctxG173 || Date.now() - ctxT173 > 5000) { ctxT173 = Date.now(); ctxG173 = g; CTX = cctxFresh(); Z.cctx++; }
     if (ph !== curPh) { var from = curPh; curPh = ph; try { enter(ph, from); } catch (e) { err(e); } }
     if (ph === "begun" || ph === "none") return;
     S.p = prog(ph, t); S.tier = tier();
     try {
       if (g) {
-        if (X && (X.g !== g || X.world !== g.world || !X.scene || X.scene !== g.scene)) dispose3d();
-        if (!X && !dead3d) X = build3d(g); wrapWorld(g); wrapInteract(g);
+        if (X && (X.g !== g || X.world !== g.world || !X.scene || X.scene !== g.scene)) { if (F173 && keep3d(X, g)) X.world = g.world; else dispose3d(); }
+        if (!X && !dead3d) { if (!F173) X = build3d(g); else if (Date.now() >= Z.nextBuild) X = build3dSafe(g); } wrapWorld(g); wrapInteract(g);
       }
       wrapNpcLife();
     } catch (e) { err(e); }

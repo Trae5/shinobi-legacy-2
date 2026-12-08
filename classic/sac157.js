@@ -102,6 +102,10 @@ export const L = { pend: null, settling: false, settleAt: 0, seenOwed: null, cin
 function err(e) { stats.errors++; try { stats.lastErr = String(e && e.message || e).slice(0, 200); } catch (x) {} }
 function ls(k) { try { return W.localStorage ? W.localStorage.getItem(k) : null; } catch (e) { return null; } }
 export function killed() { if (W.__slSac157 === false) return true; const v = ls("slSac157"); return v === "0" || v === "off"; }
+const F173 = (function () { try { return W.__slFreeze173 !== false && !(W.localStorage && W.localStorage.getItem("slFreeze173") === "0"); } catch (e) { return true; } })(); // up173f freeze fix
+const Z173 = { f: F173, idle: 0, busy: 0 }; stats.f173 = Z173; let kc173 = null, kcT173 = 0, wg173 = null, wgT173 = 0; const HK173 = new WeakMap();
+function killedC() { if (!F173) return killed(); if (W.__slSac157 === false) return true; const t = Date.now(); if (kc173 === null || t - kcT173 > 1000 || t < kcT173) { kcT173 = t; kc173 = killed(); } return kc173; }
+function wgOn173() { const t = Date.now(); if (wg173 === null || t - wgT173 > 1000 || t < wgT173) { wgT173 = t; wg173 = hg157on("slWrapGuard"); } return wg173; }
 export function active() { return !killed() && S.ok && (S.live || S.owner); } // new sacrifices: flag on, or the owner previewing
 export function known() { return !killed() && S.ok && !!S.me; }              // an existing record is enforced whatever the flag says
 const SLg = () => W.SL || null;
@@ -212,10 +216,11 @@ export async function commit(P) {
 
 /* ---------------- 2: the Powers hooks (hg157 guard) */
 function wrapOne(P, k, mk) {
-  const orig = P[k]; if (typeof orig !== "function") return false; const on = hg157on("slWrapGuard");
+  const orig = P[k]; if (typeof orig !== "function") return false; const on = F173 ? wgOn173() : hg157on("slWrapGuard");
   if (orig.__s157 || (on && (hg157has(orig, "s157") || hg157cap(orig, "__slDepth", k)))) return true;
+  if (F173) { const hk = HK173.get(P); if (hk && hk[k] === orig) return true; if (hk && hk[k] && hg157has(orig, "s157")) return true; }
   const w = mk(orig); if (on) hg157mark(w, orig, "__slDepth", "s157"); w.__s157 = 1;
-  try { P[k] = w; stats.wraps[k] = (stats.wraps[k] | 0) + 1; return true; } catch (e) { return false; }
+  try { P[k] = w; stats.wraps[k] = (stats.wraps[k] | 0) + 1; if (F173) { const hk = HK173.get(P) || {}; hk[k] = w; HK173.set(P, hk); } return true; } catch (e) { return false; }
 }
 export function hookPowers(P) {
   P = P || powers(); if (!P) return false;
@@ -563,19 +568,20 @@ export function replay(beast) { if (L.cine) return false; return startCine(beast
 let hookT = 0, lastT = 0, retryT = 0;
 export function tick(t) {
   t = t || now(); const dt = lastT ? (t - lastT) / 1000 : 0; lastT = t;
-  if (killed()) { if (L.ask) closeAsk(false); if (L.cine) finishCine(true); }
+  if (killedC()) { if (L.ask) closeAsk(false); if (L.cine) finishCine(true); }
   if (t >= S.nextFetch) { S.nextFetch = t + (pending() || L.cine ? 15000 : S.live ? 90000 : 60000); refresh().catch(err); }
-  if (t - hookT > 3000) { hookT = t; if (!killed()) hookPowers(); }
+  if (t - hookT > 3000) { hookT = t; if (!killedC()) hookPowers(); }
   if (L.ask && L.ask.tick) L.ask.tick();
   if (L.cine) cineTick(dt); else if (L.inPrev !== null && t >= L.lock && !L.ask) lockInput(false);
-  if (!killed()) {
+  if (!killedC()) {
     const P = powers();
     if (pending() && P && P.form !== S157_FORM && !L.settling && !L.cine && L.allow === 0 && L.pend && t - (L.pend.t0 || 0) > 500) settle("lost");   // left Baryon some other way
     if (L.settling && t - retryT > 5000 && t - L.settleAt > 4000) { retryT = t; sendExpire().catch(err); }
     if (L.seenOwed && !L.seenOwed.busy && t - retryT > 5000) { retryT = t; sendSeen().catch(err); }
   }
 }
-function loop() { try { tick(); } catch (e) { err(e); } W.requestAnimationFrame ? W.requestAnimationFrame(loop) : setTimeout(loop, 50); }
+function idle173() { return !L.ask && !L.cine && L.inPrev === null && !L.settling && !L.seenOwed && !pending(); }
+function loop() { try { tick(); } catch (e) { err(e); } if (F173 && idle173()) { Z173.idle++; setTimeout(loop, 250); return; } Z173.busy++; W.requestAnimationFrame ? W.requestAnimationFrame(loop) : setTimeout(loop, 50); }
 function css() { /* the stylesheet ships as sac157.css (linked by index.html) */ }
 export const API = { VERSION: VER, CORE: { S157_VERSION, S157_BEASTS, S157_CONFIRM, S157_MAX_MS, S157_DESIGNATION, S157_TITLE, S157_DAWN, S157_view, S157_fix, S157_snap }, S, L, stats,
   active, killed, known, pending, refresh, replay, timeline, LINES, LOOK, drawFrame, state: () => (S.me ? JSON.parse(JSON.stringify(S.me)) : null) };

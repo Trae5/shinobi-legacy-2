@@ -1,6 +1,14 @@
 {
-  "version": "v1.173.35",
+  "version": "v1.173.36",
   "entries": [
+    {
+      "v": "v1.173.36",
+      "date": "Dec 8, 2026",
+      "items": [
+        "Fixed: the game could freeze after a few minutes on slower devices and cloud browsers during the countdown.",
+        "Improved: the countdown sky, fog and rift effects are much lighter, and skip the heavy extras on Low quality / Low-End Boost."
+      ]
+    },
     {
       "v": "v1.173.35",
       "date": "Dec 8, 2026",
