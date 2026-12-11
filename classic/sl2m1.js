@@ -9,7 +9,7 @@
      Sun Dec 13 00:00 CST       "THE LAST NIGHT"      the sky darkens through the day, a red moon with a blue glow, drifting
                                                       embers and ash, a low drone over the music, Final Orders board,
                                                       letterboxed global announcements.
-     Fri Dec 11 10:15 CST       hand-off              60 s build-up (dim, rumble, final 10 count, flash), then the hand-off:
+     Fri Dec 18 10:15 CST       hand-off              60 s build-up (dim, rumble, final 10 count, flash), then the hand-off:
                                                       window "sl:lastShinobi" CustomEvent + SL2m1.onBegin(cb) callbacks.
    Trixy, THE GOD OF SHINOBI, appears once per countdown day per player (localStorage sl2m1_trixy_<day>), only when the
    player is idle in a village / safe area with no menu, dialog or fight; skippable, never takes input away.
@@ -34,8 +34,8 @@
   function trixyOff() { return lsg("slTrixy168m1") === "0" || W.__slTrixy168m1 === false; }
 
   var T = {
-    FRI: Date.UTC(2026, 11, 7, 6, 0, 0), SAT: Date.UTC(2026, 11, 9, 6, 0, 0), SUN: Date.UTC(2026, 11, 10, 6, 0, 0),
-    MON: Date.UTC(2026, 11, 11, 6, 0, 0), END: Date.UTC(2026, 11, 11, 16, 15, 0) /* up171: Warning now, Wed unite, Thu last night, Fri 10:15 CST */
+    FRI: Date.UTC(2026, 11, 7, 6, 0, 0), SAT: Date.UTC(2026, 11, 16, 6, 0, 0), SUN: Date.UTC(2026, 11, 17, 6, 0, 0),
+    MON: Date.UTC(2026, 11, 18, 6, 0, 0), END: Date.UTC(2026, 11, 18, 16, 15, 0) /* up178: moved one week, Fri Dec 18 10:15 CST */ /* up171: Warning now, Wed unite, Thu last night, Fri 10:15 CST */
   };
   var LOAD = Date.now(), ovr = null;
   (function () { var s = lsg("slSL2m1Time"); if (s) { var t = Date.parse(s); if (isFinite(t)) ovr = t; } })();
@@ -186,7 +186,7 @@
     var f = lsg("slSL2m1Tier"); if (f === "low" || f === "full") return f;
     if (W.__slLite163) return "low"; var g = game(), q = g && g.quality; if (q === "low" || q === "medium") return "low"; return "full"; // "high" and "auto" get the full show
   }
-  function dayKey(ph) { return ph; } // one countdown day per phase
+  function dayKey(ph) { return ph + "_r2"; } // one countdown day per phase
   function camShake(a) { try { if (tier() !== "full") return; var g = game(); g && typeof g.shake === "function" && g.shake(a); } catch (e) {} }
 
   /* ---------------- DOM layer */

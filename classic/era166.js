@@ -1,5 +1,5 @@
 /* era166.js (up166) - Shinobi Legacy: Remastered, "THE END OF AN ERA" global countdown to the final live event
-   THE LAST SHINOBI, Friday Dec 11 2026 10:15 AM Central (16:15 UTC). Every player sees the same clock: time comes
+   THE LAST SHINOBI, Friday Dec 18 2026 10:15 AM Central (16:15 UTC). Every player sees the same clock: time comes
    from SLEco.now() (server-synced) when available, else the device clock.
    - Small banner at the top centre, pointer-events only on its tiny collapse button. Updates once a second,
      paused while the tab is hidden. No canvas, no three.js work, no per-tick allocations beyond one text write.
@@ -14,7 +14,7 @@
   var W = window, VERSION = "up166";
   try { if (W.localStorage && W.localStorage.getItem("slEra166") === "0") return; } catch (e) {}
   if (W.SLEra166 && W.SLEra166.VERSION) return; // hook guard: never run twice
-  var TARGET = Date.UTC(2026, 11, 11, 16, 15, 0); // Fri Dec 11 2026 10:15 AM CST (up171)
+  var TARGET = Date.UTC(2026, 11, 18, 16, 15, 0); // Fri Dec 18 2026 10:15 AM CST (up178)
   var el = null, tEl = null, sEl = null, pEl = null, pTx = null, pBtn = null, pFn = null, pLast = "\u0000", iv = 0, min = false, lastTxt = "", mode = "";
   function now() { try { var q = W.SL2m1; if (q && q.VERSION && typeof q.now === "function") { var v = +q.now(); if (v > 0) return v; } } catch (x) {}
     try { var e = W.SLEco; if (e && e.VERSION && typeof e.now === "function") { var n = +e.now(); if (n > 0) return n; } } catch (x) {} return Date.now(); }
@@ -36,7 +36,7 @@
     el = document.createElement("div"); el.id = "era166"; el.setAttribute("aria-live", "off");
     var h = document.createElement("div"); h.className = "h"; h.textContent = "THE END OF AN ERA \u2022 THE LAST SHINOBI BEGINS IN";
     tEl = document.createElement("div"); tEl.className = "t";
-    sEl = document.createElement("div"); sEl.className = "s"; sEl.textContent = "FRI DEC 11 \u2022 10:15 AM CENTRAL";
+    sEl = document.createElement("div"); sEl.className = "s"; sEl.textContent = "FRI DEC 18 \u2022 10:15 AM CENTRAL";
     var x = document.createElement("button"); x.className = "x"; x.type = "button"; x.title = "Collapse"; x.textContent = "\u2013";
     x.addEventListener("click", function () { min = !min; el.classList.toggle("min", min); x.textContent = min ? "+" : "\u2013"; try { W.localStorage.setItem("sl_era166_min", min ? "1" : "0"); } catch (e) {} });
     if (min) { el.classList.add("min"); x.textContent = "+"; }
@@ -53,7 +53,7 @@
       var s = Math.floor(ms / 1000), d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
       txt = (d > 0 ? d + "D " : "") + pad(hh) + "H " + pad(mm) + "M " + pad(ss) + "S";
       if (ms < 86400000) { if (mode !== "red") { mode = "red"; el.classList.add("red"); sEl.textContent = "ONE FINAL NIGHT. ONE FINAL BATTLE. ONE FINAL LEGACY."; } }
-      else if (mode !== "blue") { mode = "blue"; el.classList.remove("red"); sEl.textContent = "FRI DEC 11 \u2022 10:15 AM CENTRAL"; }
+      else if (mode !== "blue") { mode = "blue"; el.classList.remove("red"); sEl.textContent = "FRI DEC 18 \u2022 10:15 AM CENTRAL"; }
     }
     if (txt !== lastTxt) { tEl.textContent = txt; lastTxt = txt; }
   }
