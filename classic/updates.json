@@ -1,6 +1,14 @@
 {
-  "version": "v1.173.40",
+  "version": "v1.173.41",
   "entries": [
+    {
+      "v": "v1.173.41",
+      "date": "Dec 13, 2026",
+      "items": [
+        "Fixed: Smoother THE LAST SHINOBI event on slower computers. Removed a freeze right after the opening scene.",
+        "Fixed: The final screen loads ahead of time, so the ending won't stall when everyone reaches it at once."
+      ]
+    },
     {
       "v": "v1.173.40",
       "date": "Dec 11, 2026",

@@ -37,6 +37,23 @@
   /* ---------------- game access */
   function SL() { return W.SL || null; }
   function game() { var s = SL(); return s && s.game || null; }
+  /* up181: while the event runs a directional light's shadow may go off but never back on. Each castShadow flip makes
+     three.js recompile every material in the world (30+ shader programs in one frame = the worst hitch on a weak GPU),
+     and the game's Auto quality flips it whenever it crosses the medium/low line. Kill: localStorage.slSL2m2Hold181="0". */
+  var G181 = { off: lsg("slSL2m2Hold181") === "0", scene: null, t: 0, n: 0, blocked: 0, err: null };
+  function hold181() { return S.on && !S.demo && !G181.off && !killed(); }
+  function guard181() {
+    var g = game(); if (G181.off || !g || !g.scene) return; G181.scene = g.scene; G181.t = 0;
+    try {
+      g.scene.traverse(function (o) {
+        if (!o || !o.isDirectionalLight || o.__sl181) return;
+        var d = Object.getOwnPropertyDescriptor(o, "castShadow"); if (!d || !d.configurable || !("value" in d)) return;
+        var v = d.value; o.__sl181 = 1; G181.n++;
+        Object.defineProperty(o, "castShadow", { configurable: true, enumerable: true, get: function () { return v; },
+          set: function (x) { if (x && !v && hold181()) { G181.blocked++; return; } v = x; } });
+      });
+    } catch (e) { G181.err = String(e && e.message || e).slice(0, 120); G181.off = true; }
+  }
   function player() { var g = game(); return g && g.player || null; }
   function playing() { if (S.demo) return true; var s = SL(); return !!(s && s.playing && s.game && s.game.player); }
   var CTX = null, ctxT = 0;
@@ -354,6 +371,7 @@
       if (!S.on) { S.on = true; S.tier = tierNow(); cls("lo", S.tier !== "full"); S.last = -1; }
       if (S.joinedAt == null && !S.demo) S.joinedAt = Math.round(now);
       S.sec = sec;
+      if (!S.demo && !G181.off) { var g181 = game(); if (g181 && (g181.scene !== G181.scene || ++G181.t >= 40)) guard181(); }
       if (S.last >= 0 && sec < S.last - 2) resetTo(sec);
       var act = actAt(sec);
       if (act !== S.act) { S.act = act; if (S.actsSeen.indexOf(act) < 0) S.actsSeen.push(act); }
@@ -379,7 +397,7 @@
   var DEMO = { t0: 0, base: 0, speed: 1 };
   function demoNow() { return DEMO.base + (Date.now() - DEMO.t0) * DEMO.speed; }
   var API = {
-    VERSION: VERSION, state: S,
+    VERSION: VERSION, state: S, hold181: G181,
     sec: function () { return S.sec; }, act: function () { return S.act; }, stop: stop, step: step,
     demo: {
       preview: function () { S.demo = true; try { LOCK.preview(); } catch (e) {} return true; },

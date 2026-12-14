@@ -46,6 +46,20 @@
 
   /* ---------------- remote flag */
   var R = { state: "unknown", tries: 0, last: 0, busy: false, next: 0 }; // state: unknown | open | closed
+  // up181: spread the crowd. Every client's clock agrees to the second, so fixed delays made every player hit the worker
+  // (and fetch the 2.5 MB art) in the same second. PRE = when the one pre-end fetch happens, ART = when the art is fetched.
+  function rnd(a, b) { return a + Math.floor(Math.random() * (b - a)); }
+  var PRE = rnd(40000, 150000), ART = rnd(60000, 240000), art = { asked: false, img: null, ok: false };
+  function preloadArt() {
+    if (art.asked || isPreview) return; art.asked = true;
+    try {
+      if (typeof Image !== "function") return;
+      var im = new Image(); art.img = im; im.decoding = "async";
+      im.onload = function () { art.ok = true; im.onload = im.onerror = null; art.img = null; };
+      im.onerror = function () { im.onload = im.onerror = null; art.img = null; };
+      im.src = W.__slSL2m2Art || "shutdown_art.png?v=sl2m2";
+    } catch (e) {}
+  }
   function readStatus(s) {
     if (!s || typeof s !== "object") return;
     if (typeof s.now === "number" && s.now > 0 && !offSet) { off = s.now - Date.now(); offSet = true; }
@@ -53,10 +67,11 @@
   }
   function fetchStatus() {
     if (R.busy || typeof W.fetch !== "function") return;
-    R.busy = true; R.tries++; R.last = Date.now(); R.next = R.last + 60000;
-    var done = false, to = setTimeout(function () { if (!done) { done = true; R.busy = false; if (R.state === "unknown") R.state = "closed"; tick(); } }, 6000);
+    R.busy = true; R.tries++; R.last = Date.now(); R.next = R.last + rnd(55000, 80000);
+    var ac = null; try { ac = typeof AbortController === "function" ? new AbortController() : null; } catch (e) { ac = null; }
+    var done = false, to = setTimeout(function () { try { ac && ac.abort(); } catch (e) {} if (!done) { done = true; R.busy = false; if (R.state === "unknown") R.state = "closed"; tick(); } }, 6000);
     try {
-      W.fetch(STATUS_URL + "?sl2m2=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (s) {
+      W.fetch(STATUS_URL + "?sl2m2=" + Date.now(), ac ? { cache: "no-store", signal: ac.signal } : { cache: "no-store" }).then(function (r) { if (r && r.ok === false) throw new Error("status " + r.status); return r.json(); }).then(function (s) {
         if (done) return; done = true; clearTimeout(to); R.busy = false; readStatus(s); tick();
       }).catch(function () { if (done) return; done = true; clearTimeout(to); R.busy = false; if (R.state === "unknown") R.state = "closed"; tick(); });
     } catch (e) { done = true; clearTimeout(to); R.busy = false; if (R.state === "unknown") R.state = "closed"; }
@@ -229,7 +244,8 @@
       if (R.state !== "open" && Date.now() >= R.next) fetchStatus();
       if (W.SL || W.__slGate127) { halt(); wrapGate(); } else showScreen();
     } else if (last === true || H.on || (shown && !isPreview)) release();
-    if (!lk && !isPreview && lockNow() >= END_ALL - 60000 && R.state === "unknown" && Date.now() >= R.next && !killed()) fetchStatus();
+    if (!lk && !isPreview && lockNow() >= END_ALL - PRE && R.state === "unknown" && Date.now() >= R.next && !killed()) fetchStatus();
+    if (!lk && !art.asked && !isPreview && lockNow() >= END_ALL - ART && lockNow() < END_ALL && !killed() && !owner()) preloadArt();
     last = lk; return lk;
   }
   // index.html gate: go() asks this first; true = don't boot the game (the screen is up instead)
@@ -248,11 +264,14 @@
     VERSION: VERSION, T: T, eventNow: eventNow, lockNow: lockNow, locked: locked, why: why, setTime: setTime, tick: tick,
     showScreen: showScreen, hideScreen: hideScreen, preview: preview, legacy: legacyRecord, _merge: mergeLegacy,
     halted: function () { return H.on; }, held: function () { return !!held; },
-    state: { R: R, H: H, L: L, get shown() { return shown; }, get off() { return off; } }
+    state: { R: R, H: H, L: L, get shown() { return shown; }, get off() { return off; }, art: art, PRE: PRE, ART: ART }
   };
   W.SL2m2Lock = API;
   if (killed()) return; // emergency: everything off, the lock included
   try { if (locked()) { if (D.body) showScreen(); else D.addEventListener("DOMContentLoaded", function () { if (locked()) showScreen(); }); fetchStatus(); } } catch (e) {}
+  try { D.addEventListener("visibilitychange", function () { // up181: back on the tab while locked -> ask again soon (jittered)
+    try { if (!D.hidden && !R.busy && R.state !== "open" && locked()) R.next = Math.min(R.next, Date.now() + rnd(2000, 10000)); } catch (e) {}
+  }); } catch (e) {}
   iv = setInterval(tick, 1000);
   API._iv = iv;
 })();
