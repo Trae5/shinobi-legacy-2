@@ -34,8 +34,8 @@
   function trixyOff() { return lsg("slTrixy168m1") === "0" || W.__slTrixy168m1 === false; }
 
   var T = {
-    FRI: Date.UTC(2026, 11, 7, 6, 0, 0), SAT: Date.UTC(2026, 11, 12, 6, 0, 0), SUN: Date.UTC(2026, 11, 13, 6, 0, 0),
-    MON: Date.UTC(2026, 11, 14, 6, 0, 0), END: Date.UTC(2026, 11, 14, 20, 30, 0) /* up183: 2:30 PM CST */ /* up182: TODAY Mon Dec 14 10:15 CST */ /* up178: moved one week, Fri Dec 18 10:15 CST */ /* up171: Warning now, Wed unite, Thu last night, Fri 10:15 CST */
+    FRI: Date.UTC(2026, 11, 7, 6, 0, 0), SAT: Date.UTC(2026, 11, 16, 6, 0, 0), SUN: Date.UTC(2026, 11, 17, 6, 0, 0),
+    MON: Date.UTC(2026, 11, 18, 6, 0, 0), END: Date.UTC(2026, 11, 18, 16, 15, 0) /* up178: moved one week, Fri Dec 18 10:15 CST */ /* up171: Warning now, Wed unite, Thu last night, Fri 10:15 CST */
   };
   var LOAD = Date.now(), ovr = null;
   (function () { var s = lsg("slSL2m1Time"); if (s) { var t = Date.parse(s); if (isFinite(t)) ovr = t; } })();
@@ -120,7 +120,7 @@
       { t: "ALLIANCE NOTICE", x: "One night remains after this one. Prepare." }
     ],
     lastnight: [
-      { t: "THE LAST NIGHT", x: "The moon has turned red. At 2:30 PM Central, THE LAST SHINOBI begins." },
+      { t: "THE LAST NIGHT", x: "The moon has turned red. Tomorrow at 10:15 AM Central, THE LAST SHINOBI begins." },
       { t: "GLOBAL NOTICE", x: "Final Orders are posted. Every shinobi is called." },
       { t: "GLOBAL NOTICE", x: "ONE FINAL NIGHT. ONE FINAL BATTLE. ONE FINAL LEGACY." },
       { t: "GLOBAL NOTICE", x: "Be there when the clock reaches zero." }
@@ -297,7 +297,7 @@
     try {
       var E = W.SLEra166; if (!E || !E.setPhase) return;
       if (ph === "warning") E.setPhase("THE WARNING"); else if (ph === "unite") E.setPhase("WED \u2022 FIVE NATIONS UNITE", "ORDERS", function () { boardOpen("unite"); });
-      else if (ph === "lastnight") E.setPhase(now() >= T.MON ? "TODAY \u2022 THE FINAL HOURS" : "THU \u2022 THE LAST NIGHT", "ORDERS", function () { boardOpen("lastnight"); });
+      else if (ph === "lastnight") E.setPhase(now() >= T.MON ? "FRI \u2022 THE FINAL HOURS" : "THU \u2022 THE LAST NIGHT", "ORDERS", function () { boardOpen("lastnight"); });
       else E.setPhase("");
     } catch (e) {}
   }
@@ -665,7 +665,7 @@
       if (ui()) {
         restart(el.flash, "go"); noise(2.6, 200, 40, 0.6, 0.16, "lowpass"); tone("sawtooth", 80, 30, 2.5, 0.06); camShake(0.5);
         el.dim.style.transition = "opacity 3s ease"; el.dim.style.opacity = "0"; build.dimK = 0;
-        if (!lsg("sl2m1_begunSeen")) { lss("sl2m1_begunSeen", String(now())); el.begun.classList.add("on"); setTimeout(function () { el.begun.classList.remove("on"); }, 6000); }
+        if (!lsg("sl2m1_begunSeen184")) { lss("sl2m1_begunSeen184", String(now())); el.begun.classList.add("on"); setTimeout(function () { el.begun.classList.remove("on"); }, 6000); }
       }
     } catch (e) {}
     build.on = false; fireBegin(false);
@@ -678,7 +678,7 @@
     if (ph === "none" || ph === "begun") { dispose3d(); droneSet(false); for (var k in gone) delete gone[k]; goneList = []; try { restoreGone(game()); } catch (e) {} boardClose(); if (trixy.on) trixyEnd(false); }
     if (ph === "warning" || ph === "unite" || ph === "lastnight") { annNext = Date.now() + 8000; revT = 0; trixy.tries = 0; }
     if (ph !== "lastnight") droneSet(false);
-    if (ph === "begun" && !begunFired) { if (from === "lastnight" && build.on) handOff(); else { build.done = true; fireBegin(true); if (!lsg("sl2m1_begunSeen") && ui()) { lss("sl2m1_begunSeen", String(now())); el.begun.classList.add("on"); setTimeout(function () { el.begun.classList.remove("on"); }, 6000); } } }
+    if (ph === "begun" && !begunFired) { if (from === "lastnight" && build.on) handOff(); else { build.done = true; fireBegin(true); if (!lsg("sl2m1_begunSeen184") && ui()) { lss("sl2m1_begunSeen184", String(now())); el.begun.classList.add("on"); setTimeout(function () { el.begun.classList.remove("on"); }, 6000); } } }
   }
   function tick() {
     var t = now(), ph = phaseAt(t), g = game();
