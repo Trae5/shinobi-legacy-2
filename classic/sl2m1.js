@@ -35,7 +35,7 @@
 
   var T = {
     FRI: Date.UTC(2026, 11, 7, 6, 0, 0), SAT: Date.UTC(2026, 11, 12, 6, 0, 0), SUN: Date.UTC(2026, 11, 13, 6, 0, 0),
-    MON: Date.UTC(2026, 11, 14, 6, 0, 0), END: Date.UTC(2026, 11, 14, 16, 15, 0) /* up182: TODAY Mon Dec 14 10:15 CST */ /* up178: moved one week, Fri Dec 18 10:15 CST */ /* up171: Warning now, Wed unite, Thu last night, Fri 10:15 CST */
+    MON: Date.UTC(2026, 11, 14, 6, 0, 0), END: Date.UTC(2026, 11, 14, 20, 30, 0) /* up183: 2:30 PM CST */ /* up182: TODAY Mon Dec 14 10:15 CST */ /* up178: moved one week, Fri Dec 18 10:15 CST */ /* up171: Warning now, Wed unite, Thu last night, Fri 10:15 CST */
   };
   var LOAD = Date.now(), ovr = null;
   (function () { var s = lsg("slSL2m1Time"); if (s) { var t = Date.parse(s); if (isFinite(t)) ovr = t; } })();
@@ -120,7 +120,7 @@
       { t: "ALLIANCE NOTICE", x: "One night remains after this one. Prepare." }
     ],
     lastnight: [
-      { t: "THE LAST NIGHT", x: "The moon has turned red. At 10:15 AM Central, THE LAST SHINOBI begins." },
+      { t: "THE LAST NIGHT", x: "The moon has turned red. At 2:30 PM Central, THE LAST SHINOBI begins." },
       { t: "GLOBAL NOTICE", x: "Final Orders are posted. Every shinobi is called." },
       { t: "GLOBAL NOTICE", x: "ONE FINAL NIGHT. ONE FINAL BATTLE. ONE FINAL LEGACY." },
       { t: "GLOBAL NOTICE", x: "Be there when the clock reaches zero." }
