@@ -23,7 +23,7 @@
   if (W.SL2m2Lock) return;
   var VERSION = "sl2m2-lock-1";
   var STATUS_URL = "https://shinobi-legacy.sotrixy08.workers.dev/api/status";
-  var END = Date.UTC(2026, 11, 18, 16, 15, 0), DUR = 1500, END_ALL = END + DUR * 1000;
+  var END = Date.UTC(2026, 11, 14, 16, 15, 0) /* up182 */, DUR = 1500, END_ALL = END + DUR * 1000;
   var T = { END: END, DUR: DUR, END_ALL: END_ALL };
   var isPreview = !!W.__slSL2m2Preview, noWrite = isPreview; // the preview page sets __slSL2m2Preview before this file loads
   function lsg(k) { try { return W.localStorage ? W.localStorage.getItem(k) : null; } catch (e) { return null; } }
