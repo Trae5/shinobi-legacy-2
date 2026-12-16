@@ -748,9 +748,11 @@ const API = { VERSION, DATA: D, RULES, RL, stats, U, sync, stat, jutsu, hit, tic
   builds, saveBuild, renameBuild, deleteBuild, switchBuild, canSwitch, checkSet, summarize, compareBuilds, presetNodes, applyPreset, inCombat, setRandom, migrate, after, emit, toast, rankOf, reqMet, tile,
   canLearn, learn, jutsuOwned, jutsuHow, jutsuSpent, knows, jutsuDef: (id) => { try { const c = ctx(); return c && c.JUTSU && c.JUTSU[id] || null; } catch (e) { return null; } },
   sageOn, formOn };
+/*qj251*/if(!globalThis.__SLnoSkills){
 UI.bind(API);
 Object.assign(API, { open: UI.open, close: UI.close, toggle: UI.toggle, key: UI.key, isOpen: UI.isOpen, select: UI.select, claim: UI.claim, statsPanel: UI.statsPanel, _ui: UI._ui, describe: UI.describeNode, nodeAt: UI.nodeAt, screenOf: UI.screenOf });
 W.SLSkills = API;
 try { const p = profile(); if(p){ sync(p); const pl = W.SL.game && W.SL.game.player; pl && pl.refreshStats && pl.refreshStats(false); } } catch (e) {}
+}/*/qj251*/
 export const open = UI.open, close = UI.close, key = UI.key, isOpen = UI.isOpen, select = UI.select, statsPanel = UI.statsPanel;
 export default API;

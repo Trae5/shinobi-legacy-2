@@ -277,7 +277,7 @@ function detail(t, v) {
   const P0 = { t: (me.tr && Object.fromEntries(Object.keys(me.tr).map((k) => [k, { un: me.tr[k].un || [] }]))) || {}, req: me.req || {} };
   for (const m of K.M154_msOf(t)) {
     const got = (v.un || []).includes(m.L), why = got ? "" : K.M154_canClaim(t, m.L, { ...K.M154_newT(), tot: v.tot, un: v.un || [], ch: T.ch }, P0);
-    const row = h("div", { class: "m154Ms" + (got ? " got" : "") }, h("span", { class: "m154MsL" }, m.L), h("span", {}, C.rewardName(t, m.L), h("small", {}, " · " + C.kindName(m.k))));
+    const row = h("div", { class: "m154Ms" + (got ? " got" : "") }, h("span", { class: "m154MsL" }, m.L), h("span", {}, (/*c1*/globalThis.__SLc1 && globalThis.__SLc1.blName(t, m.L) ||/*/c1*/ C.rewardName(t, m.L)), h("small", {}, " · " + (/*c1*/globalThis.__SLc1 && globalThis.__SLc1.blKind(t, m.k) ||/*/c1*/ C.kindName(m.k)))));
     if (got) row.append(h("span", { class: "m154Ok" }, "✓"));
     else if (m.chal && v.L >= m.L && !(v.ch || []).includes(m.L)) row.append(btn(C.UI.challenge, () => drill({ mode: "chal", t, L: m.L })));
     else if (!why) row.append(btn(C.UI.claim, () => claim(t, m)));
@@ -313,7 +313,7 @@ function extras(tab) {
 async function claim(t, m) {
   let sp = ""; if (m.k === "spec" || m.k === "style") { const opts = m.k === "spec" ? C.SPECS : C.STYLES; sp = await choose(m.k === "spec" ? "Pick a specialization" : "Pick a fighting style", opts); if (!sp) return; }
   const r = await act("claim", { t, L: m.L, sp }, "claim:" + t + ":" + m.L);
-  if (r.s === 200) { sfx("level"); banner(C.trackName(t).toUpperCase(), C.rewardName(t, m.L) + (r.j.prestige ? " · PRESTIGE" : ""), 3500); } else toast(r.j.error || "Could not claim", "warn"); paint();
+  if (r.s === 200) { sfx("level"); banner(C.trackName(t).toUpperCase(), (/*c1*/globalThis.__SLc1 && globalThis.__SLc1.blName(t, m.L) ||/*/c1*/ C.rewardName(t, m.L)) + (r.j.prestige ? " · PRESTIGE" : ""), 3500); } else toast(r.j.error || "Could not claim", "warn"); paint();
 }
 function choose(title, opts) { return new Promise((res) => { const d = D(); const m = h("div", { class: "m154Pick" }, h("h3", {}, title), ...Object.keys(opts).map((k) => btn(opts[k], () => { m.remove(); res(k); })), btn("Cancel", () => { m.remove(); res(""); }, "ghost")); (V.panel || d.body).append(m); }); }
 async function pickTalent(a) {

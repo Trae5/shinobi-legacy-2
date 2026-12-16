@@ -447,6 +447,7 @@ export class Screen {
           mine ? m("small", {}, mine.name + " · " + fmtPct(mine.pct)) : m("small", { class: "dim" }, r.items.length + (r.items.length === 1 ? " option" : " options"))));
       }
       this.right.append(m("p", { class: "cr95Fine" }, this.tab === "clan" ? "Same table and luck as every clan spin in the game." : "Same table and luck as every element spin. The other slot's nature is excluded."));
+      /*c6*/globalThis.__SLc6&&globalThis.__SLc6.cr2(this.right,this.tab,k);/*/c6*/
     } else if(this.tab === "look"){
       this.right.append(m("h3", {}, "View"), m("div", { class: "cr95Seg" },
         ["full", "head"].map(v => m("button", { class: "cr95Chip" + ((this.stage && this.stage.view) === v || (!this.stage && v === "full") ? " on" : ""), "data-view": v, onclick: () => { if(this.stage) this.stage.view = v; this.paint(); } }, v === "full" ? "Full body" : "Close-up"))),

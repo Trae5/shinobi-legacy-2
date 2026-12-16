@@ -1734,7 +1734,7 @@ function se(t,n){
         console.warn("bleach world",v),x.entering=0,t.input.enabled=!0,b("⚔️ The Bleach world could not start on this device","warn");return
       }x.entering=0;l();let d=To(t.profile);o.pos||(o.pos=new at.Vector3),o.lock=!1,o.vy=0,x.camOv=null;let sp=Qs(d.x,d.z);gt(sp[0],sp[1],d.yaw),a.pitch=.28,a.dist=7,x.zone="",x.t=0,x.active=!0,SLbwGuard(t),n.WORLD&&(n.WORLD.id="bleach"),document.body.classList.add("bwOn"),t.hud&&t.hud.show(!1),t.touchUi&&t.touchUi.show(!!t.isTouch),t.input.enabled=!0;let m=document.getElementById("bwHint");m.style.opacity=.95,setTimeout(()=>{
         m.style.opacity=0
-      },9e3),y(!0);for(let v of x.plugins)v.onEnter&&Et(()=>v.onEnter());x.tried["bw_sr3.js"]||Vt("bw_sr3.js"),x.tried["bwhud3.js"]||Vt("bwhud3.js"),x.tried["bwmenu.js"]||Vt("bwmenu.js"),x.tried["bwcrowd.js"]||Vt("bwcrowd.js")
+      },9e3),y(!0);for(let v of x.plugins)v.onEnter&&Et(()=>v.onEnter());x.tried["bw_sr3.js"]||Vt("bw_sr3.js"),x.tried["bwhud3.js"]||Vt("bwhud3.js"),x.tried["bwmenu.js"]||Vt("bwmenu.js"),x.tried["bwcrowd.js"]||Vt("bwcrowd.js"),x.tried["bwanim259.js"]||!(function(){try{return globalThis.SL_BWANIM===!0||globalThis.localStorage&&localStorage.getItem("slBwAnim")==="1"}catch(e){return!1}})()||Vt("bwanim259.js")
     }))
   }
   function Pt(d){

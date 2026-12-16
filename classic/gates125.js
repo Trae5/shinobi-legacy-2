@@ -69,10 +69,30 @@ function take(j) {
   if (j.elig) V.elig = j.elig; if (j.rec.sig) ls("sl_g125_mirror", JSON.stringify(j.rec));
   applyClass();
 }
+/* qj257: SL2 six stat Eight Gates rule. Only when the SL2 stats system is on (window.SL255.on()); in V1 this returns
+   null and nothing below changes. Local check for a fast answer; the server (srv209) decides. cr = the stats account creds
+   (same as charge155 creds()) so the server can load the stat record and lock the gates when the build is not eligible. */
+function sl2Gates() {
+  try {
+    const A = W.SL255; if (!A || !A.on || !A.on() || !A.core || typeof A.core.gatesOk !== "function") return null;
+    const g = A.core.gatesOk(A.st2() || {}), w = [];
+    if (g.why === "tai" || g.why === "both") w.push("Needs Taijutsu 40+");
+    if (g.why === "other" || g.why === "both") w.push("Other combat stats must be 25 or less");
+    let c = null, d = null; try { c = JSON.parse(ls("shinobi_cloud_v1") || "null"); d = JSON.parse(ls("sl_eco_w") || "null"); } catch (e) {}
+    const cr = c && typeof c.code === "string" && typeof c.dev === "string" ? { cc: c.code, dev: c.dev, ...(d && d.wid ? { wid: d.wid } : {}) }
+      : d && d.wid && d.wsec ? { wid: d.wid, wsec: d.wsec } : null;
+    // qj258: loc = spent stats saved on this device; srv210 checks it only for players without a server stats record
+    const s = A.st2() || {}, loc = {}; for (const k of ["n", "t", "g", "k", "c", "h"]) loc[k] = Math.max(0, Math.min(250, Math.floor(+s[k] || 0)));
+    return { g, why: w.join(". "), cr, loc };
+  } catch (e) { err(e); return null; }
+}
 export async function post(op, extra) {
   const c = C(), g = game(), mp = g && g.mp, p = profile();
   if (!c.MP_URL || !mp || !mp.id || !mp.tok) return { ok: false, why: "Connecting to the multiplayer server\u2026" };
+  const s2 = sl2Gates(); // qj257
+  if (s2 && op === "open" && !s2.g.ok) { V.last = s2.why; redraw(); return { ok: false, why: s2.why }; }
   const body = { op, id: mp.id, tok: mp.tok, sk: p && p.skills, weapon: weaponName(), trans: transformed() ? 1 : 0, ...(extra || {}) };
+  if (s2) body.s2 = { ...(s2.cr || {}), loc: s2.loc }; // qj257 + qj258: account creds (if any) and this device's spent stats
   stats.posts++; let ac = null, tm = 0;
   try { ac = typeof AbortController === "function" ? new AbortController() : null; tm = setTimeout(() => ac && ac.abort(), 9000);
     const res = await fetch(c.MP_URL + "/mp/gates", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: ac ? ac.signal : undefined });

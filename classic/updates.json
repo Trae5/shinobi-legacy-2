@@ -1,6 +1,15 @@
 {
-  "version": "v1.173.44",
+  "version": "v1.173.45",
   "entries": [
+    {
+      "v": "v1.173.45",
+      "date": "Dec 16, 2026",
+      "items": [
+        "Behind-the-scenes groundwork for upcoming content.",
+        "Performance and stability fixes.",
+        "Version bump."
+      ]
+    },
     {
       "v": "v1.173.44",
       "date": "Dec 14, 2026",

@@ -463,6 +463,7 @@ export function onKeyDown(e){
     if(e.code === "Escape"){ swallow(e); cancel("escape"); return; }
     if(keyMatch(e) || e.code === baseCode(keyCode())){ swallow(e); if(!e.repeat && ST.sticky) cancel("key"); return; }
     if(e.code === "KeyQ" || e.code === "KeyE"){ swallow(e); !e.repeat && page(e.code === "KeyE" ? 1 : -1); return; }
+    /*ctl186*/if(W.__SL186wheel && W.__SL186wheel(e, { ST, CFG, setSel, slotEntry, commit })) return;/*/ctl186*/
     return;                                                   // movement keys still reach the game's held-key state
   }
   if(typing(e) || e.repeat || !keyMatch(e)) return;

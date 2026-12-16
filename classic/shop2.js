@@ -272,6 +272,7 @@ function makePreview(stage, id) {
     cv.addEventListener("pointermove", (e) => { if (drag) yaw = drag.y + (e.clientX - drag.x) * 0.012; });
     cv.addEventListener("pointerup", () => { drag = null; }); cv.addEventListener("pointercancel", () => { drag = null; });
     cv.addEventListener("wheel", (e) => { e.preventDefault(); dist = Math.max(2.2, Math.min(7, dist + Math.sign(e.deltaY) * 0.4)); }, { passive: false });
+    /*ctl186*/globalThis.__SL186cv && globalThis.__SL186cv(cv, { get yaw() { return yaw; }, set yaw(v) { yaw = v; auto = false; }, get dist() { return dist; }, set dist(v) { dist = v; } });/*/ctl186*/
     size(); const ro = typeof ResizeObserver === "function" ? new ResizeObserver(size) : null; ro && ro.observe(stage);
     raf = requestAnimationFrame(frame);
     if (ECO.USABLE[it.type]) setTimeout(() => H && H.play(id), 500);

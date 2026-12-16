@@ -63,6 +63,7 @@ function onKey(ev){
     const code = (ev.shiftKey ? "Shift+" : "") + c, r = A.rebind(UI.bind, code); UI.msg = r === "ok" ? "Saved: " + A.keyLabel(code) : r === "taken" ? A.keyLabel(code) + " is already a game key" : r === "mine" ? A.keyLabel(code) + " is already a weapon key" : "That key can't be used"; UI.bind = null; render(); return; }
   const t = ev.target; if(t && t.tagName === "INPUT") { if(ev.key === "Escape") { t.blur(); } return; }
   const k = ev.code; if(k === "Escape" || k === A.KEYS().open){ ev.preventDefault && ev.preventDefault(); close(); return; }
+  /*ctl186*/if(W.__SL186wm && W.__SL186wm(ev, UI, { zoom, render, fit, applyView, D })) return;/*/ctl186*/
   const i = D.CATS.findIndex(c => c.id === UI.cat);
   if(k === "KeyQ") setCat(D.CATS[(i + D.CATS.length - 1) % D.CATS.length].id); if(k === "KeyE") setCat(D.CATS[(i + 1) % D.CATS.length].id);
   if(k === "Equal" || k === "NumpadAdd") zoom(1.15); if(k === "Minus" || k === "NumpadSubtract") zoom(1 / 1.15); if(k === "Digit0"){ UI.s = 1; UI.tx = UI.ty = 0; applyView(); }

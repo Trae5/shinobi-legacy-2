@@ -138,6 +138,7 @@ function onKey(ev){
   else if(k === "0") resetView();
   else if(k === "f" || k === "F") centerTree();
   else if(k === "/"){ ev.preventDefault && ev.preventDefault(); try { UI.search.focus(); } catch (e) {} }
+  else if(/*ctl186*/W.__SL186sk && W.__SL186sk(ev, UI, { D, select, posOf, centerOn, view, applyT })/*/ctl186*/){}
   else if(k === "Enter" && UI.sel){ buyClick(); }
 }
 function onResize(){ if(!isOpen()) return; const m = mobileNow(); if(m !== UI.mobile){ UI.mobile = m; UI.root.classList.toggle("skMobile", m); } measure(); fitIfAuto(); }
