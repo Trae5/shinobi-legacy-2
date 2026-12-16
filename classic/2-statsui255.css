@@ -1,0 +1,83 @@
+/* statsui255.css (qj256): SL2 Character Stats screen. Loaded only by statsui255.js in SL2 mode. CSS only art: static
+   gradients for the moon, clouds and village, no images, no blur, no animation, no heavy shadows. */
+.s5{position:relative;display:grid;grid-template-columns:132px 1fr;color:#eaf1ff;border:1px solid #2a63ff;border-radius:12px;overflow:hidden;
+ background:radial-gradient(circle at 84% 12%,#dfe9ff 0 26px,rgba(160,190,255,.25) 27px 40px,transparent 41px),
+ radial-gradient(ellipse 120px 18px at 70% 20%,rgba(120,150,210,.18),transparent 70%),
+ radial-gradient(ellipse 160px 20px at 30% 14%,rgba(120,150,210,.14),transparent 70%),
+ linear-gradient(180deg,#071026 0%,#050a18 55%,#03060f 100%);font-size:.9rem}
+.s5:after{content:"";position:absolute;left:132px;right:0;bottom:30px;height:46px;pointer-events:none;opacity:.5;
+ background:linear-gradient(135deg,transparent 45%,#0a1530 46% 54%,transparent 55%) 0 0/60px 46px repeat-x,linear-gradient(#0a1530,#0a1530) 0 30px/100% 16px no-repeat}
+.s5nav{display:flex;flex-direction:column;gap:.35rem;padding:.8rem .55rem;background:rgba(3,7,16,.85);border-right:1px solid #173a8a;position:relative;z-index:1}
+.s5logo{font-weight:800;font-size:1.5rem;letter-spacing:.08em;color:#fff;text-align:center;margin-bottom:.5rem;border:1px solid #2a63ff;border-radius:8px;padding:.25rem 0}
+.s5tab{background:transparent;color:#9fb6e6;border:1px solid transparent;border-radius:7px;padding:.45rem .55rem;text-align:left;font:inherit;cursor:pointer}
+.s5tab.on{background:#0f2350;color:#fff;border-color:#2a63ff}
+.s5tab:disabled{opacity:.45;cursor:default}
+.s5main{padding:.8rem .9rem 2.6rem;position:relative;z-index:1;min-width:0}
+.s5hd{display:flex;align-items:flex-start;gap:.8rem;flex-wrap:wrap}
+.s5ht{flex:1 1 220px}
+.s5ht h3{margin:0;font-size:1.35rem;letter-spacing:.06em;color:#fff}
+.s5sub{margin:.15rem 0 0;color:#9fb6e6}
+.s5ap{border:1px solid #2a63ff;border-radius:9px;background:rgba(8,18,42,.9);padding:.35rem .7rem;text-align:center;min-width:150px}
+.s5apL{display:block;font-size:.72rem;letter-spacing:.1em;color:#9fb6e6}
+.s5apR{display:flex;align-items:center;justify-content:center;gap:.45rem}
+.s5apN{font-size:1.9rem;color:#fff;line-height:1.1}
+.s5shu{width:20px;height:20px;background:#cfe0ff;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}
+.s5x{font-size:1.2rem;padding:.1rem .55rem}
+.s5grid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:.8rem;margin-top:.7rem}
+.s5rows{display:flex;flex-direction:column;gap:.45rem;min-width:0}
+.s5row{display:grid;grid-template-columns:30px minmax(0,1.4fr) minmax(90px,.8fr) minmax(110px,.9fr) auto;gap:.6rem;align-items:center;
+ padding:.5rem .6rem;border:1px solid #173a8a;border-radius:9px;background:rgba(6,13,30,.88)}
+.s5row.on{border-color:#4d86ff}
+.s5ico{width:18px;height:18px;transform:rotate(45deg);border:2px solid #6f9cff;background:#0f2350;justify-self:center}
+.s5i-n{background:#2a63ff}.s5i-t{background:#e9eefc}.s5i-g{background:#7a5cff}.s5i-k{background:#9fb6e6}.s5i-c{background:#36b4ff}.s5i-h{background:#ff6b6b}
+.s5nm{color:#fff;font-size:1rem}
+.s5d{color:#9fb6e6;font-size:.78rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.s5vt b{color:#fff;font-size:1.05rem}
+.s5of{color:#7f97c8}
+.s5up{color:#6fb0ff;font-size:.8rem}
+.s5bar{height:7px;border-radius:4px;background:#0b1836;border:1px solid #1d3f8f;overflow:hidden;margin-top:.25rem}
+.s5bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1d4fd8,#4d9bff)}
+.s5mt{color:#cfe0ff;font-size:.8rem}
+.s5mm{color:#6fb0ff;font-size:.78rem}
+.s5btns{display:flex;gap:.3rem}
+.s5b{background:#0b1426;color:#fff;border:1px solid #2f6bff;border-radius:7px;padding:.28rem .55rem;cursor:pointer;font:inherit}
+.s5b:hover{background:#13254a}
+.s5b:focus-visible,.s5tab:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.s5b.pri{background:#1d4fd8}
+.s5b.pri:hover{background:#2f6bff}
+.s5b.warn{background:#fff;color:#05080f;border-color:#fff}
+.s5b:disabled{opacity:.4;cursor:default}
+.s5act{display:flex;gap:.45rem;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:.2rem}
+.s5ainfo{flex:1 1 200px;color:#9fb6e6;font-size:.8rem}
+.s5side{display:flex;flex-direction:column;gap:.55rem;min-width:0}
+.s5card{border:1px solid #2a63ff;border-radius:9px;background:rgba(6,13,30,.9);padding:.55rem .65rem}
+.s5card h4{margin:0 0 .3rem;font-size:.75rem;letter-spacing:.1em;color:#9fb6e6}
+.s5card p{margin:.2rem 0;font-size:.8rem;color:#cfe0ff}
+.s5bn,.s5lvN{color:#fff;font-size:1.05rem}
+.s5lvN{font-size:1.4rem}
+.s5il{list-style:none;margin:0;padding:0}
+.s5il li{display:flex;justify-content:space-between;gap:.4rem;font-size:.78rem;color:#cfe0ff;padding:.12rem 0}
+.s5il b{color:#fff;font-weight:600;text-align:right}
+.s5reset{width:100%;background:#120a14;border-color:#ff5c7a;color:#fff;font-weight:700;letter-spacing:.04em;padding:.5rem}
+.s5reset:hover{background:#2a1020}
+.s5foot{position:absolute;left:132px;right:0;bottom:0;z-index:1;padding:.45rem .9rem;text-align:center;font-size:.78rem;color:#9fb6e6;background:rgba(3,7,16,.92);border-top:1px solid #173a8a}
+.s5ov{position:fixed;inset:0;z-index:9999;background:rgba(2,5,12,.72);display:flex;align-items:center;justify-content:center;padding:1rem}
+.s5mod{width:min(420px,100%);background:#06102a;color:#eaf1ff;border:1px solid #4d86ff;border-radius:12px;padding:1rem 1.1rem}
+.s5mT{margin:0 0 .4rem;color:#fff}
+.s5mD{margin:0 0 .5rem;color:#cfe0ff}
+.s5mMsg{margin:0 0 .8rem;color:#ffd0d8;font-size:.85rem;min-height:1.1em}
+.s5mAct{display:flex;gap:.5rem;justify-content:flex-end}
+@media (max-width:760px){
+ .s5{grid-template-columns:1fr}
+ .s5nav{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid #173a8a}
+ .s5logo{margin:0 .4rem 0 0;padding:.2rem .5rem}
+ .s5grid{grid-template-columns:1fr}
+ .s5row{grid-template-columns:24px minmax(0,1fr) auto;grid-template-areas:"i t t" "v v m" "b b b"}
+ .s5ico{grid-area:i}.s5t{grid-area:t}.s5v{grid-area:v}.s5ms{grid-area:m}.s5btns{grid-area:b;justify-content:flex-end}
+ .s5foot,.s5:after{left:0}
+}
+@media (max-width:600px){
+ .s5{background:radial-gradient(ellipse 120px 18px at 70% 20%,rgba(120,150,210,.12),transparent 70%),linear-gradient(180deg,#071026 0%,#050a18 55%,#03060f 100%)}
+}
+/* qj257 Eight Gates card */
+.s5gt .s5gs{display:block;font-size:.95rem}.s5gt.ok .s5gs{color:#7fdc8a}.s5gt.lock .s5gs{color:#e0a060}.s5gt .s5gw{margin:.2rem 0 0;font-size:.75rem;opacity:.85}

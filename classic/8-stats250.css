@@ -1,0 +1,26 @@
+/* stats250.css (qj253): SL2 stats panel. Blue, black, white. Loaded only by statsui253.js in SL2 mode. */
+.s3{background:#05080f;color:#f4f7ff;border:1px solid #1d4fd8;border-radius:10px;padding:.6rem .7rem;margin:.4rem 0 .8rem}
+.s3h{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.s3h h3{margin:0;color:#fff}
+.s3pill{background:#0d1a33;border:1px solid #2f6bff;border-radius:999px;padding:.1rem .6rem;font-size:.85rem}
+.s3pill.hot{background:#2f6bff;color:#fff}
+.s3cls{margin:.35rem 0;color:#cfe0ff}
+.s3cls b{color:#fff}
+.s3sub{color:#8fb3ff}
+.s3next{color:#7fb0ff;font-style:italic}
+.s3amt,.s3act{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin:.4rem 0}
+.s3row{display:grid;grid-template-columns:1fr auto auto auto;gap:.45rem;align-items:center;padding:.35rem 0;border-top:1px solid #12234a}
+.s3t b{color:#fff}
+.s3d,.s3ms,.s3m{color:#9db4dc;font-size:.82rem}
+.s3ms{color:#6f8fc7}
+.s3v{min-width:3.2em;text-align:right;font-weight:700}
+.s3up{color:#6fb0ff;font-size:.8rem}
+.s3dn{color:#ffffff;opacity:.7;font-size:.8rem}
+.s3b{background:#0b1426;color:#fff;border:1px solid #2f6bff;border-radius:7px;padding:.25rem .65rem;cursor:pointer;font:inherit}
+.s3b:hover{background:#13254a}
+.s3b:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.s3b.pri{background:#1d4fd8}
+.s3b.pri:hover{background:#2f6bff}
+.s3b.on{background:#fff;color:#05080f}
+.s3b.warn{background:#fff;color:#05080f;border-color:#fff}
+.s3b:disabled{opacity:.4;cursor:default}
