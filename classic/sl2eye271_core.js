@@ -223,7 +223,21 @@
     if (AWP[id]) s.am[id] = Math.min(D.MASTERY.cap, (s.am[id] || 0) + v * mul);
     else { var a = getAb(id), k = a ? a.stage : id; s.m[k] = Math.min(D.MASTERY.cap, (s.m[k] || 0) + v * mul); }
   }
-  function gainXp(s, v) { s.xp = Math.min(1e7, s.xp + Math.max(0, v)); }
+  var XPW = typeof WeakMap === "function" ? new WeakMap() : null;  /* m272: per-save rolling window, never saved */
+  function xpNow() { return (G.performance && G.performance.now ? G.performance.now() : Date.now()) / 1000; }
+  function xpRoom(s, t) {
+    var cap = D.EYE_XP && D.EYE_XP.capPerMin; if (!(cap > 0) || !XPW) return Infinity;
+    var w = XPW.get(s); if (!w) { w = { b: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], at: [], i: -1 }; for (var k = 0; k < 12; k++) w.at.push(-1e9); XPW.set(s, w); }
+    var slot = Math.floor(t / 5), j = ((slot % 12) + 12) % 12; if (w.at[j] !== slot) { w.at[j] = slot; w.b[j] = 0; }
+    var used = 0; for (var q = 0; q < 12; q++) if (slot - w.at[q] < 12) used += w.b[q];
+    w.i = j; return Math.max(0, cap - used);
+  }
+  function gainXp(s, v, t) {
+    v = Math.max(0, +v || 0); if (!v) return 0;
+    if (G.__slXpCap272 === true || t !== undefined) { if (t === undefined) t = xpNow(); var room = xpRoom(s, t); if (v > room) v = room; if (v > 0) { var w = XPW.get(s); w.b[w.i] += v; } }
+    s.xp = Math.min(1e7, s.xp + v); return v;
+  }
+  function xpLeft(s, t) { return xpRoom(s, t === undefined ? xpNow() : t); }
 
   /* react: Mirror Parry. Call on the block press (pressAt) and at the moment a hit would land (hitAt).
      Returns "parry" (no damage, stagger), or "" (normal block / hit). A press with no hit inside the window costs a short lock. */
@@ -406,7 +420,7 @@
     fresh: fresh, migrate: migrate, gameStage: gameStage, idx: idx,
     questState: questState, accept: accept, event: event, complete: complete, syncMeters: syncMeters,
     rollAwakened: rollAwakened, validAw: validAw, abilityList: abilityList, getAb: getAb, numbers: numbers, masteryLevel: masteryLevel,
-    makeEye: makeEye, setOn: setOn, tick: tick, addStrain: addStrain, canUse: canUse, spend: spend, gainMastery: gainMastery, gainXp: gainXp,
+    makeEye: makeEye, setOn: setOn, tick: tick, addStrain: addStrain, canUse: canUse, spend: spend, gainMastery: gainMastery, gainXp: gainXp, xpLeft: xpLeft,
     parryPress: parryPress, parryCheck: parryCheck, parryExpire: parryExpire, dodgeMul: dodgeMul, counterBonus: counterBonus,
     eligible: eligible, slotCount: slotCount, seen: seen, copyInto: copyInto, mirrorCast: mirrorCast,
     makeTarget: makeTarget, illusionDur: illusionDur, applyIllusion: applyIllusion, illusionActive: illusionActive, breakIllusion: breakIllusion, allowed: allowed,

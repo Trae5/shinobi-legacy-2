@@ -13,7 +13,7 @@
   if (G.SL2Eye271) return;
   var D = G.SL2Eye271Data, C = G.SL2Eye271Core, DR = G.SL2Eye271Draw;
   if (!D || !C) return;
-  var VERSION = "m271-eye-1";
+  var VERSION = "m271-eye-1+m272";
   function lsg(k) { try { return G.localStorage ? G.localStorage.getItem(k) : null; } catch (e) { return null; } }
   function now() { return (G.performance && G.performance.now ? G.performance.now() : Date.now()) / 1000; }
   function killed() { return G.__slM271 === false || lsg("slM271") === "0" || G.__slM269 === false || lsg("slM269") === "0"; }
@@ -31,6 +31,7 @@
   function SL() { return G.SL || null; }
   function game() { var s = SL(); return s && s.game || null; }
   function prof() { var g = game(); return g && g.profile || (SL() && SL().profile) || null; }
+  function FX() { var X = G.SL2Fix272; try { return X && X.on && X.on() ? X : null; } catch (e) { return null; } }  /* m272 */
   function ctx() { try { var f = G.__SL2cctx; return typeof f === "function" ? f() || {} : {}; } catch (e) { return {}; } }
   function isHiiro(p) { return !!p && (p.clan === "uchiha" || (p.powers && p.powers.eyes && (p.powers.eyes.sharingan | 0) > 0)); }
   function toast(text, kind) { try { var b = ctx().bus; if (b && b.emit) b.emit("toast", { text: text, kind: kind || "" }); } catch (e) {} }
@@ -104,7 +105,7 @@
   var LOOKBUF = [], PATI = {}; D.AW_PATTERNS.forEach(function (p, i) { PATI[p.id] = i + 1; });
   function lookRec(pw) { var L = LOOK.get(pw); if (!L) { L = { ov: null, discs: [null, null], hid: [[], []], key: [-1, -1], a: 0, rot: 0, played: false }; LOOK.set(pw, L); } return L; }
   function makeDisc(g) {
-    var iris = g.children[0]; if (!iris || !iris.isMesh || !iris.geometry) return null;
+    var X1 = FX(), iris = X1 && X1.irisOf ? X1.irisOf(g) : g.children[0]; if (!iris || !iris.isMesh || !iris.geometry) return null;
     var M = iris.material && iris.material.constructor; if (!M) return null;
     var m = new M({ transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     var d = new iris.constructor(iris.geometry, m);  // shares the iris geometry: same shape and size on every model, nothing to dispose
@@ -181,6 +182,7 @@
   function frameRemote(pw, dt) { guard2("sync", remoteStep, pw, dt); }
   function remoteStep(pw, dt) {
     {
+      var X4 = FX(); if (X4 && pw.p && typeof pw.p.sl271look !== "string") { var lk = X4.remoteLook(pw); if (lk) pw.p.sl271look = lk; }  /* m272 */
       var str = pw.p && pw.p.sl271look; if (typeof str !== "string") { if (LOOK.has(pw)) { clearLook(LOOK.get(pw)); LOOK.delete(pw); } return; }
       if (!C.decode(str, REMOTE_LOOK)) return;
       var L = lookRec(pw), target = REMOTE_LOOK.on ? 1 : 0; L.a += (target - L.a) * Math.min(1, dt / .3); REMOTE_LOOK.a = L.a;
@@ -292,6 +294,7 @@
   function castMirror(slot) {
     var mc = C.mirrorCast(S, slot, jutsuTable()); if (!mc) return false;
     var g = game(), pl = g && g.player;
+    var X2 = FX(); if (X2 && pl) { var r2 = X2.castCopy(pl, mc.id); if (r2 !== undefined) return r2; }  /* m272 */
     // cast through the game's own jutsu path so cost, cooldown and damage are the normal ones; flagged as mirrored
     var fns = ["castJutsu", "useJutsu", "cast"]; for (var i = 0; i < fns.length; i++) { var f = pl && pl[fns[i]]; if (typeof f === "function") { try { var r = f.call(pl, mc.id, { mirror: true, owned: false }); return r !== false; } catch (e) { fail("copy", e); return false; } } }
     toast(D.NAMES.copy + ": casting needs the game hook (see NOTES)", "warn"); return false;
@@ -320,7 +323,8 @@
   }
   function nearestFoe(range) { var g = game(), pl = g && g.player, b = null, bd = range * range; if (!pl || !g.enemies) return null; for (var i = 0; i < g.enemies.length; i++) { var e = g.enemies[i]; if (!e || e.dead || !e.pos) continue; var dx = e.pos.x - pl.pos.x, dz = e.pos.z - pl.pos.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; b = e; } } return b; }
   function applyMirage(e, id, dur, tn) {
-    if (!e) return 0; var T = tgt(e), d = C.applyIllusion(T, id, dur, "self", tn); if (d <= 0) return 0;
+    if (!e) return 0; var X3 = FX(); if (X3) { var r3 = X3.mirage(e, id, dur, tn, { tgt: tgt, C: C, mark: mark }); if (r3 !== undefined) return r3; }  /* m272 */
+    var T = tgt(e), d = C.applyIllusion(T, id, dur, "self", tn); if (d <= 0) return 0;
     // effects never block attacking, blocking or dodging: snare slows, veil / echo delay the next attack
     if (id === "s3_snare" || id === "aw_echodecree") { if (typeof e.speed === "number") { var sp = e.speed; e.speed = sp * (1 - .4); setTimeout(function () { if (e.speed === sp * .6) e.speed = sp; }, d * 1000); } }
     else if (id === "aw_decree" || id === "aw_dream" || id === "aw_dreamecho") { if (typeof e.speed === "number") { var sp2 = e.speed, k2 = id === "aw_decree" ? .3 : .5; e.speed = sp2 * k2; setTimeout(function () { if (e.speed === sp2 * k2) e.speed = sp2; }, d * 1000); } if (id === "aw_decree") e.atkCD = Math.max(+e.atkCD || 0, d * .5); }
@@ -412,7 +416,7 @@
     guard("sync", function () {
       if (!S || !P) return; var msg = C.encode(S, E); if (msg === lastSent) return;
       if (!C.limit(LIM, msg, now())) return; lastSent = msg;
-      P.sl271look = msg;                       // rides with the profile fields the existing eye sync already sends
+      P.sl271look = msg; var X5 = FX(); if (X5) X5.setLook(msg);  /* m272 */                       // rides with the profile fields the existing eye sync already sends
       var M = G.__slMpx || G.SLmp; if (M && typeof M.send === "function") M.send({ t: "e271", s: msg });
     });
   }
