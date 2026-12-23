@@ -95,7 +95,7 @@
   function rows(st, k) {
     var m = mods(st);
     var all = {
-      n: [["Ninjutsu Damage", pct((1 + m.jutsuAdd) * m.jDmg), "%"], ["Jutsu Chakra Cost", pct(m.jCost), "%"], ["Jutsu Cooldown", pct(m.jCd), "%"]],
+      n: [["Arts Damage", pct((1 + m.jutsuAdd) * m.jDmg), "%"], ["Jutsu Chakra Cost", pct(m.jCost), "%"], ["Jutsu Cooldown", pct(m.jCd), "%"]],
       t: [["Physical Damage", pct((1 + m.meleeAddT) * m.fist), "%"], ["Crit Chance", pct(m.crit), "%"], ["Combo Power", pct(m.fx.combo), "%"]],
       g: [["Illusion Power", pct(m.illusion * m.stun), "%"], ["Slow Strength", pct(m.slow), "%"], ["Sense Range", 40 + m.fx.senseR, ""]],
       k: [["Sword Damage", pct((1 + m.meleeAddK) * m.sword), "%"], ["Crit Chance", pct(m.crit + m.swordCrit), "%"], ["Swing Time", pct(m.fx.swing), "%"]],

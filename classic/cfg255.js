@@ -6,9 +6,9 @@
   var cfg = {
     v: 255,
     keys: ["n", "t", "g", "k", "c", "h"],
-    names: { n: "Ninjutsu", t: "Taijutsu", g: "Genjutsu", k: "Kenjutsu", c: "Chakra", h: "Health" },
+    names: { n: "Arts", t: "Strength", g: "Mirage", k: "Blade", c: "Chakra", h: "Health" },
     desc: {
-      n: "Ninjutsu damage and jutsu efficiency. Milestones speed up hand signs and trim cooldowns.",
+      n: "Arts damage and jutsu efficiency. Milestones speed up hand signs and trim cooldowns.",
       t: "Physical damage and combo power. Milestones add crit and advanced combat bonuses.",
       g: "Illusion power. Stronger stuns and slows, see through veils, sense hidden foes.",
       k: "Sword damage and swing speed. Milestones break guards and sharpen crits.",
@@ -54,9 +54,9 @@
     chargeHook: false,                      // CHOICE: off until srv201 counts the stat bonus (see SERVER.md)
     // build recognition (dynamic, never locked, separate from clan, element, bloodline, village)
     builds: [
-      { id: "ninja", name: "Ninjutsu Specialist", pair: ["n", "c"], desc: "Big jutsu backed by a deep chakra pool." },
-      { id: "taij", name: "Taijutsu Specialist", pair: ["t", "h"], desc: "Close range fighter who outlasts the enemy." },
-      { id: "illu", name: "Illusion Master", pair: ["g", "c"], desc: "Controls the fight with genjutsu and chakra." },
+      { id: "ninja", name: "Arts Specialist", pair: ["n", "c"], desc: "Big jutsu backed by a deep chakra pool." },
+      { id: "taij", name: "Strength Specialist", pair: ["t", "h"], desc: "Close range fighter who outlasts the enemy." },
+      { id: "illu", name: "Illusion Master", pair: ["g", "c"], desc: "Controls the fight with Mirage and chakra." },
       { id: "sword", name: "Sword Master", pair: ["k", "t"], desc: "Blade first, fast feet, sharp crits." }
     ],
     balanced: { id: "bal", name: "Balanced Shinobi", desc: "Even growth. Ready for anything.", minTotal: 30, minShare: 0.6 },

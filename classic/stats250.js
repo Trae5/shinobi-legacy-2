@@ -13,7 +13,7 @@
 (function () {
   var W = window;
   var KEYS = ["n", "t", "g", "k", "c", "h", "s"];
-  var NAMES = { n: "Ninjutsu", t: "Taijutsu", g: "Genjutsu", k: "Kenjutsu", c: "Chakra", h: "Health", s: "Stamina" };
+  var NAMES = { n: "Arts", t: "Strength", g: "Mirage", k: "Blade", c: "Chakra", h: "Health", s: "Stamina" };
   var MS = [10, 25, 50, 75, 100];
   var LV = [10, 25, 50, 75, 100, 150, 200, 300, 400, 500, 600, 700, 800, 900, 1000];
   var CAP = 999, FREECAP = 3000, LVSP = 5;
@@ -95,7 +95,7 @@
   // ---------------------------------------------------------------- build class (support stats never decide it)
   function cls(st) {
     st = st || st2(); if (!st) return { id: "bal", name: "Balanced Shinobi", sub: "" };
-    var off = [["n", "Ninjutsu"], ["t", "Taijutsu"], ["g", "Genjutsu"], ["k", "Kenjutsu"]].map(function (a) { return [a[0], a[1], int0(st[a[0]])]; });
+    var off = [["n", "Arts"], ["t", "Strength"], ["g", "Mirage"], ["k", "Blade"]].map(function (a) { return [a[0], a[1], int0(st[a[0]])]; });
     var O = off.reduce(function (a, b) { return a + b[2]; }, 0);
     off.sort(function (a, b) { return b[2] - a[2]; });
     var id = "bal", name = "Balanced Shinobi";

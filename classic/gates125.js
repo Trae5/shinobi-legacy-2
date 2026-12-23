@@ -76,7 +76,7 @@ function sl2Gates() {
   try {
     const A = W.SL255; if (!A || !A.on || !A.on() || !A.core || typeof A.core.gatesOk !== "function") return null;
     const g = A.core.gatesOk(A.st2() || {}), w = [];
-    if (g.why === "tai" || g.why === "both") w.push("Needs Taijutsu 40+");
+    if (g.why === "tai" || g.why === "both") w.push("Needs Strength 40+");
     if (g.why === "other" || g.why === "both") w.push("Other combat stats must be 25 or less");
     let c = null, d = null; try { c = JSON.parse(ls("shinobi_cloud_v1") || "null"); d = JSON.parse(ls("sl_eco_w") || "null"); } catch (e) {}
     const cr = c && typeof c.code === "string" && typeof c.dev === "string" ? { cc: c.code, dev: c.dev, ...(d && d.wid ? { wid: d.wid } : {}) }
@@ -278,7 +278,7 @@ export function redraw() {
   if (!pane || !pane.classList.contains("on")) return; const r = V.rec || { q: 0, u: 0, m: [], clues: [] }, n = openLock(), e = V.elig;
   let h = `<div class="row" style="justify-content:space-between"><h3>${esc(SYS.name.toUpperCase())}</h3><button data-a="x">Close</button></div>`;
   h += `<small>${esc(SYS.master)}, ${esc(SYS.masterTitle)} \u00b7 ${esc(SYS.spot)} \u00b7 Exhaustion ${Math.round(meter())}/100</small>`;
-  if (e && !e.ok) h += `<div class="lk" style="--c:#a44"><b>Not a full Taijutsu build</b><br><small>${(e.why || []).map(esc).join("<br>")}</small></div>`;
+  if (e && !e.ok) h += `<div class="lk" style="--c:#a44"><b>Not a full Strength build</b><br><small>${(e.why || []).map(esc).join("<br>")}</small></div>`;
   if (r.q < 8) { const Q = QUEST[Math.min(r.q, QUEST.length - 1)]; h += `<div class="lk" style="--c:#d8b060"><b>${esc(SYS.quest)}: ${esc(Q.name)}</b><br><small>${esc(Q.obj)}</small><div class="row"><button data-a="quest">Continue</button></div></div>`; }
   for (let k = 1; k <= D.G125_MAX; k++) { const G = GATES[k], T = TRIALS[k], has = r.u >= k, tech = TECH.find((x) => x.gate === k);
     h += `<div class="lk${has ? "" : " off"}" style="--c:${G.color}"><b>${esc(G.title)}: ${esc(G.name)}</b> <small>x${G.dmg} Taijutsu \u00b7 mastery ${Math.floor((r.m || [])[k] || 0)}/100</small><br><small>${esc(G.desc)}</small><br><small>Technique: ${esc(tech ? tech.name : "")}</small><div class="row">`;

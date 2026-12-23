@@ -29,9 +29,9 @@
   // Eight Gates line (qj257): F.gatesOk on SPENT points. Display only; the server decides (srv209).
   function gateText(g) {
     if (!g) return { state: "", why: "" };
-    if (g.ok) return { state: "Unlocked", why: "Taijutsu 40+ and other combat stats 25 or less." };
+    if (g.ok) return { state: "Unlocked", why: "Strength 40+ and other combat stats 25 or less." };
     var w = [];
-    if (g.why === "tai" || g.why === "both") w.push("Needs Taijutsu 40+");
+    if (g.why === "tai" || g.why === "both") w.push("Needs Strength 40+");
     if (g.why === "other" || g.why === "both") w.push("Other combat stats must be 25 or less");
     return { state: "Locked", why: w.join(". ") + "." };
   }
