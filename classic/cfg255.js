@@ -30,20 +30,20 @@
     // nine progression titles (display only, never a village Kage, never used for exam or mission gates)
     titles: [
       [1, "Academy Student"], [51, "Genin"], [151, "Chunin"], [301, "Special Jonin"], [451, "Jonin"],
-      [601, "Elite Jonin"], [751, "Kage Class"], [901, "Legendary Shinobi"], [1000, "Shinobi Legend"]
+      [601, "Elite Jonin"], [751, "Sovereign Class"], [901, "Legendary Shinobi"], [1000, "Shinobi Legend"]
     ],
     // stat milestones (allocated points in one stat). Names from the spec (line 140).
     milestones: [10, 25, 50, 75, 100, 150, 200, 250],
     msNames: ["Initiate", "Advanced", "Expert", "Master", "Grandmaster", "Elite", "Legendary", "Maximum Mastery"],
-    // milestone bonuses, one row per milestone, modest and stat specific (CHOICE numbers).
-    // mul keys start at 1 and add the number; add keys start at 0. Totals at 250 are in NOTES.
+    // milestone bonuses, one row per milestone, stat specific. FINAL (m277, picked by MyCo at Ricky's request): every stat
+    // ends at the same weight (3 or 4 effects, about +10% each at 250); bigger steps at 100+ where points count less. mul keys start at 1 and add the number; add keys start at 0.
     msFx: {
-      n: [{ jCost: -0.02 }, { jCd: -0.03 }, { jDmg: 0.04 }, { jCost: -0.03, sign: 0.05 }, { jDmg: 0.05 }, { jCd: -0.03, sign: 0.05 }, { jDmg: 0.04 }, { jCost: -0.02, jDmg: 0.03 }],
-      t: [{ dodgeCost: -0.05 }, { knock: 0.05 }, { fist: 0.04 }, { combo: 0.06 }, { heavyT: 0.06 }, { critT: 0.02 }, { fist: 0.04 }, { combo: 0.04, critT: 0.01 }],
-      g: [{ seeVeil: 1 }, { stun: 0.05 }, { senseR: 10 }, { vsStun: 0.05 }, { slow: 0.08 }, { stun: 0.05 }, { senseR: 10 }, { vsStun: 0.05 }],
-      k: [{ swing: -0.05 }, { heavyK: 0.05 }, { sword: 0.04 }, { vsGuard: 0.06 }, { swordCrit: 0.03 }, { sword: 0.04 }, { heavyK: 0.05 }, { vsGuard: 0.04 }],
-      c: [{ chargeEff: 0.02 }, { cMax: 0.03 }, { cBlock: 0.1 }, { control: 0.03 }, { cMax: 0.05 }, { chargeEff: 0.03 }, { control: 0.03 }, { cMax: 0.04 }],
-      h: [{ armor: 2 }, { hMax: 0.03 }, { dr: 0.01 }, { armor: 3 }, { hMax: 0.05 }, { dr: 0.01 }, { hMax: 0.03 }, { dr: 0.01 }]
+      n: [{ jCost: -0.02 }, { jCd: -0.02 }, { jDmg: 0.03 }, { jCost: -0.02, sign: 0.05 }, { jDmg: 0.04, jCd: -0.02 }, { jCost: -0.03, jCd: -0.03 }, { jDmg: 0.04, sign: 0.05 }, { jDmg: 0.04, jCost: -0.03, jCd: -0.03 }],
+      t: [{ dodgeCost: -0.05 }, { knock: 0.05 }, { fist: 0.03 }, { combo: 0.05 }, { heavyT: 0.05, fist: 0.03 }, { critT: 0.015, knock: 0.05 }, { fist: 0.03, combo: 0.05 }, { heavyT: 0.05, fist: 0.03, critT: 0.015, dodgeCost: -0.05 }],
+      g: [{ seeVeil: 1 }, { stun: 0.05 }, { senseR: 10 }, { vsStun: 0.05 }, { slow: 0.05, stun: 0.05 }, { senseR: 10 }, { vsStun: 0.05, slow: 0.05 }, { stun: 0.05, senseR: 10 }],
+      k: [{ swing: -0.05 }, { heavyK: 0.05 }, { sword: 0.03 }, { vsGuard: 0.05 }, { swordCrit: 0.015, sword: 0.03 }, { heavyK: 0.05 }, { sword: 0.03, vsGuard: 0.05 }, { sword: 0.03, swordCrit: 0.015, swing: -0.05 }],
+      c: [{ chargeEff: 0.02 }, { cMax: 0.03 }, { cBlock: 0.05 }, { control: 0.03 }, { cMax: 0.04, chargeEff: 0.02 }, { cBlock: 0.05 }, { control: 0.03, cMax: 0.02 }, { cMax: 0.03, chargeEff: 0.02 }],
+      h: [{ armor: 2 }, { hMax: 0.03 }, { dr: 0.01 }, { armor: 2, hMax: 0.02 }, { hMax: 0.03, dr: 0.01 }, { armor: 2 }, { hMax: 0.02, dr: 0.01 }, { hMax: 0.02, dr: 0.01 }]
     },
     mulKeys: ["jCost", "jCd", "jDmg", "sign", "dodgeCost", "knock", "fist", "combo", "heavyT", "stun", "vsStun", "slow", "swing", "heavyK", "sword", "vsGuard", "cMax", "cBlock", "hMax"],
     addKeys: ["critT", "seeVeil", "senseR", "swordCrit", "chargeEff", "control", "armor", "dr"],

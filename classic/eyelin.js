@@ -24,7 +24,7 @@ export const FALLBACK_NATIVE = {
 export const EYE_IDS = Object.keys(FALLBACK_NATIVE);
 /* native routes the DOJUTSU table doesn't list: the Uchiha awaken the Rinnegan through their own Sage path (rn3.js) */
 export const NATIVE_EXTRA = { rinnegan: ["uchiha"] };
-export const CLAN_NAMES = { uchiha: "Uchiha", hyuga: "Hyuga", otsutsuki: "Otsutsuki", karma: "Karma", ketsuryu: "Ketsuryu", rin: "Rin", celestial: "Ryukami", gojo: "Gojo", owner: "Owner-made" };
+export const CLAN_NAMES = { uchiha: "Hiiro", hyuga: "Shiroma", otsutsuki: "Otsutsuki", karma: "Karma", ketsuryu: "Ketsuryu", rin: "Rin", celestial: "Ryukami", gojo: "Gojo", owner: "Owner-made" };
 export const ATT = [0, 300, 900, 2000, 3800, 6000];          // attunement XP for level 0..5
 export const ATT_NAMES = ["Foreign", "Settling", "Accepted", "Bonded", "Harmonized", "Kindred"];
 export const STAGE_ATT = { def: { 2: 1, 3: 2 }, sixeyes: { 2: 2, 3: 4 } };   // acquired stage evolutions need this attunement
@@ -89,7 +89,7 @@ export const BOSSES = {
   veyl: { name: "Veyl", title: "The Ashen Twin", lv: 61, hp: 13, dmg: 1.45, color: "#d0001a", ap: AP("#2a2a2e", "#d0001a", "#1a1012", { cloak: "travel" }),
     p2: "Veyl: \u201cMy brother's light never dimmed. Mine will not either.\u201d", end: "Veyl: \u201cTake both flames. Burn brighter than we did.\u201d" },
   kagerou: { name: "Kagerou", title: "Husk of the Ten Moons", lv: 71, hp: 14, dmg: 1.5, color: "#d8c8ff", ap: AP("#e8e0ff", "#d8c8ff", "#2a2438", { hairstyle: "long" }),
-    p2: "Kagerou: \u201cTen moons. One dream. You are already asleep.\u201d", end: "The husk empties. Nine tomoe settle into the ripple." },
+    p2: "Kagerou: \u201cTen moons. One dream. You are already asleep.\u201d", end: "The husk empties. Nine facets settle into the ripple." },
   sorahane: { name: "Sorahane", title: "The Azure Phantom", lv: 72, hp: 14, dmg: 1.5, color: "#bff4ff", ap: AP("#f4f8ff", "#bff4ff", "#18202e"),
     p2: "Sorahane: \u201cI see the chakra between your heartbeats.\u201d", end: "Sorahane: \u201cBoundless sight. Try not to drown in it.\u201d" },
   echowarden: { name: "The Echo Warden", title: "Keeper of the Ring", lv: 66, hp: 12, dmg: 1.4, color: "#e0102c", ap: AP("#2a0810", "#e0102c", "#1a0a20", { cloak: "travel" }),
@@ -120,7 +120,7 @@ export const PATHS = {
       { k: "squad", site: "riftfield", size: 4, waves: 3, ev: "rift", txt: "Close 3 rifts during a Rift Bloom (defeat what comes through)" }] },
   mangekyo: { eye: "mangekyo", stage: 1, name: "Hall of Sorrow", lvl: 40, ryo: 15000,
     req: { own: ["sharingan", 3, "acquired"], att: ["sharingan", 3] },
-    lead: "A grafted Sharingan can turn, but only through grief. Find the journals of the Hall of Sorrow.",
+    lead: "A grafted Mirror Eye can turn, but only through grief. Find the journals of the Hall of Sorrow.",
     steps: [{ k: "stones", sites: ["sorrow1", "sorrow2", "sorrow3"], txt: "Find the three journals of the Hall of Sorrow" },
       { k: "boss", boss: "griefmirror", site: "sorrow1", txt: "Face the Grief Mirror in the Hall of Sorrow" }] },
   tenseigan: { eye: "tenseigan", stage: 1, name: "Moonwell Observatory", lvl: 45, ryo: 16000,
@@ -136,12 +136,12 @@ export const PATHS = {
       { k: "boss", boss: "saiga", site: "prophet", txt: "Defeat Saiga, the Hollow Prophet" }] },
   eternal: { eye: "eternal", stage: 1, name: "The Ashen Twin", lvl: 60, ryo: 40000,
     req: { own: ["mangekyo", 1, "acquired"], att: ["mangekyo", 5], bossWith: ["mangekyo", 8] },
-    lead: "A grafted Mangekyo goes dark unless a second flame joins it. Only an Ashen Twin carries one.",
+    lead: "A grafted Shattered Eye goes dark unless a second flame joins it. Only an Ashen Twin carries one.",
     steps: [{ k: "go", site: "ashaltar", txt: "Find the Ashen Altar far up the North Road" },
       { k: "boss", boss: "veyl", site: "ashaltar", ev: "eclipse", txt: "During a Crimson Eclipse, defeat Veyl, the Ashen Twin" }] },
   rinnesharingan: { eye: "rinnesharingan", stage: 1, name: "Ten Moons", lvl: 70, ryo: 50000,
     req: { own: ["rinnegan", 1], att: ["rinnegan", 5], bossWith: ["rinnegan", 15] },
-    lead: "When ten moons align, a husk wearing the nine-tomoe ripple walks the far east.",
+    lead: "When ten moons align, a husk wearing the nine-facet ripple walks the far east.",
     steps: [{ k: "boss", boss: "kagerou", site: "tenmoon", ev: "tenmoon", txt: "During a Ten-Moon Convergence, defeat Kagerou on Ten-Moon Ridge" }] },
   sixeyes: { eye: "sixeyes", stage: 1, name: "Starless Sky", lvl: 70, ryo: 60000,
     req: { attAny: 5, xpAny: 2000 },
@@ -373,9 +373,9 @@ export function canSusanoo(p){
 export function susanooWhy(p){
   p = p === undefined ? profile() : p;
   if(!p) return "No character";
-  if(stageOf(p, "eternal") < 1) return "Requires the Eternal Mangekyo";
+  if(stageOf(p, "eternal") < 1) return "Requires the Undying Mirror Eye";
   if(canSusanoo(p)) return "";
-  return "Susanoo answers only Uchiha blood, or an acquired Eternal Mangekyo you have equipped";
+  return "Spirit Colossus answers only Hiiro blood, or an acquired Undying Mirror Eye you have equipped";
 }
 
 /* ------------------------------------------------------------------ world events ------------------------------------------------------------------ */

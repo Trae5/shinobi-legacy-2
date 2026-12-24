@@ -16,7 +16,7 @@
   "use strict";
   var W = typeof window !== "undefined" ? window : globalThis;
   if (W.BEAST173 && W.BEAST173.VER) return;
-  var VER = "up173.1", KEY = "slBeast173_lost", DESIG = "Former Jinchuriki";
+  var VER = "up173.1", KEY = "slBeast173_lost", DESIG = "Former Beast Host";
   var stats = { checks: 0, lost: 0, stripped: 0, blocked: {}, restores: {}, refused: {}, saves: 0, cleaned: 0, cine3d: 0, cine3dFail: 0, cine2d: 0, errors: 0, lastErr: "" };
   var ownerDepth = 0, cache = { pr: null, t: 0, v: false }, dirty = false, inGuard = false, toastT = 0;
   function err(e) { stats.errors++; try { stats.lastErr = String(e && e.message || e).slice(0, 200); } catch (x) {} }

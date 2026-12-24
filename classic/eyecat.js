@@ -12,12 +12,12 @@ const RES_VER = "up33-1";
 // notes: extra real effects that are not in fx (each confirmed in game.js / rn3.js, see the audit).
 // fam: techniques that belong to the eye's family (Rin / Celestial techniques in JUTSU).
 const STATIC = {
-  byakugan: { art: "veins", name: "Byakugan", color: "#f0eeff", clans: ["hyuga", "otsutsuki"], maxStage: 3,
-    hint: "Pale eyes said to open for the Hyuga as their clan mastery grows.",
-    how: "Hyuga: opens at clan mastery 2. Otsutsuki: opens at clan mastery 3." },
+  byakugan: { art: "veins", name: "White Sight", color: "#f0eeff", clans: ["hyuga", "otsutsuki"], maxStage: 3,
+    hint: "Pale eyes said to open for the Shiroma as their clan mastery grows.",
+    how: "Shiroma: opens at clan mastery 2. Otsutsuki: opens at clan mastery 3." },
   tenseigan: { art: "tensei", name: "Tenseigan", color: "#6ad8ff", clans: ["hyuga", "otsutsuki"],
-    hint: "Whispers say it blooms from a Byakugan that has seen everything.",
-    how: "Evolve a Perfect Sight Byakugan (stage 3) after your clan is awakened." },
+    hint: "Whispers say it blooms from a White Sight that has seen everything.",
+    how: "Evolve the White Sight to Perfect Sight (stage 3) after your clan is awakened." },
   sixeyes: { art: "sixeyes", name: "Six Eyes", color: "#bff4ff", clans: ["gojo"], maxStage: 3, unobtainable: true,
     desc: "The eyes of the Gojo clan. The clan has not arrived in the Shinobi world yet.",
     hint: "A legend from a clan that has not arrived yet.",
@@ -25,25 +25,25 @@ const STATIC = {
   ketsuryugan: { art: "blood", name: "Ketsuryugan", color: "#ff1a3a", clans: ["ketsuryu"], maxStage: 2,
     hint: "Blood remembers. Ketsuryu masters are said to see red.",
     how: "Ketsuryu: opens at clan mastery 4." },
-  sharingan: { art: "tomoe", name: "Sharingan", color: "#e0141e", clans: ["uchiha"], maxStage: 3,
-    hint: "Awakens in Uchiha eyes as their clan mastery grows.",
-    how: "Uchiha: opens at clan mastery 2, then gains tomoe through eye XP." },
-  mangekyo: { art: "pinwheel", name: "Mangekyo Sharingan", color: "#c4000c", clans: ["uchiha"],
-    hint: "Born from loss, or from a Sharingan pushed to its limit.",
-    how: "Evolve a 3-tomoe Sharingan, or finish the Uchiha quest Bond of Loss." },
-  eternal: { art: "ems", name: "Eternal Mangekyo", color: "#d0001a", clans: ["uchiha"],
-    hint: "A Mangekyo that never dims. Someone in the Hollow Ruins knows the way.",
-    how: "Evolve the Mangekyo, or finish the Uchiha quest Borrowed Light.",
-    notes: [(globalThis.__slSusanoo2 === false ? "Unlocks Susanoo (4 stages)." : "Unlocks Susanoo (5 stages: Ribcage, Skeletal, Armored, Complete, Full).") + (globalThis.__slSusUchiha === false ? "" : " Uchiha or Eternal Mangekyo only: the Uchiha clan, or anyone with this eye equipped (acquired eyes strain and drain more).") + " Susanoo strains your eyes until you have 600 Eternal Mangekyo XP or a Rinnegan."] },
-  rinnegan: { art: "rings", name: "Rinnegan", color: "#b9a4ff", clans: ["otsutsuki"],
-    hint: "Ripples for the Otsutsuki, or for an Uchiha who receives the Sage's gift.",
-    how: "Otsutsuki: awaken it at clan mastery 8 (level 35). Uchiha with the Eternal Mangekyo: finish The Sage's Gift.",
-    notes: ["Removes Susanoo eye strain."],
+  sharingan: { art: "tomoe", name: "Mirror Eye", color: "#e0141e", clans: ["uchiha"], maxStage: 3,
+    hint: "Awakens in Hiiro eyes as their clan mastery grows.",
+    how: "Hiiro: opens at clan mastery 2, then gains facets through eye XP." },
+  mangekyo: { art: "pinwheel", name: "Shattered Mirror Eye", color: "#c4000c", clans: ["uchiha"],
+    hint: "Born from loss, or from a Mirror Eye pushed to its limit.",
+    how: "Evolve a Triple Facet Mirror Eye, or finish the Hiiro quest Bond of Loss." },
+  eternal: { art: "ems", name: "Undying Mirror Eye", color: "#d0001a", clans: ["uchiha"],
+    hint: "A Shattered Eye that never dims. Someone in the Hollow Ruins knows the way.",
+    how: "Evolve the Shattered Eye, or finish the Hiiro quest Borrowed Light.",
+    notes: [(globalThis.__slSusanoo2 === false ? "Unlocks Spirit Colossus (4 stages)." : "Unlocks Spirit Colossus (5 stages: Ribcage, Skeletal, Armored, Complete, Full).") + (globalThis.__slSusUchiha === false ? "" : " Hiiro or Undying Mirror Eye only: the Hiiro clan, or anyone with this eye equipped (acquired eyes strain and drain more).") + " Spirit Colossus strains your eyes until you have 600 Undying Mirror Eye XP or a Ripple Eye."] },
+  rinnegan: { art: "rings", name: "Ripple Eye", color: "#b9a4ff", clans: ["otsutsuki"],
+    hint: "Ripples for the Otsutsuki, or for a Hiiro who receives the Sage's gift.",
+    how: "Otsutsuki: awaken it at clan mastery 8 (level 35). Hiiro with the Undying Mirror Eye: finish The Sage's Gift.",
+    notes: ["Removes Spirit Colossus eye strain."],
     acts: [{ name: "Rinne Swap", icon: "⟲", cost: 22, cooldown: 10, key: "Shift+Digit9", setting: "rnswap",
       desc: "Swap places with the enemy you face within 24 m (needs your eyes on)." }] },
-  rinnesharingan: { art: "rinnesh", name: "Rinne Sharingan", color: "#d8c8ff", clans: ["otsutsuki"],
-    hint: "Only the mightiest Rinnegan can open the eye of the Ten-Tails.",
-    how: "Evolve the Rinnegan (Otsutsuki only)." },
+  rinnesharingan: { art: "rinnesh", name: "Abyss Mirror Eye", color: "#d8c8ff", clans: ["otsutsuki"],
+    hint: "Only the mightiest Ripple Eye can open the eye of the Ten-Tails.",
+    how: "Evolve the Ripple Eye (Otsutsuki only)." },
   jougan: { art: "jougan", name: "Jougan", color: "#a8d8ff", clans: ["otsutsuki", "karma"], maxStage: 2,
     hint: "Pure eyes that see across dimensions, for the Otsutsuki and Karma.",
     how: "Otsutsuki or Karma: awaken it at clan mastery 6 (level 25)." },
@@ -69,7 +69,7 @@ const ORDER = ["creation", "rinshogan", "eternal", "jougan", "mangekyo", "rinneg
 const TIER_COL = { Common: "#c8c8c8", Uncommon: "#4fd16a", Rare: "#4fa3ff", Epic: "#b46bff", Legendary: "#ff9f2e",
   Mythical: "#ff5fd0", Secret: "#ffcf4a", Celestial: "#fff1b8", Owner: "#ff7ad8" };
 const TIER_RANK = { Common: 1, Uncommon: 1.05, Rare: 1.1, Legendary: 1.2, Mythical: 1.35, Secret: 1.5, Celestial: 1.8 };
-const CLAN_NAME = { hyuga: "Hyuga", otsutsuki: "Otsutsuki", uchiha: "Uchiha", ketsuryu: "Ketsuryu", karma: "Karma",
+const CLAN_NAME = { hyuga: "Shiroma", otsutsuki: "Otsutsuki", uchiha: "Hiiro", ketsuryu: "Ketsuryu", karma: "Karma",
   rin: "Rin", celestial: "Ryukami", gojo: "Gojo", any: "Any clan" };
 
 // ---------------------------------------------------------------- helpers (pure)
@@ -179,7 +179,7 @@ export function synergyOf(D, sl){
   const a = closureOf(D, sl.L), b = closureOf(D, sl.R);
   return (a.has("eternal") && b.has("rinnegan")) || (a.has("rinnegan") && b.has("eternal"));
 }
-export const SYNERGY_TEXT = "Synergy: Susanoo without backlash";
+export const SYNERGY_TEXT = "Synergy: Spirit Colossus without backlash";
 export function buildEntries(deps, app){
   const D = deps.DOJUTSU || {}, p = (app && app.profile) || null, eyes = profEyes(p), owner = isOwner(app);
   const live = Object.keys(D).filter(id => D[id] && (D[id].wave === undefined || D[id].wave === 1));
@@ -224,7 +224,7 @@ export function buildEntries(deps, app){
       extraKeys: [], acts: (st.acts || []).map(a => ({ ...a, keyLabel: keyLabel(a.setting in ckey ? ckey[a.setting] : a.key, deps.fmtKey) || "no key set" }))
     };
     { const LN = globalThis.SLDojutsu; if(LN && LN.flagOn && LN.flagOn()) try{ e.origin = LN.originOf(p, id); e.att = LN.attInfo(p, id); e.lin = LN.hintFor(id, p); if(e.lin && e.lin.how && id !== "customeye"){ e.unobtainable = false; e.how = (st.how ? st.how + " " : "") + e.lin.how; } }catch(err){} }
-    if(id === "eternal" && (!globalThis.__SLsusOk || globalThis.__SLsusOk(p))) e.extraKeys.push({ label: "Susanoo", key: keyLabel(ckey.susanoo || dkeys.susanoo || "KeyP", deps.fmtKey) });
+    if(id === "eternal" && (!globalThis.__SLsusOk || globalThis.__SLsusOk(p))) e.extraKeys.push({ label: "Spirit Colossus", key: keyLabel(ckey.susanoo || dkeys.susanoo || "KeyP", deps.fmtKey) });
     for(const [k, def, label] of st.keys || []) e.extraKeys.push({ label, key: keyLabel(ckey[k] || dkeys[k] || def, deps.fmtKey) || "no key set" });
     if(id === "rinshogan"){
       const W = deps.RIN_STAGES;
@@ -656,7 +656,7 @@ export function eyeCatalog(deps, app, root, go){
           e.lin && e.lin.steps && e.lin.steps.length && !e.owned ? h("div", { class: "ecLine ecAcq", "data-acq": e.id }, h("b", {}, "Acquire it: "), e.lin.how, ...e.lin.steps.map((s, i) => h("div", { class: "ecLine", style: { opacity: s.done ? ".6" : "1" } }, `${s.done ? "\u2714" : s.cur ? "\u25b6" : (i + 1) + "."} ${s.txt}`))) : null,
           !dim && e.maxStage > 1 ? h("div", { class: "ecLine" }, e.owned ? `Stage ${e.stage} / ${e.maxStage}` : `${e.maxStage} stages`) : null,
           e.active ? h("div", { class: "ecLine", style: { color: "#2ad07a" } }, "Active now") : e.equipped ? h("div", { class: "ecLine", style: { color: "#e8c66a" } }, "Equipped (eyes off)") : null, eqRow(e),
-          !dim && (e.id === "eternal" || closureOf(deps.DOJUTSU, e.id).has("rinnegan")) ? h("div", { class: "ecLine ecSynNote" }, synergyOf(deps.DOJUTSU, slotsOf(app && app.profile, list.filter(x => x.owned).map(x => x.id))) ? SYNERGY_TEXT + " (active)" : `Pair it with ${e.id === "eternal" ? "a Rinnegan" : "the Eternal Mangekyo"} in your other eye: Susanoo without backlash.`) : null)),
+          !dim && (e.id === "eternal" || closureOf(deps.DOJUTSU, e.id).has("rinnegan")) ? h("div", { class: "ecLine ecSynNote" }, synergyOf(deps.DOJUTSU, slotsOf(app && app.profile, list.filter(x => x.owned).map(x => x.id))) ? SYNERGY_TEXT + " (active)" : `Pair it with ${e.id === "eternal" ? "a Ripple Eye" : "the Undying Mirror Eye"} in your other eye: Spirit Colossus without backlash.`) : null)),
         ...body,
         shown.length > 1 && idx >= 0 ? h("div", { class: "ecNav" },
           h("button", { type: "button", "data-ecnav": "-1", onclick: () => { sfx(); open(shown[(idx - 1 + shown.length) % shown.length].id); } }, "‹ Previous"),

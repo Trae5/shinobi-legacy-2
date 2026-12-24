@@ -21,11 +21,11 @@ export const G125_SYSTEM = { name: "The Eight Sinew Locks", short: "Sinew Locks"
 export const G125_GATES = [
   null,
   { n: 1, id: "kindling",   name: "Kindling Lock",    title: "First Lock",   dmg: 1.08, aspd: 1.06, spd: 1.06, stam: 1.10, armor: 1.00, drain: 0,   rate: 0.55, min: 3,  start: 95, lock: 0,   collapse: 20,  weak: 0,   lvl: 60,  taiSP: 520, pvp: .6,
-    color: "#ffd88a", eye: "#fff1c9", trail: "#ffe7b0", aura: "shimmer", desc: "The body's first restraint loosens. Movement and Taijutsu flow a step faster; a faint warm shimmer." },
+    color: "#ffd88a", eye: "#fff1c9", trail: "#ffe7b0", aura: "shimmer", desc: "The body's first restraint loosens. Movement and Strength flow a step faster; a faint warm shimmer." },
   { n: 2, id: "tidebreath", name: "Tidebreath Lock",  title: "Second Lock",  dmg: 1.13, aspd: 1.09, spd: 1.08, stam: 1.45, armor: 1.00, drain: 0,   rate: 0.8,  min: 5,  start: 92, lock: 0,   collapse: 25,  weak: 0,   lvl: 70,  taiSP: 530, pvp: .6,
     color: "#7fe0c4", eye: "#d6fff3", trail: "#a8f0dc", aura: "breath", desc: "Breath runs deep. Stamina returns much faster so combos keep going. Not a heal." },
   { n: 3, id: "ironpulse",  name: "Ironpulse Lock",   title: "Third Lock",   dmg: 1.19, aspd: 1.13, spd: 1.12, stam: 1.50, armor: .97,  drain: .15, rate: 1.15, min: 8,  start: 88, lock: 4,   collapse: 35,  weak: 0,   lvl: 80,  taiSP: 545, pvp: .55,
-    color: "#d9a35b", eye: "#ffd9a0", trail: "#e8b878", aura: "pulse", desc: "The pulse hardens. Taijutsu speed and reaction jump; the body starts to pay a little." },
+    color: "#d9a35b", eye: "#ffd9a0", trail: "#e8b878", aura: "pulse", desc: "The pulse hardens. Strength speed and reaction jump; the body starts to pay a little." },
   { n: 4, id: "crimsonvein",name: "Crimson Vein Lock",title: "Fourth Lock",  dmg: 1.28, aspd: 1.17, spd: 1.16, stam: 1.55, armor: .94,  drain: .35, rate: 1.65, min: 12, start: 82, lock: 10,  collapse: 50,  weak: 15,  lvl: 95,  taiSP: 560, pvp: .5,
     color: "#e0302a", eye: "#ff6b5e", trail: "#ff4a3a", aura: "veins", desc: "Red energy pours out, the skin flushes and the veins rise. Strikes become dangerous." },
   { n: 5, id: "thunderbone",name: "Thunderbone Lock", title: "Fifth Lock",   dmg: 1.39, aspd: 1.21, spd: 1.20, stam: 1.60, armor: .92,  drain: .55, rate: 2.2,  min: 16, start: 76, lock: 20,  collapse: 70,  weak: 30,  lvl: 110, taiSP: 575, pvp: .45,
@@ -89,10 +89,10 @@ export function g125Summary(nodes, costOf) {
 /* -> { ok, gate (highest lock the BUILD allows, 0..8), why: [reasons for the first missing lock] } */
 export function g125Eligible(sum, ctx) {
   const E = G125_ELIG, why = [], lvl = Math.floor(+ctx.level || 0), weapon = String(ctx.weapon || "fist");
-  if (sum.tai < E.taiSP) why.push("Taijutsu tree: " + sum.tai + "/" + E.taiSP + " SP");
-  for (const [id, r] of E.req) if ((sum.owned[id] || 0) < r) why.push("Missing Taijutsu skill: " + id);
+  if (sum.tai < E.taiSP) why.push("Strength tree: " + sum.tai + "/" + E.taiSP + " SP");
+  for (const [id, r] of E.req) if ((sum.owned[id] || 0) < r) why.push("Missing Strength skill: " + id);
   if (sum.str < E.str) why.push("Body Conditioning STR: " + sum.str + "/" + E.str);
-  if (sum.off > E.offCap) why.push("Too much Ninjutsu/Genjutsu/weapon training: " + sum.off + " SP (max " + E.offCap + ")");
+  if (sum.off > E.offCap) why.push("Too much Arts/Mirage/weapon training: " + sum.off + " SP (max " + E.offCap + ")");
   if (weapon !== E.weapon) why.push("Fight bare-handed (unequip your " + weapon + ")");
   if (lvl < E.lvl) why.push("Level " + lvl + "/" + E.lvl);
   if (ctx.issues && ctx.issues.length) why.push("Skill tree failed the server check");
@@ -101,8 +101,8 @@ export function g125Eligible(sum, ctx) {
   for (let k = 1; k <= G125_MAX; k++) {
     const G = G125_GATES[k], miss = [];
     if (lvl < G.lvl) miss.push("Level " + lvl + "/" + G.lvl);
-    if (sum.tai < G.taiSP) miss.push("Taijutsu tree " + sum.tai + "/" + G.taiSP + " SP");
-    for (const [id, r] of (E.perGate[k] || [])) if ((sum.owned[id] || 0) < r) miss.push("Missing Taijutsu skill: " + id);
+    if (sum.tai < G.taiSP) miss.push("Strength tree " + sum.tai + "/" + G.taiSP + " SP");
+    for (const [id, r] of (E.perGate[k] || [])) if ((sum.owned[id] || 0) < r) miss.push("Missing Strength skill: " + id);
     if (miss.length) { wn.push(...miss); break; }
     gate = k;
   }
@@ -120,7 +120,7 @@ export const G125_QUEST = [
   { s: 1, id: "rumors",   name: "Rumors of the Iron Hermit", obj: "Find 3 clues about a hermit who trains the body past its limits (scrawled notes, cracked training posts, a broken weight).", clues: 3 },
   { s: 2, id: "discover", name: "The Hollow Cedar",         obj: "Follow the clues to the hidden clearing and find the hermit." },
   { s: 3, id: "speak",    name: "An Old Man and a Boulder", obj: "Speak to Garan Tetsuo." },
-  { s: 4, id: "prove",    name: "Nothing but Fists",        obj: "Show Garan a full Taijutsu build (Taijutsu tree, Body Conditioning, bare hands, no Ninjutsu/Genjutsu/weapon training)." },
+  { s: 4, id: "prove",    name: "Nothing but Fists",        obj: "Show Garan a full Strength build (Strength tree, Body Conditioning, bare hands, no Arts/Mirage/weapon training)." },
   { s: 5, id: "intro",    name: "The Body Is the Weapon",   obj: "Hear the first lesson: what the locks are and what they cost." },
   { s: 6, id: "trial",    name: "Cedar Run",                obj: "Endurance and movement: run the cedar ring course and keep going until Garan says stop." },
   { s: 7, id: "return",   name: "Back to the Hermit",       obj: "Return to Garan Tetsuo." },
@@ -205,7 +205,7 @@ export function g125Close(r, now, reason) {
 /* can lock k be opened right now? -> { ok, why } (r must be advanced to now first) */
 export function g125CanOpen(r, k, now, elig) {
   k = k | 0; if (k < 1 || k > 8) return { ok: false, why: "No such lock" };
-  if (!elig || !elig.ok) return { ok: false, why: "Your build is not a full Taijutsu build" };
+  if (!elig || !elig.ok) return { ok: false, why: "Your build is not a full Strength build" };
   if (k > r.u) return { ok: false, why: "You have not been taught that lock yet" };
   if (k > elig.gate) return { ok: false, why: "Your build is not strong enough for that lock" };
   if (now < (r.lock || 0)) return { ok: false, why: "Your body is still recovering (" + Math.ceil((r.lock - now) / 1000) + " s)" };
@@ -234,7 +234,7 @@ export function g125CanTrial(r, k, elig) {
     if (r.u !== k - 1) return { ok: false, why: r.u >= k ? "Already done" : "Earlier locks first. No skipping." };
     if ((r.m[k - 1] || 0) < G125_MASTERY_UNLOCK) return { ok: false, why: "Master the " + G125_GATES[k - 1].name + " first (" + Math.floor(r.m[k - 1] || 0) + "/" + G125_MASTERY_UNLOCK + ")" };
   }
-  if (!elig || !elig.ok) return { ok: false, why: "Your build is not a full Taijutsu build" };
+  if (!elig || !elig.ok) return { ok: false, why: "Your build is not a full Strength build" };
   if (elig.gate < k) return { ok: false, why: (elig.why && elig.why[0]) || "Your build is not strong enough yet" };
   return { ok: true };
 }

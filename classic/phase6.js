@@ -304,7 +304,7 @@ window.__SL2castGate = function (pl, id, t) {
     const sv = saveOf(pl); const a6 = a6Of(sv); if (!a6) return true;
     const name = (t && t.name) || id || "";
     if (a6.arm && !a6.arm.restored && (TWO_HAND_RE.test(name) || (t && t.twoHands))) { window.__SL2castMsg = "Your missing arm can't weave that technique."; return false; }
-    if (a6.eye && !a6.eye.restored && /perfect susanoo/i.test(name)) { window.__SL2castMsg = "One eye cannot hold the Perfect Susanoo."; return false; }
+    if (a6.eye && !a6.eye.restored && /perfect susanoo/i.test(name)) { window.__SL2castMsg = "One eye cannot hold the Perfect Spirit Colossus."; return false; }
     return true;
   } catch { return true; }
 };
@@ -459,7 +459,7 @@ function renderInjuries() {
     if (a6.eye && !a6.eye.restored) {
       const lostId = eyeLostDojutsu(sv, a6);
       if (lostId) lines.push("The " + a6.eye.side + " eye held your " + lostId + ". Its powers sleep until the eye returns (or restoration).");
-      else lines.push("One-eyed: vision is diminished; the deepest ocular arts (Perfect Susanoo) are beyond a single eye.");
+      else lines.push("One-eyed: vision is diminished; the deepest ocular arts (Perfect Spirit Colossus) are beyond a single eye.");
     }
     if (lines.length) body.append(hh("div", { class: "p1card" }, hh("div", { style: { fontWeight: 800, marginBottom: "4px" } }, "What changed"), ...lines.map((l) => hh("div", { style: { fontSize: ".78rem", opacity: .85 } }, "• " + l))));
   } else {

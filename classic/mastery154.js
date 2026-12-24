@@ -218,8 +218,8 @@ export function gateBlock(k) {
   k = +k; if (!K.M154_GATE_REQ[k] || forcedOff() || !visible() || !V.me) return "";
   try { const r = W.SLGates && W.SLGates.V && W.SLGates.V.rec; if (r && r.u >= k) return ""; } catch (e) {}
   const T = V.me.tr && V.me.tr.tai, L = T ? T.L : 1;
-  if (L < K.M154_GATE_REQ[k]) return (C.GATE_NAMES[k] || "This lock") + " needs Taijutsu mastery level " + K.M154_GATE_REQ[k] + " (you are " + L + ").";
-  if (!(V.me.gate && V.me.gate[k])) return "Clear the " + (C.GATE_NAMES[k] || "gate") + " mastery trial first (SHINOBI MASTERY > Taijutsu).";
+  if (L < K.M154_GATE_REQ[k]) return (C.GATE_NAMES[k] || "This lock") + " needs Strength mastery level " + K.M154_GATE_REQ[k] + " (you are " + L + ").";
+  if (!(V.me.gate && V.me.gate[k])) return "Clear the " + (C.GATE_NAMES[k] || "gate") + " mastery trial first (SHINOBI MASTERY > Strength).";
   return "";
 }
 export function hookGates() {
@@ -303,7 +303,7 @@ function extras(tab) {
     }
   }
   if (tab === "bl") { const c = clanOf(profile()); if (c) { const R = (me.req && me.req[c]) || {}; box.append(h("h4", {}, "Bloodline requirements"), ...Object.keys(C.REQ_NAMES).map((r) => h("div", { class: "m154Req" + (R[r] ? " got" : "") }, (R[r] ? "✓ " : "○ ") + C.REQ_NAMES[r]))); } }
-  if (tab === "tai") { box.append(h("h4", {}, "Advanced Gates")); for (const k of Object.keys(K.M154_GATE_REQ)) { const ok = me.gate && me.gate[k]; const L = (me.tr && me.tr.tai && me.tr.tai.L) || 1; box.append(h("div", { class: "m154Req" + (ok ? " got" : "") }, (ok ? "✓ " : "○ ") + C.GATE_NAMES[k] + " · Taijutsu " + K.M154_GATE_REQ[k], !ok && L >= K.M154_GATE_REQ[k] ? btn("Gate trial", () => drill({ mode: "gate", k: +k })) : null)); } }
+  if (tab === "tai") { box.append(h("h4", {}, "Advanced Gates")); for (const k of Object.keys(K.M154_GATE_REQ)) { const ok = me.gate && me.gate[k]; const L = (me.tr && me.tr.tai && me.tr.tai.L) || 1; box.append(h("div", { class: "m154Req" + (ok ? " got" : "") }, (ok ? "✓ " : "○ ") + C.GATE_NAMES[k] + " · Strength " + K.M154_GATE_REQ[k], !ok && L >= K.M154_GATE_REQ[k] ? btn("Gate trial", () => drill({ mode: "gate", k: +k })) : null)); } }
   box.append(h("h4", {}, C.UI.talent));
   const tl = h("div", { class: "m154Tal" });
   for (const a of Object.keys(C.TALENTS)) tl.append(btn(h("span", {}, h("b", {}, C.TALENTS[a].name), h("small", {}, C.TALENTS[a].desc)), () => pickTalent(a), me.tal && me.tal.a === a ? "on" : ""));

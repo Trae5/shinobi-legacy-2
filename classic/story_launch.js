@@ -305,7 +305,7 @@ export const DURATION = 58.2;
 export const LINES = [
   [3.0, 8.8, "", "Long before anyone knew your name... a village slept beneath a red moon.", "narr"],
   [10.6, 14.6, "MIDWIFE", "Listen to that cry. This one is going to shake the mountains.", "old"],
-  [15.6, 18.0, "WATCHTOWER", "Tailed beast on the ridge! Wake the village!", "shout"],
+  [15.6, 18.0, "WATCHTOWER", "Sealed beast on the ridge! Wake the village!", "shout"],
   [18.2, 21.2, "", "That night, a shadow with many tails crossed the moon. The village never forgot.", "narr"],
   [22.2, 25.4, "INSTRUCTOR HAGANE", "Again! A shinobi who misses twice doesn't get a third throw.", "old"],
   [25.8, 28.4, "YOU", "Then I just won't miss.", "kid"],

@@ -11,8 +11,8 @@ export const VER = "d2-1";
 /* ---------- eyes ---------- */
 export const OWNER12 = ["creation", "rinnegan", "eternal", "jougan", "mangekyo", "rinnesharingan", "sharingan", "ketsuryugan", "byakugan", "sixeyes", "tenseigan", "customeye"];
 export const EYES = [...OWNER12, "rinshogan"];   // Rinshogan is a real eye in the game, so it gets pairs too
-export const NAMES = { creation: "Eyes of Creation", rinnegan: "Rinnegan", eternal: "Eternal Mangekyo", jougan: "Jougan", mangekyo: "Mangekyo Sharingan",
-  rinnesharingan: "Rinne Sharingan", sharingan: "Sharingan", ketsuryugan: "Ketsuryugan", byakugan: "Byakugan", sixeyes: "Six Eyes", tenseigan: "Tenseigan",
+export const NAMES = { creation: "Eyes of Creation", rinnegan: "Ripple Eye", eternal: "Undying Mirror Eye", jougan: "Jougan", mangekyo: "Shattered Mirror Eye",
+  rinnesharingan: "Abyss Mirror Eye", sharingan: "Mirror Eye", ketsuryugan: "Ketsuryugan", byakugan: "White Sight", sixeyes: "Six Eyes", tenseigan: "Tenseigan",
   customeye: "Custom Dojutsu", rinshogan: "Rinshogan" };
 /* how heavy an eye is to carry alone (0..1): drives single-eye penalties and the auto pair */
 export const POWER = { creation: 1, rinnesharingan: .95, eternal: .9, rinnegan: .85, tenseigan: .85, jougan: .75, mangekyo: .7, sixeyes: .7, rinshogan: .7,
@@ -21,9 +21,9 @@ export const FAM = { sharingan: "uchiha", mangekyo: "uchiha", eternal: "uchiha",
   byakugan: "moon", tenseigan: "moon", jougan: "void", creation: "divine", sixeyes: "azure", ketsuryugan: "blood", customeye: "wild" };
 /* what each family brings to any pair (applied once per eye, so a pair's numbers depend on both eyes) */
 export const FLAVOR = {
-  uchiha: { crit: .02, iframes: .03, txt: "Sharingan line: sharper reads (+crit, +dodge window)" },
+  uchiha: { crit: .02, iframes: .03, txt: "Mirror Eye line: sharper reads (+crit, +dodge window)" },
   rinne: { chakra: .96, jutsu: 1.03, txt: "Rinne line: cheaper, stronger eye techniques" },
-  moon: { sense: 25, crit: .01, txt: "Byakugan line: senses foes around you" },
+  moon: { sense: 25, crit: .01, txt: "White Sight line: senses foes around you" },
   void: { sense: 18, iframes: .02, txt: "Jougan: feels movement through space" },
   divine: { jutsu: 1.03, regen: 1.05, txt: "Creation: chakra flows back faster" },
   azure: { chakra: .94, eyeDrain: .85, txt: "Six Eyes: wastes almost no chakra" },
@@ -48,7 +48,7 @@ export const CLASH = {
   "creation+ketsuryugan": "Divine eyes reject the blood curse",
   "customeye+rinnesharingan": "The Ten-Tails eye overpowers a man-made eye",
   "ketsuryugan+sixeyes": "Six Eyes floods with the blood eye's noise",
-  "mangekyo+sixeyes": "Sensory overload: Mangekyo strain plus Six Eyes input",
+  "mangekyo+sixeyes": "Sensory overload: Shattered Eye strain plus Six Eyes input",
   "sixeyes+tenseigan": "Two infinite senses drown each other out"
 };
 /* pairs that sit well together without a signature */
@@ -60,82 +60,82 @@ const U = ["sharingan", "mangekyo", "eternal"], RN = ["rinnegan", "rinnesharinga
 export const SIGS = [
   { id: "tenten", name: "Ten-Tails Resonance", tier: 3, a: ["eternal"], b: ["rinnesharingan"], same: "sixpaths" },
   { id: "sixpaths", name: "Six Paths Resonance", tier: 3, a: ["eternal"], b: RN, owner: true,
-    desc: "The Eternal Mangekyo and the Rinnegan balance each other. Susanoo costs far less, strains far less and leaves no after-drain.",
+    desc: "The Undying Mirror Eye and the Ripple Eye balance each other. Spirit Colossus costs far less, strains far less and leaves no after-drain.",
     mods: { strain: .5, susStart: .7, susStep: .7, susDrain: .65, susCd: .7, stab: 8 }, noAfter: true,
-    ab: { kind: "susShell", name: "Six Paths Susanoo", desc: "Susanoo stage 3+: you take 15% less damage, and releasing it never blinds or locks your eyes.", mul: .85 },
-    trial: { k: "sus4", n: 2, txt: "Reach Susanoo stage 4 twice with this pair" } },
+    ab: { kind: "susShell", name: "Six Paths Colossus", desc: "Spirit Colossus stage 3+: you take 15% less damage, and releasing it never blinds or locks your eyes.", mul: .85 },
+    trial: { k: "sus4", n: 2, txt: "Reach Spirit Colossus stage 4 twice with this pair" } },
   { id: "foresight", name: "Combat Foresight", tier: 2, a: U, b: ["byakugan"], owner: true,
-    desc: "Sharingan prediction reads the Byakugan's chakra pathways: you see attacks coming and where foes are weak.",
+    desc: "Mirror Eye prediction reads the White Sight's chakra pathways: you see attacks coming and where foes are weak.",
     mods: { crit: .03, jutsu: 1.04, sense: 35 },
     ab: { kind: "negate", name: "Prediction", desc: "18% chance to read and avoid an incoming hit completely (every 4 s at most). Shows the nearest foe's HP.", p: .18, cd: 4, radar: true },
     trial: { k: "hurt", n: 15, txt: "Take 15 hits with this pair in battle" } },
   { id: "efficiency", name: "Infinite Efficiency", tier: 3, a: ["sixeyes"], b: RN, owner: true,
-    desc: "Six Eyes reads every flow the Rinnegan touches. Eye techniques cost much less and the eyes barely drain.",
+    desc: "Six Eyes reads every flow the Ripple Eye touches. Eye techniques cost much less and the eyes barely drain.",
     mods: { chakra: .78, eyeDrain: .5, recov: 1.15 },
     ab: { kind: "analyze", name: "Ability Analysis", desc: "When a foe hits you, you analyse it: 20% less damage from that foe for 6 s (every 12 s).", mul: .8, dur: 6, cd: 12 },
     trial: { k: "casts", n: 10, txt: "Use 10 eye techniques with this pair" } },
   { id: "lunar", name: "Lunar Sight", tier: 3, a: ["byakugan"], b: ["tenseigan"], owner: true,
-    desc: "The Byakugan and its awakened Tenseigan see every chakra point for 60 m and bend gravity.",
+    desc: "The White Sight and its awakened Tenseigan see every chakra point for 60 m and bend gravity.",
     mods: { sense: 60, crit: .02 },
     ab: { kind: "pin", name: "Lunar Gravity", desc: "When 3 or more foes are within 7 m, gravity pins them down for 1.5 s (every 20 s).", r: 7, n: 3, stun: 1.5, cd: 20, radar: true },
     trial: { k: "combat", n: 90, txt: "Fight for 90 s with this pair" } },
   { id: "dimension", name: "Dimensional Sight", tier: 2, a: ["jougan"], b: RN, owner: true,
-    desc: "The Jougan shows the space between places; the Rinnegan lets you step through it.",
+    desc: "The Jougan shows the space between places; the Ripple Eye lets you step through it.",
     mods: { sense: 45, iframes: .03 },
     ab: { kind: "blink", name: "Space-Time Step", desc: "Below 35% HP, the next hit makes you step 4 m out of reach and dodge it (every 25 s).", hp: .35, dist: 4, cd: 25, radar: true },
     trial: { k: "hurt", n: 12, txt: "Take 12 hits with this pair in battle" } },
   { id: "eternalflame", name: "Eternal Flame Harmony", tier: 3, a: ["eternal"], b: ["eternal"], owner: true,
-    desc: "Both eyes Eternal: the most stable Susanoo there is.",
+    desc: "Both eyes Eternal: the most stable Spirit Colossus there is.",
     mods: { strain: .55, susDrain: .7, susStart: .75, susStep: .6, stab: 10 },
-    ab: { kind: "susGuard", name: "Eternal Guard", desc: "Susanoo stage-ups cause no ocular strain.", },
-    trial: { k: "sus4", n: 2, txt: "Reach Susanoo stage 4 twice with this pair" } },
-  { id: "twinmgk", name: "Twin Mangekyo", tier: 2, a: ["mangekyo"], b: ["mangekyo"],
-    desc: "Both Mangekyo awake: their techniques flow more easily.",
+    ab: { kind: "susGuard", name: "Eternal Guard", desc: "Spirit Colossus stage-ups cause no ocular strain.", },
+    trial: { k: "sus4", n: 2, txt: "Reach Spirit Colossus stage 4 twice with this pair" } },
+  { id: "twinmgk", name: "Twin Shattered Eyes", tier: 2, a: ["mangekyo"], b: ["mangekyo"],
+    desc: "Both Shattered Eyes awake: their techniques flow more easily.",
     mods: { strain: .85 },
-    ab: { kind: "mgk", name: "Twin Flames", desc: "Mangekyo techniques: 20% shorter cooldown and 30% less strain.", cd: .8, st: .7 },
-    trial: { k: "mcasts", n: 6, txt: "Use 6 Mangekyo techniques with this pair" } },
-  { id: "twinrin", name: "Twin Rinnegan", tier: 2, a: ["rinnegan"], b: ["rinnegan"],
-    desc: "Two Rinnegan: the Preta Path drinks what hits you.",
+    ab: { kind: "mgk", name: "Twin Flames", desc: "Shattered Eye techniques: 20% shorter cooldown and 30% less strain.", cd: .8, st: .7 },
+    trial: { k: "mcasts", n: 6, txt: "Use 6 Shattered Eye techniques with this pair" } },
+  { id: "twinrin", name: "Twin Ripple Eyes", tier: 2, a: ["rinnegan"], b: ["rinnegan"],
+    desc: "Two Ripple Eyes: the Preta Path drinks what hits you.",
     mods: { chakra: .9 },
     ab: { kind: "absorb", name: "Preta Absorb", desc: "12% chance to absorb a hit: no damage and +6 chakra (every 5 s).", p: .12, cd: 5, gain: 6 },
     trial: { k: "hurt", n: 15, txt: "Take 15 hits with this pair in battle" } },
   { id: "genesis", name: "Genesis Path", tier: 3, a: ["creation"], b: RN,
-    desc: "Creation and the Rinnegan: life and death in balance. Your eyes heal themselves.",
+    desc: "Creation and the Ripple Eye: life and death in balance. Your eyes heal themselves.",
     mods: { jutsu: 1.03, recov: 1.2 },
     ab: { kind: "cleanse", name: "Creation Mend", desc: "When strain reaches Critical, 25 strain is healed at once (every 60 s).", amt: 25, cd: 60 },
     trial: { k: "combat", n: 120, txt: "Fight for 120 s with this pair" } },
-  { id: "divinesus", name: "Divine Susanoo", tier: 2, a: ["creation"], b: ["eternal", "mangekyo"],
-    desc: "Creation steadies the Mangekyo: backlash after Susanoo is much milder.",
+  { id: "divinesus", name: "Divine Colossus", tier: 2, a: ["creation"], b: ["eternal", "mangekyo"],
+    desc: "Creation steadies the Shattered Eye: backlash after Spirit Colossus is much milder.",
     mods: { susDrain: .85, backlash: .7 },
-    ab: { kind: "softRelease", name: "Gentle Release", desc: "Susanoo backlash is one level milder.", },
-    trial: { k: "sus4", n: 1, txt: "Reach Susanoo stage 4 once with this pair" } },
+    ab: { kind: "softRelease", name: "Gentle Release", desc: "Spirit Colossus backlash is one level milder.", },
+    trial: { k: "sus4", n: 1, txt: "Reach Spirit Colossus stage 4 once with this pair" } },
   { id: "otsutsuki", name: "Otsutsuki Ascension", tier: 3, a: ["tenseigan"], b: ["rinnesharingan"],
     desc: "Two heavenly eyes: a truth-seeking orb circles you.",
     mods: { jutsu: 1.04, sense: 30 },
     ab: { kind: "orbit", name: "Truth-Seeking Orbit", desc: "Every 8 s in battle an orb charges and blocks the next hit.", cd: 8 },
     trial: { k: "combat", n: 90, txt: "Fight for 90 s with this pair" } },
-  { id: "crimson", name: "Crimson Genjutsu", tier: 2, a: U, b: ["ketsuryugan"],
-    desc: "Blood and the Sharingan: whoever strikes you meets your eyes.",
+  { id: "crimson", name: "Crimson Mirage", tier: 2, a: U, b: ["ketsuryugan"],
+    desc: "Blood and the Mirror Eye: whoever strikes you meets your eyes.",
     mods: { crit: .02 },
     ab: { kind: "stunback", name: "Blood Mirror", desc: "When hit, 20% chance to freeze the attacker for 1.2 s (every 8 s).", p: .2, stun: 1.2, cd: 8 },
     trial: { k: "hurt", n: 12, txt: "Take 12 hits with this pair in battle" } },
   { id: "boundless", name: "Boundless Sight", tier: 2, a: ["sixeyes"], b: ["byakugan"],
-    desc: "Six Eyes with the Byakugan: nothing within 80 m escapes you.",
+    desc: "Six Eyes with the White Sight: nothing within 80 m escapes you.",
     mods: { sense: 80, iframes: .04 },
     ab: { kind: "negate", name: "Infinite Read", desc: "10% chance to slip an incoming hit (every 3 s). Shows the nearest foe's HP.", p: .1, cd: 3, radar: true },
     trial: { k: "combat", n: 60, txt: "Fight for 60 s with this pair" } },
   { id: "rift", name: "Rift Hunter", tier: 2, a: ["jougan"], b: ["byakugan", "tenseigan"],
-    desc: "Jougan and the Byakugan line: you sense foes through walls and step away from danger.",
+    desc: "Jougan and the White Sight line: you sense foes through walls and step away from danger.",
     mods: { sense: 50 },
     ab: { kind: "blink", name: "Rift Step", desc: "Below 35% HP, the next hit makes you step 4 m away and dodge it (every 30 s).", hp: .35, dist: 4, cd: 30, radar: true },
     trial: { k: "hurt", n: 12, txt: "Take 12 hits with this pair in battle" } },
   { id: "sunmoon", name: "Sun and Moon", tier: 2, a: ["rinnegan"], b: ["tenseigan"],
-    desc: "The Rinnegan's pull meets the Tenseigan's gravity.",
+    desc: "The Ripple Eye's pull meets the Tenseigan's gravity.",
     mods: { chakra: .95 },
     ab: { kind: "pin", name: "Gravity Well", desc: "When 3 or more foes are within 6 m, they are pinned for 1.2 s (every 18 s).", r: 6, n: 3, stun: 1.2, cd: 18 },
     trial: { k: "combat", n: 90, txt: "Fight for 90 s with this pair" } },
   { id: "convergence", name: "Rin Convergence", tier: 2, a: ["rinshogan"], b: RN,
-    desc: "The Rinshogan sharpens the Rinnegan's perception.",
+    desc: "The Rinshogan sharpens the Ripple Eye's perception.",
     mods: { cd: .95, sense: 25 },
     ab: { kind: "cleanse", name: "Clear Mind", desc: "When strain reaches Critical, 15 strain is healed at once (every 45 s).", amt: 15, cd: 45 },
     trial: { k: "casts", n: 8, txt: "Use 8 eye techniques with this pair" } },
@@ -240,13 +240,13 @@ function combo0(a, b){
   if(m.strain < .99) passives.push(`${pct(m.strain, 1)}% less ocular strain`); else if(m.strain > 1.01) drawbacks.push(`${pct(m.strain)}% more ocular strain`);
   if(m.chakra < .99) passives.push(`Eye techniques cost ${pct(m.chakra, 1)}% less chakra`); else if(m.chakra > 1.01) drawbacks.push(`Eye techniques cost ${pct(m.chakra)}% more chakra`);
   if(m.cd < .99) passives.push(`Eye technique cooldowns ${pct(m.cd, 1)}% shorter`); else if(m.cd > 1.01) drawbacks.push(`Eye technique cooldowns ${pct(m.cd)}% longer`);
-  if(m.susDrain < .99) passives.push(`Susanoo drains ${pct(m.susDrain, 1)}% less chakra`); else if(m.susDrain > 1.01) drawbacks.push(`Susanoo drains ${pct(m.susDrain)}% more chakra`);
+  if(m.susDrain < .99) passives.push(`Spirit Colossus drains ${pct(m.susDrain, 1)}% less chakra`); else if(m.susDrain > 1.01) drawbacks.push(`Spirit Colossus drains ${pct(m.susDrain)}% more chakra`);
   if(m.recov > 1.01) passives.push(`Strain recovers ${pct(m.recov)}% faster`); else if(m.recov < .99) drawbacks.push(`Strain recovers ${pct(m.recov, 1)}% slower`);
   if(m.backlash < .99) passives.push(`Backlash ${pct(m.backlash, 1)}% milder`); else if(m.backlash > 1.01) drawbacks.push(`Backlash ${pct(m.backlash)}% harsher`);
   if(m.crit > .001) passives.push(`+${Math.round(m.crit * 100)}% crit`); else if(m.crit < -.001) drawbacks.push(`${Math.round(m.crit * 100)}% crit`);
   if(m.iframes > .001) passives.push(`+${Math.round(m.iframes * 100)}% dodge window`);
   if(m.sense > 0) passives.push(`Senses foes within ${Math.round(m.sense)} m`);
-  if(m.stab > 0) passives.push(`Susanoo holds ${Math.round(m.stab)} s longer at full strain`);
+  if(m.stab > 0) passives.push(`Spirit Colossus holds ${Math.round(m.stab)} s longer at full strain`);
   const name = sig ? sig.name : single ? `${NAMES[a] || a} alone` : a === b ? `Twin ${NAMES[a] || a}` : `${NAMES[a] || a} + ${NAMES[b] || b}`;
   return { key: single ? a + "+" : keyOf(a, b), a, b: b || null, single, same: a === b, tier, tierName: TIERS[tier], name, sig: sig ? sig.id : null,
     desc: sig ? sig.desc : single ? "One eye, no partner. It works, but bears the full burden." : tier === 0 ? (CLASH[keyOf(a, b)] || "These eyes clash.") : tier === 2 ? "These eyes resonate: steadier, cheaper and quicker." : "These eyes work together without trouble.",
@@ -271,7 +271,7 @@ export function slotsFor(p){
   const L = rank[0], cl = closure(L), R = rank.find(x => x !== L && !cl.has(x)) || L;
   return { L, R, auto: true };
 }
-const SUSAB = { susShell: 1, susGuard: 1, softRelease: 1 }; export function susOk(p){ try{ const f = W.__SLsusOk; return typeof f === "function" ? !!f(p) : true; }catch(e){ return true; } } export function forP(c, p){ if(!c || !p || susOk(p)) return c; const r = { ...c, passives: (c.passives || []).filter(x => !/Susanoo/.test(x)), drawbacks: (c.drawbacks || []).filter(x => !/Susanoo/.test(x)), noAfter: false, susLocked: true }; if(c.ability && SUSAB[c.ability.kind]) r.ability = { ...c.ability, kind: "none", desc: "Needs Susanoo (Uchiha or Eternal Mangekyo only). No effect for you." }; if(/Susanoo/.test(r.desc || "")) r.desc = r.desc + " (Susanoo: Uchiha or Eternal Mangekyo only.)"; if(c.trial && c.trial.k === "sus4") r.trial = { k: "casts", n: 10, txt: "Use eye techniques 10 times with this pair" }; return r; } export function pairFor(p){ return forP(pairRaw(p), p); } function pairRaw(p){ const s = slotsFor(p); if(!s.L && !s.R) return null; const c = combo(s.L, s.R); const r = c ? { ...c, auto: s.auto, L: s.L, R: s.R } : null; const LN = W.SLDojutsu; return r && LN && LN.layer ? LN.layer(p, r) : r; }
+const SUSAB = { susShell: 1, susGuard: 1, softRelease: 1 }; export function susOk(p){ try{ const f = W.__SLsusOk; return typeof f === "function" ? !!f(p) : true; }catch(e){ return true; } } export function forP(c, p){ if(!c || !p || susOk(p)) return c; const r = { ...c, passives: (c.passives || []).filter(x => !/Susanoo/.test(x)), drawbacks: (c.drawbacks || []).filter(x => !/Susanoo/.test(x)), noAfter: false, susLocked: true }; if(c.ability && SUSAB[c.ability.kind]) r.ability = { ...c.ability, kind: "none", desc: "Needs Spirit Colossus (Hiiro or Undying Mirror Eye only). No effect for you." }; if(/Susanoo/.test(r.desc || "")) r.desc = r.desc + " (Spirit Colossus: Hiiro or Undying Mirror Eye only.)"; if(c.trial && c.trial.k === "sus4") r.trial = { k: "casts", n: 10, txt: "Use eye techniques 10 times with this pair" }; return r; } export function pairFor(p){ return forP(pairRaw(p), p); } function pairRaw(p){ const s = slotsFor(p); if(!s.L && !s.R) return null; const c = combo(s.L, s.R); const r = c ? { ...c, auto: s.auto, L: s.L, R: s.R } : null; const LN = W.SLDojutsu; return r && LN && LN.layer ? LN.layer(p, r) : r; }
 
 /* ---------- strain state in the save ---------- */
 const T_KEYS = ["lk", "ov", "rp", "cu", "tn", "bl", "bd", "at"];
@@ -336,7 +336,7 @@ export function addStrain(p, amt, why){
 function overload(p, o){
   const c = pairFor(p), b = c ? c.mods.backlash : 1;
   o.ov = CFG.overDelay; const g = game(), sus = g && g.sus;
-  if(sus && sus.st > 0){ S.susHoldOver = 0; toast("👁 Ocular strain is full. Susanoo is breaking!", "warn"); return; }
+  if(sus && sus.st > 0){ S.susHoldOver = 0; toast("👁 Ocular strain is full. Spirit Colossus is breaking!", "warn"); return; }
   o.lk = Math.max(o.lk, CFG.overLock * b); o.tn = Math.max(o.tn, 4); o.bl = Math.max(o.bl, 2);
   forceEyesOff(p, "👁 Your eyes overload and shut. Rest them.");
 }
@@ -403,7 +403,7 @@ export function susGate(sus){
   try{
     const p = profile(); if(!p || bleachOn()) return false;
     const o = ocu(p);
-    if(o.lk > 0 && !p.godmode){ toast(`👁 Your eyes are locked out (${Math.ceil(o.lk)} s). Susanoo can't form.`, "warn"); return true; }
+    if(o.lk > 0 && !p.godmode){ toast(`👁 Your eyes are locked out (${Math.ceil(o.lk)} s). Spirit Colossus can't form.`, "warn"); return true; }
     return false;
   }catch(e){ return false; }
 }
@@ -504,7 +504,7 @@ export function step(dt){
     if(st >= (CFG.fullSt || 4)){ S.susT4 += dt; if(S.susT4 > CFG.fullAfter) addStrain(p, CFG.fullPerSec * sm * dt, "full"); } else S.susT4 = 0;
     if(o.s >= 100){
       S.susHoldOver += dt;
-      if(S.susHoldOver > (c ? c.mods.stab : 0) + 1.5){ S.susHoldOver = 0; try{ sus.end(!1, !0); toast("👁 Your eyes give out. Susanoo collapses!", "warn"); }catch(e){} }
+      if(S.susHoldOver > (c ? c.mods.stab : 0) + 1.5){ S.susHoldOver = 0; try{ sus.end(!1, !0); toast("👁 Your eyes give out. Spirit Colossus collapses!", "warn"); }catch(e){} }
     } else S.susHoldOver = 0;
   } else if(S.susSt > 0){
     release(p, o, c, S.susPeak || S.susSt, sus);

@@ -178,8 +178,8 @@ function say(j, okText) { if (j && j.ok !== false) { if (okText) toast(okText, "
     k = +k; const req = M.CORE && M.CORE.M154_GATE_REQ && M.CORE.M154_GATE_REQ[k]; if (!req || !M.V || !M.V.me) return "";
     if (V.rec && V.rec.u >= k) return ""; // locks already earned stay earned
     const T = M.V.me.tr && M.V.me.tr.tai, L = T ? T.L : 1, nm = (M.CFG && M.CFG.GATE_NAMES && M.CFG.GATE_NAMES[k]) || "";
-    if (L < req) return (nm || "This lock") + " needs Taijutsu mastery level " + req + " (you are " + L + ").";
-    if (!(M.V.me.gate && M.V.me.gate[k])) return "Clear the " + (nm || "gate") + " mastery trial first (SHINOBI MASTERY > Taijutsu).";
+    if (L < req) return (nm || "This lock") + " needs Strength mastery level " + req + " (you are " + L + ").";
+    if (!(M.V.me.gate && M.V.me.gate[k])) return "Clear the " + (nm || "gate") + " mastery trial first (SHINOBI MASTERY > Strength).";
   } catch (e) {} return "";
 }
 export async function openNext() {
@@ -281,7 +281,7 @@ export function redraw() {
   if (e && !e.ok) h += `<div class="lk" style="--c:#a44"><b>Not a full Strength build</b><br><small>${(e.why || []).map(esc).join("<br>")}</small></div>`;
   if (r.q < 8) { const Q = QUEST[Math.min(r.q, QUEST.length - 1)]; h += `<div class="lk" style="--c:#d8b060"><b>${esc(SYS.quest)}: ${esc(Q.name)}</b><br><small>${esc(Q.obj)}</small><div class="row"><button data-a="quest">Continue</button></div></div>`; }
   for (let k = 1; k <= D.G125_MAX; k++) { const G = GATES[k], T = TRIALS[k], has = r.u >= k, tech = TECH.find((x) => x.gate === k);
-    h += `<div class="lk${has ? "" : " off"}" style="--c:${G.color}"><b>${esc(G.title)}: ${esc(G.name)}</b> <small>x${G.dmg} Taijutsu \u00b7 mastery ${Math.floor((r.m || [])[k] || 0)}/100</small><br><small>${esc(G.desc)}</small><br><small>Technique: ${esc(tech ? tech.name : "")}</small><div class="row">`;
+    h += `<div class="lk${has ? "" : " off"}" style="--c:${G.color}"><b>${esc(G.title)}: ${esc(G.name)}</b> <small>x${G.dmg} Strength \u00b7 mastery ${Math.floor((r.m || [])[k] || 0)}/100</small><br><small>${esc(G.desc)}</small><br><small>Technique: ${esc(tech ? tech.name : "")}</small><div class="row">`;
     if (has) h += n === k ? `<button data-a="tech" data-v="${tech.id}">${esc(tech.name)}</button><button data-a="close">Close the locks</button>` : `<button data-a="open" data-v="${k}">Open</button>`;
     else if (r.u === k - 1 && r.q >= 5) h += RT.tr ? `<button data-a="quit">Abandon trial</button>` : `<button data-a="trial" data-v="${k}">Trial: ${esc(T.name)}</button>`;
     h += `</div></div>`; }

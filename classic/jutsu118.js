@@ -11,10 +11,12 @@ const SHELF = /^(shiba|kuchiki|shihoin|shihoinroyal|kurosaki|ishida|royalsoul|go
 const STARTER = new Set(["chakrablast", "palmstrike", "substitution", "shadowclone", "fireball", "windblade"]);
 const RANKS = ["basic", "common", "uncommon", "rare", "epic", "legendary", "mythic", "secret", "celestial"];
 const RLAB = { basic: "Basic", common: "Common", uncommon: "Uncommon", rare: "Rare", epic: "Epic", legendary: "Legendary", mythic: "Mythic", secret: "Secret", celestial: "Celestial" };
-const CATS = [["all", "All jutsu", "◎"], ["equipped", "Equipped", "◆"], ["ninjutsu", "Ninjutsu", "🌀"], ["taijutsu", "Taijutsu", "👊"], ["clan", "Clan", "🏯"],
-  ["kg", "Kekkei Genkai", "🧬"], ["dojutsu", "Dojutsu", "👁"], ["beast", "Tailed Beast", "🦊"], ["rin", "Rin", "輪"], ["vex", "Vex", "🜂"], ["celestial", "Celestial", "✧"],
+const CATS = [["all", "All jutsu", "◎"], ["equipped", "Equipped", "◆"], ["ninjutsu", "Arts", "🌀"], ["taijutsu", "Strength", "👊"], ["clan", "Clan", "🏯"],
+  ["kg", "Kekkei Genkai", "🧬"], ["dojutsu", "Dojutsu", "👁"], ["beast", "Sealed Beast", "🦊"], ["rin", "Rin", "輪"], ["vex", "Vex", "🜂"], ["celestial", "Celestial", "✧"],
   ["custom", "Custom", "✨"], ["other", "Other", "•"]];
 const CLAB = Object.fromEntries(CATS.map((c) => [c[0], c[1]]));
+const TLAB = { Ninjutsu: "Arts", Taijutsu: "Strength", Genjutsu: "Mirage", Kenjutsu: "Blade", "Tailed Beast": "Sealed Beast" };   // m277: display names for type / nature keys (keys stay)
+const tlab = (s) => Object.prototype.hasOwnProperty.call(TLAB, String(s)) ? TLAB[String(s)] : s;
 const ST = { cat: "all", q: "", status: "all", rank: "", nat: "", sort: "unlocked", sel: null, place: null, drawer: false, classic: false, drag: null };
 let curTb = null, root = null, tbObs = null, uiObs = null, lastSig = "", model = null, R = {}, iconCache = {}, booted = false;
 
@@ -56,7 +58,7 @@ export function catOf(d){
 export function natOf(d){
   const n = String(d.nature || "");
   if(/Clan technique/.test(n)) return "Clan art";
-  return n.split(" · ")[0].replace(/ Release$/, "") || "Chakra";
+  return tlab(n.split(" · ")[0].replace(/ Release$/, "") || "Chakra");
 }
 function normR(r){ r = String(r || "").toLowerCase(); return r === "mythical" ? "mythic" : RANKS.includes(r) ? r : ""; }
 export function rankOf(id, d, CL, DJ){
@@ -78,7 +80,7 @@ function howToGet(id, d, c, p){
   else if(d.rinStage) out.push(`Rin clan: Rinshōgan stage ${d.rinStage}`);
   else if(cn && !out.length) out.push(`${cn} clan technique`);
   else if(d.learn && !out.length) out.push(String(d.learn));
-  if(d.grant === "beast") out.push("Tailed Beast ability: needs that beast sealed in you");
+  if(d.grant === "beast") out.push("Sealed Beast ability: needs that beast sealed in you");
   else if(d.grant && DJ[d.grant]) out.push(`Awaken the ${DJ[d.grant].name}`);
   if(d.kg) out.push(`${d.nature} bloodline (Kekkei Genkai)`);
   if(!out.length && d.type === "Ninjutsu" && d.element) out.push(`Needs the ${cap(d.element)} affinity`);
@@ -266,7 +268,7 @@ function details(){
     h("div", { class: "j118CS" }, e.rank ? h("b", { class: "j118R r-" + e.rank, text: RLAB[e.rank] }) : null, d.ult ? h("b", { class: "j118R r-ult", text: "Ultimate" }) : null,
       h("span", { text: e.slot >= 0 ? `Equipped · slot ${e.slot + 1} (key ${keyOf(e.slot)})` : e.unlocked ? "Unlocked" : "Locked" })))),
     d.desc ? h("p", { class: "j118Desc", text: d.desc }) : null,
-    h("div", { class: "j118Rows" }, row("Nature", d.nature), row("Category", CLAB[e.cat] === "Other" ? d.type : CLAB[e.cat]), row("Clan", e.clanName),
+    h("div", { class: "j118Rows" }, row("Nature", tlab(d.nature)), row("Category", CLAB[e.cat] === "Other" ? tlab(d.type) : CLAB[e.cat]), row("Clan", e.clanName),
       row("Chakra cost", s.cost != null ? s.cost : null), row("Cooldown", s.cooldown != null ? s.cooldown + "s" : null),
       row(s.damage > 0 ? "Damage" : "Effect", s.damage > 0 ? s.damage : "Utility (no direct damage)"),
       mas ? row("Mastery", `Lv ${mas.lvl} ${mas.tier || ""}`.trim() + (mas.casts != null ? ` · cast ${mas.casts}×` : "")) : null));

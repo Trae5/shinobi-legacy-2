@@ -242,7 +242,7 @@ You get one free reset. After that a reset costs 500 ryo plus 100 per level (at 
   "stat points skill points spend skill tree respec reset attributes", ["stats-overview", "leveling", "stat-str"]);
 a("prog", "training", "Training",
   "Training courses give a lasting bonus.",
-  `- Courses: Taijutsu Gauntlet, Ninjutsu Kata, Shuriken Range and Genjutsu Labyrinth, at the Training Ground.
+  `- Courses: Strength Gauntlet, Arts Kata, Shuriken Range and Mirage Labyrinth, at the Training Ground.
 - Each course levels up its own bonus: +1.2% per level, up to 60%.
 - After a run there's a 90 second wait before the next.
 - Each village also has its own timed course.`,
@@ -308,7 +308,7 @@ a("combat", "cooldowns-c", "Cooldowns",
 a("combat", "weapons-c", "Weapons",
   "Your weapon slot changes your melee.",
   `- Equip weapons from your inventory.
-- Kenjutsu skills need a sword or spear.
+- Blade skills need a sword or spear.
 - Draw or sheathe a sword with {k:sheath}.
 - Shuriken ({k:throw}) are ammo: buy or craft more.
 - Weapon wheel ({k:wpnWheel}): hold, then release to equip.`,
@@ -343,7 +343,7 @@ a("stats", "stat-str", "Strength",
   "Strength makes your melee hit harder.",
   `- Melee damage: +8% per point.
 @stat:meleeMul
-How to raise it: points in the Skill Tree; Taijutsu nodes train it too.`,
+How to raise it: points in the Skill Tree; Strength nodes train it too.`,
   "strength str melee damage power", ["melee", "stat-points"]);
 a("stats", "stat-chk", "Chakra",
   "Chakra powers your jutsu.",
@@ -521,7 +521,7 @@ nat("nat-earth", "earth", "Earth", "");
 nat("nat-lightning", "lightning", "Lightning", "");
 a("natures", "nat-yin", "Yin", "Yin is the rarest nature.",
   `@nature:yin
-- Yin powers binding and illusion skills (Genjutsu).
+- Yin powers binding and illusion skills (Mirage).
 ? There's no Yang nature in the game yet.`,
   "yin yang nature genjutsu illusion", ["element-roll"]);
 a("natures", "sub-natures", "Combined Natures",
@@ -703,7 +703,7 @@ a("inventory", "inv", "Inventory",
 @bag`,
   "inventory bag items carry", ["equipping", "item-mgmt"]);
 a("inventory", "inv-weapons", "Weapons", "Weapons go in your weapon slot.",
-  `Swords and spears open Kenjutsu skills. Forge stronger ones in Crafting.`,
+  `Swords and spears open Blade skills. Forge stronger ones in Crafting.`,
   "weapon sword spear", ["weapons-c", "craft-weapons"]);
 a("inventory", "armor", "Armor", "Armor goes in your armor slot and protects you.",
   `Find it in shops, from bosses and from codes.`,

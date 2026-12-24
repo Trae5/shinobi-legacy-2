@@ -15,7 +15,7 @@ const FIRST_M = ["Daichi","Kenji","Ryo","Haru","Takumi","Sora","Kaito","Renji","
 const FIRST_F = ["Aiko","Hana","Suzu","Kaede","Mio","Rina","Ayame","Nanami","Tsubaki","Mei","Kirie","Sana","Rika","Tsukino","Emi"];
 const SURNAMES = ["Kurogane","Amagiri","Hoshino","Tsukikage","Aokaze","Ryuzaki","Kazama","Shirai","Uzuki","Kagami","Fubuki","Mizushima","Takeda","Iwasaki","Konoe"];
 const CLANS = {
-  leaf:   ["Sarutobi","Yamanaka","Akimichi","Nara","Inuzuka","Aburame","Hyuga"],
+  leaf:   ["Sarutobi","Yamanaka","Akimichi","Nara","Inuzuka","Aburame","Shiroma"],
   sand:   ["Sabaku","Fuyutsuki","Kazamatsuri","Isamu"],
   mist:   ["Momochi","Hoshigaki","Kaguya","Shirogane"],
   cloud:  ["Yotsuki","Kaminari","Raiga","Amatori"],

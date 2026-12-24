@@ -62,7 +62,7 @@ export const LOOK = {
   bullet: "small stretched core with a thin trail and droplets; splash ring and spray on impact",
   blade: "spinning crescent (ground-aligned sprite pair) with wind streaks; slash rings and gust on impact",
   bolt: "jagged lightning spear: bright core, regenerated arc ribbons, sparks; zap flash, arc burst, scorch",
-  sphere: "rasengan-style swirl sphere grown in the hand, orbit ribbons; huge spiral blast, ground ring",
+  sphere: "spiral chakra sphere grown in the hand, orbit ribbons; huge spiral blast, ground ring",
   handblade: "crackling element charge on the striking hand, arc ribbons, dash streak; flash and arc burst on each hit",
   dragon: "serpentine thick ribbon body with a glowing head core and spray, snaking along the flight; big element blast",
   breath: "expanding cone of flame / spray sprites from the mouth with a hot glow; ground scorch along the stream",

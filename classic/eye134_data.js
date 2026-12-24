@@ -22,41 +22,41 @@
     wayfarer: { ref: "Custom / original", name: "Wayfarer's Vow", desc: "A pattern born from the player's own path. Unique per save." },
     strain:   { ref: "Eye strain", name: "Ocular Strain", desc: "Every eye technique heats the eyes. Rest to recover." }
   };
-  var STAGE_NAMES = { t1: "1 Tomoe", t2: "2 Tomoe", t3: "3 Tomoe", ms: NAMES.ms.name, ems: NAMES.ems.name };
+  var STAGE_NAMES = { t1: "First Facet", t2: "Twin Facet", t3: "Triple Facet", ms: NAMES.ms.name, ems: NAMES.ems.name };
   /* where the game's own tables get their player-facing names (applied at runtime, game.js strings untouched) */
   var GAME_RENAME = {
-    pt: { sharingan: { name: NAMES.eye.name, desc: "Reads motion and mirrors technique. Grows from 1 to 3 tomoe." },
+    pt: { sharingan: { name: NAMES.eye.name, desc: "Reads motion and mirrors technique. Grows from the First to the Triple Facet." },
           mangekyo: { name: NAMES.ms.name, desc: "Awakened through loss. Each eye carries its own power. Unlocks " + NAMES.ash.name + "." },
           eternal: { name: NAMES.ems.name, desc: "Two shattered eyes fused. Stronger, steadier, never darkens. Unlocks " + NAMES.ashforge.name + "." },
           rinnesharingan: { name: NAMES.rinne.name, desc: "A ringed mirror eye of the old moon legends." } },
-    sa: { sh2: NAMES.eye.short + " · 2 Tomoe", sh3: NAMES.eye.short + " · 3 Tomoe", ms: NAMES.ms.name + " awakening", ems: NAMES.ems.name + " evolution" },
+    sa: { sh2: NAMES.eye.short + " · Twin Facet", sh3: NAMES.eye.short + " · Triple Facet", ms: NAMES.ms.name + " awakening", ems: NAMES.ems.name + " evolution" },
     jutsu: { amaterasu: { name: NAMES.ash.name, desc: NAMES.ms.short + " technique: " + NAMES.ash.desc },
              enton: { name: NAMES.ashforge.name, desc: NAMES.ems.short + " technique: " + NAMES.ashforge.desc },
-             tsukuyomi: { name: NAMES.dream.name, desc: "Genjutsu: " + NAMES.dream.desc },
+             tsukuyomi: { name: NAMES.dream.name, desc: "Mirage Art: " + NAMES.dream.desc },
              kamui: { name: NAMES.hollow.name, desc: "Space technique: " + NAMES.hollow.desc },
-             kotoamatsukami: { name: NAMES.decree.name, desc: "Genjutsu: " + NAMES.decree.desc },
+             kotoamatsukami: { name: NAMES.decree.name, desc: "Mirage Art: " + NAMES.decree.desc },
              susanoo: { name: NAMES.sus.name } },
-    clan: { uchiha: { name: NAMES.clan.name, abilities: NAMES.eye.short + ", Fire Release, Genjutsu, Copy" } }
+    clan: { uchiha: { name: NAMES.clan.name, abilities: NAMES.eye.short + ", Fire Release, Mirage Arts, Mirror Copy" } }
   };
   /* the "fx" line on the game's own evolution rows (same rewards, original words) */
-  var EVO_FX = { sh2: "A second tomoe: more crit, longer evade slow-motion.", sh3: "Three tomoe: unlocks Genjutsu.",
+  var EVO_FX = { sh2: "A second facet: more crit, longer evade slow-motion.", sh3: "Three facets: unlocks Mirage Arts.",
     ms: "The mirror shatters into a new pattern. Unlocks " + NAMES.ash.name + ".", ems: "The shattered eyes fuse and never dim. Unlocks " + NAMES.ashforge.name + "." };
   /* words that must never reach a player (tests scan every string this module shows) */
   var BANNED = ["sharingan", "mangekyo", "rinnegan", "rinne sharingan", "susanoo", "amaterasu", "tsukuyomi", "kamui", "kotoamatsukami", "izanagi", "izanami", "uchiha", "kagutsuchi", "enton"];
 
   /* ---------- the evolution path. eye/st = the game's own save (profile.powers.eyes), never replaced ---------- */
   var STAGES = [
-    { id: "t1", n: 1, eye: "sharingan", st: 1, evo: null, label: STAGE_NAMES.t1, desc: "The first comma. Movement slows in your sight.", passives: ["read"] },
-    { id: "t2", n: 2, eye: "sharingan", st: 2, evo: "sh2", label: STAGE_NAMES.t2, desc: "Two commas. You see a strike before it lands.", passives: ["read", "foresight"] },
-    { id: "t3", n: 3, eye: "sharingan", st: 3, evo: "sh3", label: STAGE_NAMES.t3, desc: "Three commas. Genjutsu and perfect reading.", passives: ["read", "foresight", "mirror"] },
+    { id: "t1", n: 1, eye: "sharingan", st: 1, evo: null, label: STAGE_NAMES.t1, desc: "The first facet. Movement slows in your sight.", passives: ["read"] },
+    { id: "t2", n: 2, eye: "sharingan", st: 2, evo: "sh2", label: STAGE_NAMES.t2, desc: "Two facets. You see a strike before it lands.", passives: ["read", "foresight"] },
+    { id: "t3", n: 3, eye: "sharingan", st: 3, evo: "sh3", label: STAGE_NAMES.t3, desc: "Three facets. Mirage Arts and perfect reading.", passives: ["read", "foresight", "mirror"] },
     { id: "ms", n: 4, eye: "mangekyo", st: 1, evo: "ms", label: STAGE_NAMES.ms, desc: "Each eye awakens its own power. Strain bites harder.", passives: ["read", "foresight", "mirror", "shard"] },
     { id: "ems", n: 5, eye: "eternal", st: 1, evo: "ems", label: STAGE_NAMES.ems, desc: "The fused eye. Five eternal passives and its own mastery tree.", passives: ["read", "foresight", "mirror", "shard", "eVision", "eChakra", "eFocus", "eMastery", "eSync"] }
   ];
   /* extra requirements up134 adds on top of the game's own (sa) rows. Existing unlocks are never taken away. */
   var EXTRA_REQ = {
-    sh2: [{ k: "m1", n: 40, txt: "1 Tomoe mastery 40 (fight with the eye active)" }, { k: "k1", n: 15, txt: "Challenge: defeat 15 foes with the 1 Tomoe active" }],
-    sh3: [{ k: "m2", n: 80, txt: "2 Tomoe mastery 80" }, { k: "b2", n: 1, txt: "Final objective: beat a boss with the 2 Tomoe active" }],
-    ms: [{ k: "m3", n: 120, txt: "3 Tomoe mastery 120" }],
+    sh2: [{ k: "m1", n: 40, txt: "First Facet mastery 40 (fight with the eye active)" }, { k: "k1", n: 15, txt: "Challenge: defeat 15 foes with the First Facet active" }],
+    sh3: [{ k: "m2", n: 80, txt: "Twin Facet mastery 80" }, { k: "b2", n: 1, txt: "Final objective: beat a boss with the Twin Facet active" }],
+    ms: [{ k: "m3", n: 120, txt: "Triple Facet mastery 120" }],
     ems: [{ k: "msm", n: 150, txt: "Both shattered eyes at mastery 150" }, { k: "mat", n: 5, txt: "Echo Shards 5 (bosses beaten with the " + NAMES.ms.short + ")" },
           { k: "rite", n: 1, txt: "Eternal rite: push strain past 80, then rest to 0" }]
   };
@@ -65,8 +65,8 @@
   /* ---------- passives (no hidden stats: each line says exactly what it does) ---------- */
   var PASSIVES = {
     read:      { name: "Motion Reading", desc: "While the eye is active, 2% of the hits you land strike again for +50% (a critical read).", stage: "t1" },
-    foresight: { name: "Foresight", desc: "Longer dodge window and evade slow-motion (the eye's own per-tomoe bonus).", stage: "t2" },
-    mirror:    { name: "Mirror Technique", desc: "Unlocks Genjutsu (the 3 Tomoe reward) and the red battle aura.", stage: "t3" },
+    foresight: { name: "Foresight", desc: "Longer dodge window and evade slow-motion (the eye's own per-facet bonus).", stage: "t2" },
+    mirror:    { name: "Mirror Technique", desc: "Unlocks Mirage Arts (the Triple Facet reward) and the red battle aura.", stage: "t3" },
     shard:     { name: "Shard Pair", desc: "Left and right eye each carry their own ability, cooldown and mastery.", stage: "ms" },
     eVision:   { name: "Eternal Vision", desc: "No blindness: eye-ability strain x0.6.", stage: "ems" },
     eChakra:   { name: "Chakra Efficiency", desc: "Eye techniques cost 15% less chakra.", stage: "ems" },

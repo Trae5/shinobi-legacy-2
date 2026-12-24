@@ -59,7 +59,7 @@ export const MOVES = {
     { id: "s4proj", name: "Chakra Projectile", icon: "✴", cd: 10, cost: .05, shape: "proj", r: 40, n: 3, w: 1.6, speed: 46, mult: 2.6, windup: .3, anim: "cast", legacy: "arrow" },
     { id: "s4sweep", name: "Weapon Sweep", icon: "🌀", cd: 11, cost: .06, shape: "circle", r: 13, mult: 4, knock: 14, windup: .4, anim: "sweep", legacy: "cleaver" },
     { id: "s4slam", name: "Devastating Slam", icon: "☄", cd: 18, cost: .08, shape: "circle", r: 14, mult: 6, stun: 1, knock: 10, launch: 8, windup: .7, anim: "slam", legacy: "stomp" },
-    { id: "s4dash", name: "Susanoo Dash", icon: "💨", cd: 8, cost: .04, shape: "dash", r: 14, w: 3, mult: 2.5, knock: 9, windup: .12, anim: "dash" }
+    { id: "s4dash", name: "Spirit Colossus Dash", icon: "💨", cd: 8, cost: .04, shape: "dash", r: 14, w: 3, mult: 2.5, knock: 9, windup: .12, anim: "dash" }
   ],
   5: [
     { id: "s5strike", name: "Massive Weapon Strike", icon: "⚔", cd: 12, cost: .07, shape: "line", r: 30, w: 4, mult: 7, knock: 16, launch: 6, windup: .6, anim: "strike", legacy: "cleaver" },
@@ -83,15 +83,15 @@ export const VYH = 4;            // vertical tolerance floor for hit checks (m)
 /* EMS xp is the game's eye xp for the Eternal Mangekyo (profile.de.eternal.xp). */
 export const REQ = [
   null,
-  [{ k: "gate", txt: "Uchiha clan, or an equipped Eternal Mangekyo" }, { k: "ems", txt: "Eternal Mangekyo awakened" }],
-  [{ k: "m", n: 80, txt: "Susanoo mastery 80" }, { k: "lvl", n: 15, txt: "Level 15" }],
-  [{ k: "m", n: 250, txt: "Susanoo mastery 250" }, { k: "xp", n: 150, txt: "Eternal Mangekyo XP 150" }, { k: "lvl", n: 25, txt: "Level 25" },
+  [{ k: "gate", txt: "Hiiro clan, or an equipped Undying Mirror Eye" }, { k: "ems", txt: "Undying Mirror Eye awakened" }],
+  [{ k: "m", n: 80, txt: "Spirit Colossus mastery 80" }, { k: "lvl", n: 15, txt: "Level 15" }],
+  [{ k: "m", n: 250, txt: "Spirit Colossus mastery 250" }, { k: "xp", n: 150, txt: "Undying Mirror Eye XP 150" }, { k: "lvl", n: 25, txt: "Level 25" },
     { k: "blk", n: 15, txt: "Block 15 hits with Ribcage Guard or Bone Guard" }],
-  [{ k: "m", n: 600, txt: "Susanoo mastery 600" }, { k: "xp", n: 350, txt: "Eternal Mangekyo XP 350" }, { k: "lvl", n: 35, txt: "Level 35" },
-    { k: "k3", n: 20, txt: "Defeat 20 enemies with Armored Susanoo" }],
-  [{ k: "m", n: 1400, txt: "Susanoo mastery 1,400" }, { k: "xp", n: 700, txt: "Eternal Mangekyo XP 700" }, { k: "lvl", n: 50, txt: "Level 50" },
-    { k: "b4", n: 1, txt: "Defeat a boss with Complete Susanoo" },
-    { k: "ctl", n: 3, txt: "Control trial: release Complete Susanoo by choice 3 times with strain under 60%" }]
+  [{ k: "m", n: 600, txt: "Spirit Colossus mastery 600" }, { k: "xp", n: 350, txt: "Undying Mirror Eye XP 350" }, { k: "lvl", n: 35, txt: "Level 35" },
+    { k: "k3", n: 20, txt: "Defeat 20 enemies with Armored Spirit Colossus" }],
+  [{ k: "m", n: 1400, txt: "Spirit Colossus mastery 1,400" }, { k: "xp", n: 700, txt: "Undying Mirror Eye XP 700" }, { k: "lvl", n: 50, txt: "Level 50" },
+    { k: "b4", n: 1, txt: "Defeat a boss with Complete Spirit Colossus" },
+    { k: "ctl", n: 3, txt: "Control trial: release Complete Spirit Colossus by choice 3 times with strain under 60%" }]
 ];
 export const MASTERY = { perSec: [0, .6, .8, 1, 1.2, 1.4], perHit: .5, hitCapPerSec: 2, grand: 600 };
 
@@ -178,7 +178,7 @@ export function acqMul(p, k){
   const a = attunement(p), b = num(ACQ[k], 1);
   return k === "fullDur" ? b + (1 - b) * .6 * a : 1 + (b - 1) * (1 - .6 * a);
 }
-export function eyeLabel(p){ return native(p) ? "Native Eternal Mangekyo" : "Acquired Eternal Mangekyo"; }
+export function eyeLabel(p){ return native(p) ? "Native Undying Mirror Eye" : "Acquired Undying Mirror Eye"; }
 
 /* ---------------------------------------------------------------- save */
 export function s2(p, write){
@@ -1089,10 +1089,10 @@ const MINE = {
     const e = this.pl, t = this.p;
     if(!this.on() || !e) return false;
     const cap = maxStage(t, this.force);
-    if(this.st >= 5) return this.say("Susanoo is at full power (hold P to dismiss)"), false;
+    if(this.st >= 5) return this.say("Spirit Colossus is at full power (hold P to dismiss)"), false;
     if(this.st >= cap){
       const rows = reqRows(t, this.st + 1).filter(r => !r.ok);
-      this.say(`🔒 ${STAGES[this.st + 1].name} Susanoo is locked${rows.length ? " · " + rows[0].txt + ` (${fmtN(rows[0].have)}/${fmtN(rows[0].need)})` : ""}`, "warn");
+      this.say(`🔒 ${STAGES[this.st + 1].name} Spirit Colossus is locked${rows.length ? " · " + rows[0].txt + ` (${fmtN(rows[0].have)}/${fmtN(rows[0].need)})` : ""}`, "warn");
       try{ DEPS.V && DEPS.V.error(); }catch(x){}
       return false;
     }
@@ -1100,7 +1100,7 @@ const MINE = {
     const nx = STAGES[this.st + 1];
     if(!t.godmode){
       const need = e.maxChakra * nx.enter * d2m("susStep") * acqMul(t, "step");
-      if(nx.id === 5 && e.chakra < e.maxChakra * .4) return this.say("Full Susanoo needs at least 40% chakra", "warn"), (DEPS.V && DEPS.V.error()), false;
+      if(nx.id === 5 && e.chakra < e.maxChakra * .4) return this.say("Full Spirit Colossus needs at least 40% chakra", "warn"), (DEPS.V && DEPS.V.error()), false;
       if(e.chakra < need + 1) return this.say("Not enough chakra for the next stage", "warn"), (DEPS.V && DEPS.V.error()), false;
       e.chakra -= need;
     }
@@ -1111,7 +1111,7 @@ const MINE = {
     SFX.summon[this.st]();
     if(this.view && this.view.setStage) this.view.setStage(this.st);
     else if(!this.view) this.view = viewFor(this, this.st);
-    this.say(`SUSANOO · stage ${this.st} · ${nx.name}`, "good");
+    this.say(`SPIRIT COLOSSUS · stage ${this.st} · ${nx.name}`, "good");
     this.hk = "";
     return true;
   },
@@ -1322,7 +1322,7 @@ function tick(sus, dt){
     s.fullT += dt; if(p && !sus.force) s2(p, true).t5 += dt;
     const c = pairOf(p), lim = (STAGES[5].maxDur + Math.min(6, (c ? num(c.mods && c.mods.stab, 0) : 0) * .5)) * acqMul(p, "fullDur");
     s.fullLim = lim;
-    if(s.fullT >= lim && !p.godmode){ sus.st = 4; sus.stT = 0; sus.view && sus.view.setStage && sus.view.setStage(4); addStrain(p, 6, "full"); toast("🛡 Full Susanoo can't hold any longer · back to Complete", "warn"); shake(sus, .6); }
+    if(s.fullT >= lim && !p.godmode){ sus.st = 4; sus.stT = 0; sus.view && sus.view.setStage && sus.view.setStage(4); addStrain(p, 6, "full"); toast("🛡 Full Spirit Colossus can't hold any longer · back to Complete", "warn"); shake(sus, .6); }
   }
   /* mastery: time manifest + hits landed (capped) */
   if(!sus.force){
@@ -1339,17 +1339,17 @@ function progressTick(sus, dt){
   migrate(p);
   const o = s2(p, true); o.cd = Math.max(0, num(sus.cd, 0));
   const got = checkUnlocks(p);
-  for(const n of got) if(n > 1){ toast(`🛡 ${STAGES[n].name} Susanoo unlocked · ${STAGES[n].title}`, "good"); save(); }
+  for(const n of got) if(n > 1){ toast(`🛡 ${STAGES[n].name} Spirit Colossus unlocked · ${STAGES[n].title}`, "good"); save(); }
 }
 
 /* ---------------------------------------------------------------- transform-menu label (game.js reads it) */
 function menuLab(sus){
   const st = sus.stage(), cap = maxStage(sus.p, sus.force), cd = Math.ceil(num(sus.cd, 0));
-  if(!st) return ["🛡 Susanoo", cd > 0 ? "recharging " + cd + "s" : "Ribcage", "susanoo", cd > 0 ? "Recharging " + cd + "s" : null, false];
-  if(st >= 5) return ["🛡 Susanoo · Full", "full manifestation", "susanoo", "At full power", true];
+  if(!st) return ["🛡 Spirit Colossus", cd > 0 ? "recharging " + cd + "s" : "Ribcage", "susanoo", cd > 0 ? "Recharging " + cd + "s" : null, false];
+  if(st >= 5) return ["🛡 Spirit Colossus · Full", "full manifestation", "susanoo", "At full power", true];
   const nx = STAGES[st + 1];
-  if(st >= cap) return [`🛡 Susanoo · ${STAGES[st].name}`, `🔒 ${nx.name} locked`, "susanoo", `${nx.name} is locked`, true];
-  return [`🛡 Susanoo ▲ ${st + 1}`, "next: " + nx.name.toLowerCase(), "susanoo", null, true];
+  if(st >= cap) return [`🛡 Spirit Colossus · ${STAGES[st].name}`, `🔒 ${nx.name} locked`, "susanoo", `${nx.name} is locked`, true];
+  return [`🛡 Spirit Colossus ▲ ${st + 1}`, "next: " + nx.name.toLowerCase(), "susanoo", null, true];
 }
 
 /* ================================================================ HUD (in game) */
@@ -1367,7 +1367,7 @@ function ensureHud(){
   if(!document.getElementById("sus2Css")){ const st = document.createElement("style"); st.id = "sus2Css"; st.textContent = HCSS; (document.head || document.body).append(st); }
   const ui = document.getElementById("ui") || document.body;
   if(!H.el || !H.el.isConnected){ H.el = document.createElement("div"); H.el.id = "sus2Hud"; H.el.setAttribute("aria-live", "off"); ui.append(H.el); }
-  if(!H.bar || !H.bar.isConnected){ H.bar = document.createElement("div"); H.bar.id = "sus2Moves"; H.bar.setAttribute("aria-label", "Susanoo moves"); ui.append(H.bar); H.mb = []; }
+  if(!H.bar || !H.bar.isConnected){ H.bar = document.createElement("div"); H.bar.id = "sus2Moves"; H.bar.setAttribute("aria-label", "Spirit Colossus moves"); ui.append(H.bar); H.mb = []; }
   return true;
 }
 export function hudInfo(sus){
@@ -1416,7 +1416,7 @@ function hud(sus){
     if(q[1]){ if(globalThis.__slJN) globalThis.__slJN.setIc(q[1], m, m.icon); else q[1].textContent = m.icon; } if(q[2]) q[2].textContent = m.name; if(q[3]) q[3].textContent = cds[i] > 0 ? cds[i] : "";
     b.classList.toggle("cdOn", cds[i] > 0); b.classList.toggle("on", m.kind === "guard" && sus.guardT > 0);
   }
-  try{ const X = W.SLHud; X && X.transform && X.transform.set({ id: "susanoo2", name: "Susanoo · " + I.name, color: pal.dark ? pal.rim : pal.core, remaining: I.full, duration: I.full != null ? num(sus.s2 && sus.s2.fullLim, 22) : null, sub: `strain ${I.strain}% · −${I.drain}/s`, active: true }, "susanoo2"); }catch(x){}
+  try{ const X = W.SLHud; X && X.transform && X.transform.set({ id: "susanoo2", name: "Spirit Colossus · " + I.name, color: pal.dark ? pal.rim : pal.core, remaining: I.full, duration: I.full != null ? num(sus.s2 && sus.s2.fullLim, 22) : null, sub: `strain ${I.strain}% · −${I.drain}/s`, active: true }, "susanoo2"); }catch(x){}
 }
 
 /* ================================================================ menu card (Susanoo panel) */
@@ -1426,8 +1426,8 @@ export function card(app, u){
   const el = (t, a, ...k) => { const n = document.createElement(t); for(const [x, y] of Object.entries(a || {})) x === "class" ? (n.className = y) : x === "text" ? (n.textContent = y) : n.setAttribute(x, y); for(const c of k) c != null && n.append(typeof c === "string" ? document.createTextNode(c) : c); return n; };
   const box = el("div", { class: "sus2Card", "data-sus2": "card" });
   if(!gateOk(p)){
-    box.append(el("p", { class: "muted", "data-sus2": "gate" }, "Susanoo: Uchiha or Eternal Mangekyo only. It answers the Uchiha clan, or someone carrying an Eternal Mangekyo equipped in an eye. Your other eye powers are not affected."));
-    if(s2(p).u > 0) box.append(el("small", { class: "muted" }, "Your stored Susanoo progress is kept."));
+    box.append(el("p", { class: "muted", "data-sus2": "gate" }, "Spirit Colossus: Hiiro or Undying Mirror Eye only. It answers the Hiiro clan, or someone carrying an Undying Mirror Eye equipped in an eye. Your other eye powers are not affected."));
+    if(s2(p).u > 0) box.append(el("small", { class: "muted" }, "Your stored Spirit Colossus progress is kept."));
     u.append(box); return;
   }
   const o = s2(p), cap = maxStage(p), th = themeFor(p);
@@ -1439,8 +1439,8 @@ export function card(app, u){
     for(const r of rows) ul.append(el("li", { class: r.ok ? "ok" : "" }, `${r.ok ? "✓" : "○"} ${r.txt} (${fmtN(Math.min(r.have, r.need))}/${fmtN(r.need)})`));
     box.append(el("div", { class: "susLab" }, `Next: ${STAGES[cap + 1].name}`), ul); }
   box.append(el("small", { class: "muted" }, `Mastery ${fmtN(o.m)} · Eye form: ${th.name} (${THEMES[th.theme].name}) · colour follows your eyes unless you pick one above`));
-  if(!native(p)) box.append(el("small", { class: "muted", "data-sus2": "acq" }, `${eyeLabel(p)}: Susanoo drains and strains more until your attunement grows.`));
-  const sl = el("input", { type: "range", min: "0", max: "100", value: String(Math.round(shakeScale() * 100)), "aria-label": "Susanoo screen shake", "data-sus2": "shake" });
+  if(!native(p)) box.append(el("small", { class: "muted", "data-sus2": "acq" }, `${eyeLabel(p)}: Spirit Colossus drains and strains more until your attunement grows.`));
+  const sl = el("input", { type: "range", min: "0", max: "100", value: String(Math.round(shakeScale() * 100)), "aria-label": "Spirit Colossus screen shake", "data-sus2": "shake" });
   sl.addEventListener("change", ev => setShake(Number(ev.target.value) / 100));
   box.append(el("div", { class: "susLab" }, "Screen shake"), sl);
   /* replace the old 4-stage text with the new summary */

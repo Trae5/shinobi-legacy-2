@@ -11,7 +11,7 @@ const AEX = "1";
 
 /* ---------- question pool (pick 5 per attempt) ---------- */
 const EXAM_Q = [
-  { q:"Chakra is formed from…", o:["The body's energy and the spirit's energy","A fruit eaten once in a lifetime","The eyes alone","Tailed beast chakra only"], a:0 },
+  { q:"Chakra is formed from…", o:["The body's energy and the spirit's energy","A fruit eaten once in a lifetime","The eyes alone","Sealed beast chakra only"], a:0 },
   { q:"A kunai is best described as…", o:["A throwing dagger with a ring pommel","A healing salve","A type of cloak","A storage scroll"], a:0 },
   { q:"The three basics every graduate must know are…", o:["Clone, Transformation and Substitute","Fireball, Water Dragon and Lightning Blade","Flight, Invisibility and Teleport","Sword, Bow and Axe"], a:0 },
   { q:"The Substitution Jutsu swaps you with…", o:["A nearby object like a log","Your sensei","A shadow clone","Your headband"], a:0 },

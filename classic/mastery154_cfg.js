@@ -7,9 +7,9 @@ export const TABS = [
   { id: "el", name: "Elements", icon: "🔥", accent: "#e0703a", desc: "Master each chakra nature from first spark to perfect control. Every element has its own path and rewards. Chakra mastery (charging and control) lives here too." },
   { id: "bl", name: "Bloodlines", icon: "🧬", accent: "#b46ae0", desc: "Grow your clan's inherited power. Deeper stages need boss victories, a hidden quest and the clan's sacred place." },
   { id: "wp", name: "Weapons", icon: "⚔️", accent: "#c9ced8", desc: "Each weapon class trains on its own. Specialize at 350 and earn a signature finisher animation at 850." },
-  { id: "tai", name: "Taijutsu", icon: "👊", accent: "#e0b14a", desc: "Body, speed and discipline. Fighting styles, movement arts and the right to attempt the Advanced Gates." },
+  { id: "tai", name: "Strength", icon: "👊", accent: "#e0b14a", desc: "Body, speed and discipline. Fighting styles, movement arts and the right to attempt the Advanced Gates." },
   { id: "sum", name: "Summoning", icon: "📜", accent: "#5fc08a", desc: "Every summoning contract grows its own bond: new forms, better cooperation and longer summons." },
-  { id: "bst", name: "Tailed Beast", icon: "🌀", accent: "#d9534f", desc: "Synchronize with the beast sealed inside you. Sync stages, realm trials and cloak cosmetics." }
+  { id: "bst", name: "Sealed Beast", icon: "🌀", accent: "#d9534f", desc: "Synchronize with the beast sealed inside you. Sync stages, realm trials and cloak cosmetics." }
 ];
 export const ACCENT = Object.fromEntries(TABS.map((t) => [t.id, t.accent]));
 ACCENT.ck = "#5ab4f0"; ACCENT.dual = "#f0a85a";
@@ -25,7 +25,7 @@ export const DUAL_DESC = {
   magma: "Fire melted into earth: molten ground that burns and slows."
 };
 export const DUAL_STEP = { study: "Discovery: study both natures together (both elements at level 150)", fuse: "Fusion drill: blend the two chakras", trial: "Combination trial: prove control of the new nature" };
-export const WCLASS_NAMES = { kenjutsu: "Kenjutsu", dual: "Dual Blades", tanto: "Tanto & Throwing", scythe: "Scythe", staff: "Staff & Spear", heavy: "Heavy Weapons", fist: "Fist" };
+export const WCLASS_NAMES = { kenjutsu: "Blade", dual: "Dual Blades", tanto: "Tanto & Throwing", scythe: "Scythe", staff: "Staff & Spear", heavy: "Heavy Weapons", fist: "Fist" };
 export const SUMMON_NAMES = { toads: "Toad Contract", wolves: "Wolf Contract", snakes: "Serpent Contract", hawks: "Hawk Contract", slugs: "Slug Contract", foxes: "Fox Contract", komainu: "Guardian Hound Contract", raiju: "Thunder Beast Contract", dragons: "Dragon Contract" };
 export const CK_NAME = "Chakra Mastery";
 export const CK_DESC = "Charging efficiency, chakra control and a small, capped max chakra bonus. Unlocks alternative charging auras for the Manual Chakra Charging update (coming next; nothing changes how chakra regenerates today).";
@@ -34,7 +34,7 @@ export const CK_ANIM_NAMES = { base: "Plain Aura", ember: "Ember Aura", tide: "T
 // the name of one track
 export function trackName(t) {
   const [k, v] = String(t).split(":");
-  if (t === "tai") return "Taijutsu"; if (t === "ck") return CK_NAME;
+  if (t === "tai") return "Strength"; if (t === "ck") return CK_NAME;
   if (k === "el") return (EL_NAMES[v] || v) + " Release"; if (k === "dual") return (DUAL_NAMES[v] || v) + " Release";
   if (k === "wp") return WCLASS_NAMES[v] || v; if (k === "sum") return SUMMON_NAMES[v] || v;
   if (k === "bl") return cap(v) + " Bloodline"; if (k === "bst") return cap(v) + " Sync";
@@ -59,7 +59,7 @@ const KIND_R = {
 const CAT_R = {
   bl: { 1: "Awakened Blood", 50: "Clan Art I", 125: "Inherited Vigor", 250: "Clan Art II", 400: "Hidden Clan Art", 600: "Bloodline Awakening", 800: "Ancestral Body", 1000: "Bloodline Paragon" },
   wp: { 1: "First Stance", 50: "Rising Cut", 100: "Weapon Feel", 200: "Linked Strikes", 350: "Specialization", 500: "Steel Discipline", 700: "Crescent Art", 850: "Signature Finisher", 1000: "Weapon Paragon" },
-  tai: { 1: "Basic Forms", 50: "Conditioned Body", 150: "Rising Heel", 300: "Fighting Style", 500: "Flash Step", 750: "Signature Barrage", 1000: "Taijutsu Paragon" },
+  tai: { 1: "Basic Forms", 50: "Conditioned Body", 150: "Rising Heel", 300: "Fighting Style", 500: "Flash Step", 750: "Signature Barrage", 1000: "Strength Paragon" },
   sum: { 1: "Contract Sealed", 50: "Summon Art I", 150: "New Form", 300: "Perfect Teamwork", 500: "Summon Art II", 700: "Ceremonial Look", 850: "Lasting Bond", 1000: "Contract Paragon" },
   bst: { 1: "First Sync", 50: "Beast Art I", 150: "Cloak Stage", 300: "Beast Vitality", 450: "Realm Trial", 600: "Full Cloak Stage", 800: "Cloak Cosmetic", 1000: "Beast Paragon" },
   ck: { 1: "Chakra Sense", 50: "Steady Charge", 100: "Ember Aura", 150: "Fine Control", 250: "Deep Reserves", 400: "Tidal Aura", 500: "Perfect Flow", 700: "Stormcrown Aura", 750: "Vast Reserves", 1000: "Sovereign Aura" }
@@ -87,10 +87,10 @@ export const DRILL_HELP = {
   seq: "Repeat the seal sequence in the right order."
 };
 export const TALENTS = {
-  prodigy: { name: "Chakra Prodigy", desc: "+12% Chakra and +8% Element mastery EXP and a small max chakra bonus. -6% Taijutsu EXP." },
-  genius: { name: "Natural Genius", desc: "+10% EXP from training drills. -3% EXP from fighting on Elements, Weapons and Taijutsu." },
-  resolve: { name: "Iron Resolve", desc: "+12% Taijutsu and +8% Weapon EXP and a small max health bonus. -6% Element EXP." },
-  spirit: { name: "Spiritual Connection", desc: "+12% Summoning and Tailed Beast EXP. -6% Weapon EXP." },
+  prodigy: { name: "Chakra Prodigy", desc: "+12% Chakra and +8% Element mastery EXP and a small max chakra bonus. -6% Strength EXP." },
+  genius: { name: "Natural Genius", desc: "+10% EXP from training drills. -3% EXP from fighting on Elements, Weapons and Strength." },
+  resolve: { name: "Iron Resolve", desc: "+12% Strength and +8% Weapon EXP and a small max health bonus. -6% Element EXP." },
+  spirit: { name: "Spiritual Connection", desc: "+12% Summoning and Sealed Beast EXP. -6% Weapon EXP." },
   tactical: { name: "Tactical Mind", desc: "+15% EXP from bosses and challenges, +10% from missions. -5% from regular kills." },
   affinity: { name: "Elemental Affinity", desc: "+15% EXP on one chosen element and its dual natures. -5% on the other elements." }
 };

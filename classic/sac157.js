@@ -42,7 +42,7 @@ const S157_BEASTS = {
 };
 const S157_CONFIRM = "I UNDERSTAND";          // the confirm dialog sends this exact phrase with the commit
 const S157_MAX_MS = 75000;                    // a pending sacrifice settles on its own this long after the commit
-const S157_DESIGNATION = "Former Jinchuriki"; // profile designation (spec §7)
+const S157_DESIGNATION = "Former Beast Host"; // profile designation (spec §7)
 const S157_TITLE = "Final Sacrifice";         // the optional exclusive title (spec §7)
 // up158 Project: Second Dawn stages. 0 = eligible, 6 = reunion done. up158 moves one stage at a time (no skipping).
 const S157_DAWN = ["Eligible", "The Empty Vessel", "Forgotten Chakra", "The Ancient Relics", "The Beast's Echo", "Resurrection Ritual", "Reunion"];
@@ -176,7 +176,7 @@ function lockInput(on) {
 }
 export function ask(P) {
   const D = d(); if (!D || !D.body || L.ask) return false;
-  const b = (pw() || {}).beast, name = (S157_BEASTS[b] || {}).name || "your tailed beast"; stats.asks++;
+  const b = (pw() || {}).beast, name = (S157_BEASTS[b] || {}).name || "your sealed beast"; stats.asks++;
   const el = D.createElement("div"); el.id = "s157ask"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true");
   el.innerHTML = `<div class="s157card"><div class="s157kick">BARYON MODE</div><h2>The Final Sacrifice</h2>
 <p>Baryon Mode burns your chakra and <b>${esc(name)}</b>'s life force together. When the timer runs out, your partner is gone.</p>
@@ -206,7 +206,7 @@ export function closeAsk(yes) {
 export async function commit(P) {
   P = P || powers(); if (!P) return false;
   const lock = typeof P.formLock === "function" ? P.formLock(S157_FORM) : null; if (lock) return refuse("lock", lock);
-  const b = (pw() || {}).beast; if (!S157_beastOk(b)) return refuse("beast", "No tailed beast is sealed inside you");
+  const b = (pw() || {}).beast; if (!S157_beastOk(b)) return refuse("beast", "No beast is sealed inside you");
   const r = await send("commit", { beast: b, confirm: S157_CONFIRM, snap: snapNow() });
   if (!(r.j && r.j.committed)) return refuse("srv", (r.j && NO_TXT[r.j.no]) || "Couldn't reach the server, so Baryon Mode stays sealed. Try again.");
   stats.commits++; L.pend = { beast: b, until: r.j.until || now() + S157_MAX_MS, t0: now() };

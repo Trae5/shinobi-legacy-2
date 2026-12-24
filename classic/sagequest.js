@@ -62,7 +62,7 @@ export const CFG = {
 };
 export const QUESTS = [
   { n: 1, id: "sage", title: "The Forgotten Sage", obj: "Find and speak to the Wandering Sage." },
-  { n: 2, id: "control", title: "Control Within", obj: "Activate Tailed Beast Mode and hold it for 60 seconds. Survive.", unlocks: "KCM 1" },
+  { n: 2, id: "control", title: "Control Within", obj: "Activate Sealed Beast Mode and hold it for 60 seconds. Survive.", unlocks: "KCM 1" },
   { n: 3, id: "seals", title: "The Six Sacred Seals", obj: "Find and activate the ancient seals." },
   { n: 4, id: "beast", title: "The Beast Within", obj: "Pass the Spirit Gate and defeat your Inner Beast.", unlocks: "KCM 2" },
   { n: 5, id: "trial", title: "The Sage's Final Trial", obj: "Defeat three waves at the Trial Grounds, then the Guardian." },
@@ -71,15 +71,15 @@ export const QUESTS = [
 export const NEED = { kcm1: 2, kcm2: 4, sagekcm: 4, so6p: 6 };
 export const SAGE = "The Wandering Sage";
 const DLG = {
-  nobeast: ["...You climbed all this way, and yet I feel no second heartbeat in you.", "The Path of the Sage is walked by those who carry a tailed beast. Come back when one is sealed within you."],
+  nobeast: ["...You climbed all this way, and yet I feel no second heartbeat in you.", "The Path of the Sage is walked by those who carry a sealed beast. Come back when one is sealed within you."],
   1: ["So. Someone finally found the Forgotten Summit.", "I am the Wandering Sage. I have watched beast-holders burn themselves out for a hundred years.", "Your beast's chakra and your own still pull in two directions. The Path of the Sage teaches them to move as one.", "First: call your beast's power out and hold it. One full minute. Do not fall."],
-  2: ["The cloak is fire on your skin. Breathe with it, not against it.", "Hold your Tailed Beast Mode for sixty seconds, and stay standing."],
+  2: ["The cloak is fire on your skin. Breathe with it, not against it.", "Hold your Sealed Beast Mode for sixty seconds, and stay standing."],
   3: ["You held it. Your beast's chakra now answers you: the first chakra mode is yours.", "Six Sacred Seals sleep across these lands, each on a blue altar. Wake all six. They are marked for you, one at a time."],
   4: ["The seals are awake, and the Spirit Gate behind me is open.", "Inside waits the part of your beast that still hates you. Defeat it in the Spirit Realm, then come back to this world."],
   5: ["You faced the beast within and came back. Your link mode is unlocked.", "One trial remains: three waves at the Trial Grounds below, and then the Guardian of this summit."],
   6: ["The Guardian kneels. The summit has judged you.", "Close your eyes. Let the six paths open."],
   done: ["Six Paths. You carry what few ever have. Use it gently.", "I will be here, if you ever want to hear the old teachings again."],
-  nobeast152: ["...You climbed all this way, and yet I feel no second heartbeat in you.", "The Path of the Sage needs a tailed beast sealed within you. I can only teach one who carries a beast.", "Seal a tailed beast within you first, then climb back up to me. The summit will wait."],
+  nobeast152: ["...You climbed all this way, and yet I feel no second heartbeat in you.", "The Path of the Sage needs a beast sealed within you. I can only teach one who carries a beast.", "Seal a beast within you first, then climb back up to me. The summit will wait."],
   hint4: ["The Spirit Gate stands at the edge of the shrine. Step through when you are ready."],
   hint5: ["The Trial Grounds are at the foot of the summit, to the south. Touch the trial stone to begin."],
 };
@@ -735,7 +735,7 @@ export function myPins(prof) {
   const g = game(), pl = g && g.player, O = objective(pl), out = [], s = summitGeo();
   const objNear = O && O.pt && hyp(O.pt.x - s.cx, O.pt.z - s.cz) < 30;
   const f152 = on152(), nb152 = f152 && !beastOf();   // up152: the summit pin says where it is and what it needs (it already shows whenever the objective pin is elsewhere)
-  if (!objNear) out.push({ id: "sq_summit_map", name: "Forgotten Summit", icon: "\u26f0", cat: "sage", at: [Math.round(s.cx), Math.round(s.cz)], r: 20, sub: nb152 ? "Needs a tailed beast sealed within you" : f152 ? "The Path of the Sage (far north-west)" : "The Path of the Sage" });
+  if (!objNear) out.push({ id: "sq_summit_map", name: "Forgotten Summit", icon: "\u26f0", cat: "sage", at: [Math.round(s.cx), Math.round(s.cz)], r: 20, sub: nb152 ? "Needs a beast sealed within you" : f152 ? "The Path of the Sage (far north-west)" : "The Path of the Sage" });
   if (O && O.pt && !(S.realm && S.realm.active)) out.push({ id: "sq_obj", name: O.kind === "npc" ? SAGE : O.kind === "seal" ? "Sacred Seal" : O.kind === "gate" ? "Spirit Gate" : O.kind === "boss" ? "Guardian" : "Trial Grounds", icon: O.kind === "boss" ? "\u2620" : "\u25c6", cat: "sage", at: [Math.round(O.pt.x), Math.round(O.pt.z)], r: 4, sub: "QUEST: " + O.title });
   return out;
 }
@@ -873,7 +873,7 @@ export function panelModel(pl) {
 }
 // up152: say plainly when a tailed beast is needed (the distance and direction still show), and point to the stairs at the foot
 function panel152(M, q, O, pl) {
-  if (!beastOf()) { M.obj = "Needs a tailed beast sealed within you. " + (q.c < 1 ? "The Wandering Sage waits at the Forgotten Summit (far north-west)." : "Seal one, then return to the Sage."); M.prog = "TAILED BEAST REQUIRED"; M.need = "beast"; return; }
+  if (!beastOf()) { M.obj = "Needs a beast sealed within you. " + (q.c < 1 ? "The Wandering Sage waits at the Forgotten Summit (far north-west)." : "Seal one, then return to the Sage."); M.prog = "SEALED BEAST REQUIRED"; M.need = "beast"; return; }
   if (O.kind === "npc" && pl && SUM && hyp(pl.pos.x - SUM.cx, pl.pos.z - SUM.cz) < 60 && pl.pos.y < SUM.top - 3) M.obj = "Climb the spiral stairs on the south side of the summit.";
 }
 export function ui() {

@@ -31,10 +31,10 @@ setWeaponHook(() => {
    SYSTEM 3 — TRAINING SIMULATOR
    ============================================================ */
 const TRAININGS = [
-  { id: "tai", name: "Taijutsu Gauntlet", icon: "🥊", kind: "timing", desc: "Strike the pads on the beat. Builds raw melee power.", game: "rings", speed: 900 },
-  { id: "nin", name: "Ninjutsu Kata", icon: "🌀", kind: "precision", desc: "Hold your chakra in the seal band. Sharpens jutsu damage.", game: "zone", speed: 1400, w: 24 },
+  { id: "tai", name: "Strength Gauntlet", icon: "🥊", kind: "timing", desc: "Strike the pads on the beat. Builds raw melee power.", game: "rings", speed: 900 },
+  { id: "nin", name: "Arts Kata", icon: "🌀", kind: "precision", desc: "Hold your chakra in the seal band. Sharpens jutsu damage.", game: "zone", speed: 1400, w: 24 },
   { id: "shu", name: "Shuriken Range", icon: "🎯", kind: "reaction", desc: "Throw at the flash. Trains reflexes and evasion.", game: "flash", speed: 1000 },
-  { id: "gen", name: "Genjutsu Labyrinth", icon: "👁", kind: "memory", desc: "Memorize the sigil path, then walk it back. Trains the mind.", game: "memory", speed: 0 }
+  { id: "gen", name: "Mirage Labyrinth", icon: "👁", kind: "memory", desc: "Memorize the sigil path, then walk it back. Trains the mind.", game: "memory", speed: 0 }
 ];
 const TRAIN_COOLDOWN_MS = 90 * 1000;
 function trnReady(k) { const c = trnChar(); return (Date.now() - (c.trn.last[k] || 0)) >= TRAIN_COOLDOWN_MS; }
@@ -151,7 +151,7 @@ function gameMemory(host, t, cb) {
           if (stepI >= seq.length || cell._lock) return;
           cell._lock = true;
           if (ci === seq[stepI]) { stepI++; cell.style.borderColor = "#3fbf7a"; if (stepI >= seq.length) { const res = 92 + Math.floor(Math.random() * 8); line.firstChild.textContent = "Path held. +" + res; setTimeout(() => { grid.remove(); line.remove(); cb(res); }, 500); } }
-          else { const res = Math.round(stepI * 20); line.firstChild.textContent = "The genjutsu took you (" + res + ")"; setTimeout(() => { grid.remove(); line.remove(); cb(res); }, 500); }
+          else { const res = Math.round(stepI * 20); line.firstChild.textContent = "The mirage took you (" + res + ")"; setTimeout(() => { grid.remove(); line.remove(); cb(res); }, 500); }
         };
       });
       return;

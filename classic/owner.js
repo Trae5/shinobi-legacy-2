@@ -17,7 +17,7 @@ export const SUBS = {
   player: [["overview", "Overview"], ["identity", "Identity"], ["stats", "Stats"], ["prog", "Progression"], ["jutsu", "Jutsu"]],
   items: [["spawn", "Item spawner"]],
   world: [["world", "Time, teleport & spawns"]],
-  powers: [["eyes", "Eyes & bloodlines"], ["rin", "Rin Clan"], ["beasts", "Tailed Beasts"], ["marks", "Marks"], ["clans", "Clan tools"]],
+  powers: [["eyes", "Eyes & bloodlines"], ["rin", "Rin Clan"], ["beasts", "Sealed Beasts"], ["marks", "Marks"], ["clans", "Clan tools"]],
   server: [["status", "Status & server code"], ["launch", "Story Launch"], ["control", "Game control"], ["clans", "Clans & tournaments"], ["mp", "Multiplayer"], ["events", "Events"], ["keshav", "Keshav"], ["luck", "Luck"], ["testers", "Testers"]], codes: [["manage", "Codes"], ["history", "Redemptions"], ["log", "Owner log"]],
   debug: [["console", "Console"], ["log", "Action log"], ["saves", "Saves"], ["security", "Security"]]
 };
@@ -124,7 +124,7 @@ export function create(SL, ops, I, shim){
         ["Clan / village", `${clan.name || L.clan} · ${vil.full || vil.name || L.village}`], ["HP / chakra", `${Math.ceil(O.hp)}/${O.maxHp} · ${Math.floor(O.chakra)}/${O.maxChakra}`],
         ["STR CHK AGI VIT", `${L.attrs.str} · ${L.attrs.chk} · ${L.attrs.agi} · ${L.attrs.vit}`], ["Ryo", String(L.ryo)],
         ["Eyes", st.eyes.length ? st.eyes.map(e => e.name + (e.stageName ? ` (${e.stageName})` : "")).join(", ") : "none"],
-        ["Tailed beast", st.beast ? `${st.beast} · sync ${Math.floor(st.sync)}` : "none"],
+        ["Sealed beast", st.beast ? `${st.beast} · sync ${Math.floor(st.sync)}` : "none"],
         ["Special", [st.sage && "Sage Mode", st.gates && "Eight Gates"].filter(Boolean).join(", ") || "none"],
         ["Crit / jutsu power", `${Math.round(d.crit * 100)}% · ×${d.jutsuMul.toFixed(2)}`]))),
       safe("Quick controls", () => card("Quick controls", row(
@@ -321,13 +321,13 @@ export function create(SL, ops, I, shim){
   /* ===== Powers ===== */
   V.powers_eyes = () => {
     const x = X(), L = P(), pw = SL.game.powers, out = [];
-    out.push(safe("Susanoo", () => { const s = SL.game.sus; if(!s) return card("🛡 Susanoo (testing)", muted("Susanoo is not loaded in this world."));
-      return card("🛡 Susanoo (testing)", muted("Normally only Eternal Mangekyo owners can raise it. Force lets you test it on any character (this session only)."),
-        row(toggle("Force Susanoo", !!s.force, v => { s.force = v; return v ? "Susanoo forced on (session)" : "Susanoo back to EMS-only"; }, "adSusForce"),
-          el("button", { class: "btn small", id: "adSusStrain", onclick: e => { const nx = { auto: "on", on: "off", off: "auto" }[s.strainMode || "auto"]; s.strainMode = nx; e.target.textContent = `Eye strain: ${nx}`; toast(`Susanoo eye strain: ${nx === "auto" ? "by mastery" : nx === "on" ? "always" : "never"}`); } }, `Eye strain: ${s.strainMode || "auto"}`),
-          btn("Give Eternal Mangekyo", () => ops.setEye("eternal", 1), "", { id: "adSusEms" }),
-          btn("Raise / release now", () => { s.cd = 0; L.eyesOn = true; L.eyesOff = false; s.toggle(); return s.on() ? "Susanoo raised" : "Susanoo released"; }, "primary", { id: "adSusNow" }),
-          btn("Reset cooldown", () => { s.cd = 0; return "Susanoo ready"; }, "", { id: "adSusCd" }))); }));
+    out.push(safe("Spirit Colossus", () => { const s = SL.game.sus; if(!s) return card("🛡 Spirit Colossus (testing)", muted("Spirit Colossus is not loaded in this world."));
+      return card("🛡 Spirit Colossus (testing)", muted("Normally only Undying Mirror Eye owners can raise it. Force lets you test it on any character (this session only)."),
+        row(toggle("Force Spirit Colossus", !!s.force, v => { s.force = v; return v ? "Spirit Colossus forced on (session)" : "Spirit Colossus back to Undying-Eye-only"; }, "adSusForce"),
+          el("button", { class: "btn small", id: "adSusStrain", onclick: e => { const nx = { auto: "on", on: "off", off: "auto" }[s.strainMode || "auto"]; s.strainMode = nx; e.target.textContent = `Eye strain: ${nx}`; toast(`Spirit Colossus eye strain: ${nx === "auto" ? "by mastery" : nx === "on" ? "always" : "never"}`); } }, `Eye strain: ${s.strainMode || "auto"}`),
+          btn("Give Undying Mirror Eye", () => ops.setEye("eternal", 1), "", { id: "adSusEms" }),
+          btn("Raise / release now", () => { s.cd = 0; L.eyesOn = true; L.eyesOff = false; s.toggle(); return s.on() ? "Spirit Colossus raised" : "Spirit Colossus released"; }, "primary", { id: "adSusNow" }),
+          btn("Reset cooldown", () => { s.cd = 0; return "Spirit Colossus ready"; }, "", { id: "adSusCd" }))); }));
     out.push(safe("Dojutsu", () => { const box = el("div", { class: "adCards" });
       for(const [id, d] of Object.entries(x.DOJUTSU)){
         if(d.wave !== 1){ box.append(wave2(d.name)); continue; }
@@ -386,7 +386,7 @@ export function create(SL, ops, I, shim){
   };
   V.powers_beasts = () => {
     const x = X(), L = P(), pw = SL.game.powers, mine = L.powers.beast, out = [];
-    out.push(safe("Tailed beasts", () => { const box = el("div", { class: "adCards" });
+    out.push(safe("Sealed beasts", () => { const box = el("div", { class: "adCards" });
       for(const [id, b] of Object.entries(x.BEASTS)){
         if(b.wave !== 1){ box.append(wave2(b.name)); continue; }
         const me = mine === id;
@@ -394,15 +394,15 @@ export function create(SL, ops, I, shim){
           muted(b.desc), row(me ? el("button", { class: "btn small danger", "data-unseal": id, onclick: () => confirmBox(`Unseal ${b.name}? Its sync is lost.`, () => ops.sealBeast(null)) }, "Unseal")
             : btn(mine ? "Replace with this beast" : "Seal into me", () => ops.sealBeast(id), "primary", { "data-seal": id }))));
       }
-      return card("Tailed beasts", box); }));
+      return card("Sealed beasts", box); }));
     if(mine && x.BEASTS[mine]){
-      out.push(safe("Jinchuriki controls", () => { const s = pw.status(), sync = el("input", { type: "range", min: "0", max: "100", step: "1", value: String(Math.round(s.sync)), id: "adSync", "aria-label": "Beast sync" }), so = el("b", {}, String(Math.round(s.sync)));
+      out.push(safe("Beast Host controls", () => { const s = pw.status(), sync = el("input", { type: "range", min: "0", max: "100", step: "1", value: String(Math.round(s.sync)), id: "adSync", "aria-label": "Beast sync" }), so = el("b", {}, String(Math.round(s.sync)));
         sync.addEventListener("input", () => { so.textContent = sync.value; try{ ops.setSync(sync.value); }catch(e){ say(e.message, true); } });
         const tv = (L.powers.trust || {})[mine] || 0, tr = el("input", { type: "range", min: "0", max: "100", step: "1", value: String(tv), id: "adTrust", "aria-label": "Beast trust" }), to = el("b", {}, String(tv));
         tr.addEventListener("input", () => { to.textContent = tr.value; try{ ops.setTrust(tr.value); }catch(e){ say(e.message, true); } });
         const sl = x.beastSync ? x.beastSync(L, mine) : null, syncLv = smallIn("adBSync", sl ? sl.sync : 1, 1, 10), trustN = smallIn("adBTrust", tv, 0, 100);
-        return card("Jinchuriki controls", el("div", { class: "adField wide" }, el("span", {}, "Beast sync meter (fills as you hit and get hit)"), row(sync, so)),
-          row(toggle("Partial cloak (G)", s.cloak, v => ops.cloak(v), "adCloak"), btn("Put Tailed Beast Bomb on slot 3", () => ops.assignSlot(3, "beastbomb"))),
+        return card("Beast Host controls", el("div", { class: "adField wide" }, el("span", {}, "Beast sync meter (fills as you hit and get hit)"), row(sync, so)),
+          row(toggle("Partial cloak (G)", s.cloak, v => ops.cloak(v), "adCloak"), btn("Put Beast Bomb on slot 3", () => ops.assignSlot(3, "beastbomb"))),
           el("div", { class: "adField wide" }, el("span", {}, "Inner Realm trust (30: slower cloak drain · 60: stronger cloak · 90: upgraded Beast Bomb)"), row(tr, to)),
           sl ? row(muted(`Sync Lv ${sl.sync}/10 · control Lv ${sl.cc} · ${(sl.rel || {}).name || ""}`)) : null,
           row(syncLv, btn("Set sync level", () => ops.beastSyncLv(syncLv.value), "primary", { id: "adBSyncSet" }), trustN, btn("Set trust", () => ops.beastTrust(trustN.value), "", { id: "adBTrustSet" })),
@@ -411,8 +411,8 @@ export function create(SL, ops, I, shim){
             row(btn("Unseal now", () => ops.unsealBeast(true), "", { id: "adUnseal" }), btn("Seal again", () => ops.unsealBeast(false), "", { id: "adReseal" })))); }));
     }
     out.push(safe("Forms", () => { const s = pw.status(), F = (l, f, fn) => btn(l, fn, s.form === f ? "primary" : "", { "data-form": f });
-      return card("Tailed Beast Mode ladder (instant grant + activate)", muted(`Now: ${s.cloak ? s.formName : "no form"}`),
-        row(btn("Grant every form", () => ops.grantForms(true), "primary", { id: "adGrantForms" }), btn("Remove grant", () => ops.grantForms(false), "", { id: "adUngrantForms" }), btn("Release form", () => ops.releaseForm(), "danger", { id: "adFormOff" }), btn("Unlock Susanoo Fusion", () => ops.grantFusion(true), "", { id: "adFusion" })),
+      return card("Sealed Beast Mode ladder (instant grant + activate)", muted(`Now: ${s.cloak ? s.formName : "no form"}`),
+        row(btn("Grant every form", () => ops.grantForms(true), "primary", { id: "adGrantForms" }), btn("Remove grant", () => ops.grantForms(false), "", { id: "adUngrantForms" }), btn("Release form", () => ops.releaseForm(), "danger", { id: "adFormOff" }), btn("Unlock Spirit Colossus Fusion", () => ops.grantFusion(true), "", { id: "adFusion" })),
         row(...[1, 2, 3, 4, 5, 6, 7].map(t => btn(`${t} tail${t > 1 ? "s" : ""}`, () => ops.activateForm("v1", t), s.form === "v1" && s.tails === t ? "primary" : "", { "data-tails": t }))),
         row(F("KCM 1", "kcm1", () => ops.activateForm("kcm1")), F("KCM 2", "kcm2", () => ops.activateForm("kcm2")), F("Sage + KCM 2", "sagekcm", () => ops.activateForm("sagekcm")), F("Six Paths Sage", "so6p", () => ops.activateForm("so6p")), F("Baryon", "baryon", () => ops.activateForm("baryon")))); }));
     return out;

@@ -36,7 +36,7 @@ const S157_BEASTS = {
 };
 const S157_CONFIRM = "I UNDERSTAND";          // the confirm dialog sends this exact phrase with the commit
 const S157_MAX_MS = 75000;                    // a pending sacrifice settles on its own this long after the commit
-const S157_DESIGNATION = "Former Jinchuriki"; // profile designation (spec §7)
+const S157_DESIGNATION = "Former Beast Host"; // profile designation (spec §7)
 const S157_TITLE = "Final Sacrifice";         // the optional exclusive title (spec §7)
 // up158 Project: Second Dawn stages. 0 = eligible, 6 = reunion done. up158 moves one stage at a time (no skipping).
 const S157_DAWN = ["Eligible", "The Empty Vessel", "Forgotten Chakra", "The Ancient Relics", "The Beast's Echo", "Resurrection Ritual", "Reunion"];
@@ -578,7 +578,7 @@ export function applyReward(me) {
 }
 export function addAch() {
   const A = W.__SL2ach; if (!Array.isArray(A) || A.some((x) => x && x.id === "d158_reborn")) return false;
-  A.push({ id: "d158_reborn", cat: "beast", name: D158_ACH, desc: "Bring your tailed beast back through Project: Second Dawn", test: (n) => [n && n.d158 && n.d158.reward ? 1 : 0, 1], reward: { title: D158_TITLE } }); return true;
+  A.push({ id: "d158_reborn", cat: "beast", name: D158_ACH, desc: "Bring your sealed beast back through Project: Second Dawn", test: (n) => [n && n.d158 && n.d158.reward ? 1 : 0, 1], reward: { title: D158_TITLE } }); return true;
 }
 
 /* ---- the reunion cinematic: the realm at dawn, the beast gathers itself from light, its own lines, the fist bump, sunrise */

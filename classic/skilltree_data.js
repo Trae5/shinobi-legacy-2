@@ -64,7 +64,7 @@ export const EFFECTS = {
   "nin.cost": E("jutsu chakra cost", "neg", .2, "jutsu"), "nin.cd": E("jutsu cooldowns", "neg", .2, "jutsu"),
   "nin.fire": E("Fire Release damage", "pct", .3, "jutsu"), "nin.water": E("Water Release damage", "pct", .3, "jutsu"), "nin.wind": E("Wind Release damage", "pct", .3, "jutsu"),
   "nin.earth": E("Earth Release damage", "pct", .3, "jutsu"), "nin.lightning": E("Lightning Release damage", "pct", .3, "jutsu"), "nin.elall": E("damage of every elemental jutsu", "pct", .12, "jutsu"),
-  "nin.ninjutsu": E("Ninjutsu-type technique damage", "pct", .25, "jutsu"), "nin.knock": E("knockback of your techniques", "pct", .3, "hit", .15),
+  "nin.ninjutsu": E("Arts-type technique damage", "pct", .25, "jutsu"), "nin.knock": E("knockback of your techniques", "pct", .3, "hit", .15),
   "nin.boss": E("technique damage vs bosses", "pct", .15, "hit", 0), "nin.shield": E("incoming damage absorbed by chakra", "pct", .2, "hit", .1),
   "nin.refund": E("chakra refunded per cast", "pct", .2, "cast"), "nin.double": E("chance a technique is ready again at once", "chance", .12, "cast", .04),
   "cc.surge": E("jutsu damage while chakra is above 75%", "pct", .15, "jutsu"), "cc.reinforce": E("melee damage while chakra is above 50%", "pct", .12, "hit", .05),
@@ -74,7 +74,7 @@ export const EFFECTS = {
   "jr.adept": E("damage of Adept+ jutsu", "pct", .15, "jutsu"), "jr.expert": E("chakra cost of Expert+ jutsu", "neg", .1, "jutsu"),
   "jr.master": E("cooldown of Master+ jutsu", "neg", .15, "jutsu"), "jr.grand": E("damage of Grandmaster jutsu", "pct", .12, "jutsu"),
   // genjutsu
-  "gen.dmg": E("genjutsu damage", "pct", .25, "jutsu"), "gen.cost": E("genjutsu chakra cost", "neg", .2, "jutsu"), "gen.cd": E("genjutsu cooldowns", "neg", .15, "jutsu"),
+  "gen.dmg": E("Mirage damage", "pct", .25, "jutsu"), "gen.cost": E("Mirage chakra cost", "neg", .2, "jutsu"), "gen.cd": E("Mirage cooldowns", "neg", .15, "jutsu"),
   "gen.stun": E("stun duration you inflict", "pct", .4, "hit", .15), "gen.res": E("stun duration on you", "neg", .5, "hit", .25),
   "gen.vsStun": E("damage vs stunned foes", "pct", .3, "hit", .1), "gen.mirage": E("chance to slip a hit just after a dodge", "chance", .25, "hit", .1),
   "gen.clone": E("clone technique damage", "pct", .2, "jutsu"),
@@ -131,13 +131,13 @@ export const HIT_LIMITS = { outMax: 2.0, drMax: .35, pvpOutMax: 1.2, pvpDrMax: .
 
 // ---------------------------------------------------------------- categories (each its own tree with branches)
 export const CATS = [
-  { id: "tai",  name: "Taijutsu",            short: "TAI", color: "#f0a640", glyph: "fist",     blurb: "Hand-to-hand combat: strikes, combos, counters and aerial fighting. Strength (STR) is trained here.",
+  { id: "tai",  name: "Strength",            short: "TAI", color: "#f0a640", glyph: "fist",     blurb: "Hand-to-hand combat: strikes, combos, counters and aerial fighting. Strength (STR) is trained here.",
     br: [["basic", "Basic Combat"], ["heavy", "Heavy Strikes"], ["combo", "Combo Mastery"], ["counter", "Counterattacks"], ["aerial", "Aerial Combat"], ["press", "Pressure Fighting"], ["adv", "Advanced Martial Arts"]] },
-  { id: "nin",  name: "Ninjutsu",            short: "NIN", color: "#4db5ff", glyph: "orb",      blurb: "Chakra techniques: projection, offence, defence, efficiency and the mastery ranks of every jutsu.",
+  { id: "nin",  name: "Arts",            short: "NIN", color: "#4db5ff", glyph: "orb",      blurb: "Chakra techniques: projection, offence, defence, efficiency and the mastery ranks of every jutsu.",
     br: [["proj", "Chakra Projection"], ["off", "Offensive"], ["def", "Defensive"], ["adv", "Advanced Techniques"], ["eff", "Technique Efficiency"], ["enh", "Chakra Enhancement"], ["rank", "Technique Mastery"]] },
-  { id: "gen",  name: "Genjutsu",            short: "GEN", color: "#c264ff", glyph: "mask",     blurb: "Illusions, paralysis and the mind. Genjutsu means binding and Yin techniques.",
+  { id: "gen",  name: "Mirage",            short: "GEN", color: "#c264ff", glyph: "mask",     blurb: "Illusions, paralysis and the mind. Mirage means binding and Yin techniques.",
     br: [["ill", "Illusions"], ["mind", "Mind Manipulation"], ["sense", "Sensory Distortion"], ["para", "Paralysis"], ["adv", "Advanced Illusions"], ["yin", "Yin Release Techniques"]] },
-  { id: "ken",  name: "Kenjutsu",            short: "KEN", color: "#e8e3d0", glyph: "sword",    blurb: "Swordsmanship. Every Kenjutsu skill works while a sword (or spear) is equipped.",
+  { id: "ken",  name: "Blade",            short: "KEN", color: "#e8e3d0", glyph: "sword",    blurb: "Swordsmanship. Every Blade skill works while a sword (or spear) is equipped.",
     br: [["fund", "Sword Fundamentals"], ["combo", "Sword Combos"], ["def", "Defensive Swordplay"], ["prec", "Precision Strikes"], ["adv", "Advanced Sword Mastery"]] },
   { id: "buki", name: "Bukijutsu",           short: "BUK", color: "#9aa6b8", glyph: "kunai",    blurb: "Thrown weapons and the kunai: shuriken volleys, accuracy, handling and reloading.",
     br: [["kunai", "Kunai Mastery"], ["shur", "Shuriken Mastery"], ["acc", "Projectile Accuracy"], ["hand", "Weapon Handling"], ["adv", "Advanced Weapon Techniques"]] },
@@ -149,14 +149,14 @@ export const CATS = [
     br: [["fire", "Fire Release"], ["water", "Water Release"], ["wind", "Wind Release"], ["lightning", "Lightning Release"], ["earth", "Earth Release"], ["harm", "Harmony"]] },
   { id: "def",  name: "Defensive Techniques", short: "DEF", color: "#d8b25a", glyph: "shield",  blurb: "Health, damage reduction, guarding and barriers. Vitality (VIT) is trained here.",
     br: [["hp", "Vitality"], ["dr", "Damage Reduction"], ["guard", "Guard"], ["recov", "Recovery"], ["barrier", "Chakra Barrier"], ["adv", "Advanced Defense"]] },
-  { id: "med",  name: "Medical Ninjutsu",    short: "MED", color: "#5be0a0", glyph: "cross",    blurb: "Self-healing, healing efficiency, emergency recovery and medical technique mastery.",
+  { id: "med",  name: "Medical Arts",    short: "MED", color: "#5be0a0", glyph: "cross",    blurb: "Self-healing, healing efficiency, emergency recovery and medical technique mastery.",
     br: [["heal", "Healing"], ["eff", "Efficiency"], ["know", "Medical Knowledge"], ["emerg", "Emergency"]] },
   { id: "sum",  name: "Summoning",           short: "SUM", color: "#e0607a", glyph: "paw",      blurb: "Contracts: cheaper, longer, stronger summons and their commands.",
     br: [["fund", "Fundamentals"], ["dur", "Duration"], ["power", "Summon Power"], ["cmd", "Command"], ["adv", "Advanced Summoning"]] },
   { id: "sage", name: "Sage Techniques",     short: "SGE", color: "#9be35a", glyph: "frog",     blurb: "Natural energy. Each skill needs Sage progress (the Sage trials and the Path of the Sage).",
     br: [["aware", "Natural Energy"], ["body", "Sage Body"], ["tech", "Sage Techniques"]] },
   { id: "bl",   name: "Bloodline Techniques", short: "BLD", color: "#e2343c", glyph: "dna",     blurb: "One branch per bloodline. Only your own clan's branch can be learned, and it only works while you have that clan.",
-    br: [["uchiha", "Uchiha"], ["hyuga", "Hyuga"], ["uzumaki", "Uzumaki"], ["senju", "Senju"], ["nara", "Nara"], ["kaguya", "Kaguya"], ["inuzuka", "Inuzuka"], ["yuki", "Yuki"], ["other", "Other Bloodlines"]] },
+    br: [["uchiha", "Hiiro"], ["hyuga", "Shiroma"], ["uzumaki", "Kusari"], ["senju", "Kiyama"], ["nara", "Kageno"], ["kaguya", "Honebi"], ["inuzuka", "Garou"], ["yuki", "Shimoyuki"], ["other", "Other Bloodlines"]] },
   { id: "sen",  name: "Sensory Abilities",   short: "SEN", color: "#7ad0ff", glyph: "radar",    blurb: "Sensing range on the minimap, danger sense, prediction and battlefield intel.",
     br: [["det", "Detection"], ["inst", "Instinct"], ["intel", "Intel"]] },
   { id: "ult",  name: "Ultimate Techniques", short: "ULT", color: "#ffd24a", glyph: "sun",      blurb: "Late-game keystones. Each row is a choice: pick one Ultimate Art and one Ultimate Discipline.",
@@ -244,7 +244,7 @@ export const LEGACY = [
 {"id":"n_surge","cat":"cc","br":"rec","name":"Chakra Surge","g":"surge","max":4,"cost":2,"lvl":35,"req":["n_vessel"],"fx":{"nin.regen":0.05},"desc":"Your reserves refill like a spring tide. Even faster chakra regen."},
 {"id":"n_seals","cat":"nin","br":"eff","name":"Swift Seals","g":"hands","max":5,"cost":3,"lvl":30,"req":["n_control"],"fx":{"nin.cd":0.02},"desc":"Hand seals faster than the eye. Shorter jutsu cooldowns."},
 {"id":"n_res3","cat":"cc","br":"res","name":"Chakra Reserves III","g":"spiral","max":748,"cost":1,"lvl":40,"req":["n_res2:225"],"fx":{"attr.chk":1},"desc":"Your chakra hums even in sleep. Each rank is +1 CHAKRA. Needs Chakra Reserves II at rank 225.","attr":"chk","pip":3},
-{"id":"n_kage","cat":"nin","br":"adv","name":"Kage-Level Ninjutsu","g":"kage","max":5,"cost":3,"lvl":45,"req":["n_power"],"fx":{"nin.jutsu":0.03},"desc":"Techniques worthy of a Kage. Much more jutsu damage."},
+{"id":"n_kage","cat":"nin","br":"adv","name":"Sovereign-Level Arts","g":"kage","max":5,"cost":3,"lvl":45,"req":["n_power"],"fx":{"nin.jutsu":0.03},"desc":"Techniques worthy of a village leader. Much more jutsu damage."},
 {"id":"n_cap","cat":"el","br":"harm","name":"Elemental Harmony","g":"harmony","max":1,"cost":8,"lvl":60,"req":["n_seals","n_surge","n_kage"],"fx":{"nin.elall":0.06,"nin.cost":0.05},"desc":"Capstone. All five natures answer you at once: +6% damage on every elemental jutsu and -5% chakra cost.","cap":1},
 {"id":"s_agi1","cat":"mob","br":"spd","name":"Agility Training I","g":"foot","max":25,"cost":1,"lvl":1,"req":[],"fx":{"attr.agi":1},"desc":"Tree-hopping drills. Each rank is +1 AGI (speed, stamina, crit chance).","attr":"agi","pip":1},
 {"id":"s_vit1","cat":"def","br":"hp","name":"Vitality Training I","g":"heart","max":25,"cost":1,"lvl":1,"req":[],"fx":{"attr.vit":1},"desc":"Cold-river endurance. Each rank is +1 VIT (max health, stamina regen).","attr":"vit","pip":1},
@@ -301,11 +301,11 @@ const NEW = {
     ["tk_legend", "adv", "Legendary Combat Technique", M, 1, ["t_cap", "tk_spirit"], { "tai.press": .015, "tai.counter": .1, "tai.fist": .05 }, "crown", "The style that has no name. Pressure, counters and raw striking power, perfected.", { hidden: 1 }]
   ],
   nin: [
-    ["nk_burst", "proj", "Chakra Burst", C, 3, ["n_power"], { "nin.ninjutsu": .02 }, "burst", "Release chakra all at once. More Ninjutsu-type technique damage."],
+    ["nk_burst", "proj", "Chakra Burst", C, 3, ["n_power"], { "nin.ninjutsu": .02 }, "burst", "Release chakra all at once. More Arts-type technique damage."],
     ["nk_proj", "proj", "Enhanced Projectile", U, 3, ["nk_burst"], { "nin.knock": .1 }, "orb", "Denser chakra hits harder: more knockback from your techniques."],
     ["nk_wave", "off", "Chakra Wave", U, 3, ["nk_burst"], { "nin.jutsu": .015 }, "wave", "Push it outward in a wave. More jutsu damage."],
     ["nk_pierce", "proj", "Piercing Blast", R, 3, ["nk_proj"], { "nin.boss": .04 }, "focus", "A point that pierces. More technique damage vs bosses."],
-    ["nk_explode", "off", "Explosive Technique", P, 3, ["nk_wave", "nk_pierce"], { "nin.ninjutsu": .03 }, "burst", "Every technique ends with a bang. Much more Ninjutsu-type damage."],
+    ["nk_explode", "off", "Explosive Technique", P, 3, ["nk_wave", "nk_pierce"], { "nin.ninjutsu": .03 }, "burst", "Every technique ends with a bang. Much more Arts-type damage."],
     ["nk_shield", "def", "Chakra Shield", U, 3, ["n_res1"], { "nin.shield": .03 }, "shield", "A skin of chakra: part of every hit is taken from your chakra instead of your health."],
     ["nk_reactive", "def", "Reactive Barrier", R, 3, ["nk_shield"], { "nin.shield": .03 }, "harmony", "The shield thickens on impact. More damage absorbed by chakra."],
     ["nk_amp", "enh", "Technique Amplification", R, 3, ["n_power"], { "nin.jutsu": .02 }, "surge", "Feed more chakra into the seal. More jutsu damage."],
@@ -314,24 +314,24 @@ const NEW = {
     ["nk_double", "eff", "Double Technique Casting", P, 3, ["nk_rapid"], { "nin.double": .03 }, "hourglass", "Cast, then cast again. A chance that a technique is ready again right away."],
     ["nk_infuse", "enh", "Advanced Chakra Infusion", P, 3, ["nk_amp", "n_vessel"], { "cc.surge": .03 }, "lotus", "Overflowing reserves overflow into the technique: more jutsu damage while chakra is above 75%."],
     ["nk_enh", "enh", "Chakra Enhancement", U, 3, ["n_res1"], { "nin.chakra": .02 }, "orb", "Temper the pathways. More max chakra."],
-    ["nk_master", "adv", "Ninjutsu Mastery", L, 1, ["n_kage", "nk_explode"], { "nin.ninjutsu": .06, "nin.cost": .03 }, "kage", "A master's touch on every technique: more Ninjutsu damage and lower chakra cost.", { hidden: 1 }],
+    ["nk_master", "adv", "Arts Mastery", L, 1, ["n_kage", "nk_explode"], { "nin.ninjutsu": .06, "nin.cost": .03 }, "kage", "A master's touch on every technique: more Arts damage and lower chakra cost.", { hidden: 1 }],
     ["nk_myth", "adv", "Hundred Seals Ascendant", M, 1, ["nk_master", "nk_double", "j_cap"], { "nin.jutsu": .04, "nin.double": .03 }, "seal", "Techniques without limit. More jutsu damage and more instant recasts.", { hidden: 1 }]
   ],
   gen: [
-    ["g_basic", "ill", "Illusion Basics", C, 3, [], { "gen.dmg": .03 }, "mask", "Bend what they see. More genjutsu damage."],
+    ["g_basic", "ill", "Illusion Basics", C, 3, [], { "gen.dmg": .03 }, "mask", "Bend what they see. More Mirage damage."],
     ["g_trap", "para", "Illusion Trap", U, 3, ["g_basic"], { "gen.stun": .06 }, "chain", "Snare the senses. Every stun you inflict lasts longer."],
     ["g_false", "sense", "False Presence", U, 3, ["g_basic"], { "gen.mirage": .04 }, "ghost", "They strike the you that is not there: a chance to slip hits just after a dodge."],
     ["g_confuse", "sense", "Sensory Confusion", R, 3, ["g_false"], { "gen.mirage": .03 }, "eye", "Left is right, near is far. A bigger chance to slip hits after a dodge."],
     ["g_mind", "mind", "Mind Disruption", U, 3, ["g_basic"], { "gen.vsStun": .04 }, "spiral", "A frozen mind cannot defend. More damage vs stunned foes."],
-    ["g_seal", "ill", "Illusion Seals", U, 3, ["g_basic"], { "gen.cost": .04 }, "seal", "Fewer seals, same illusion. Genjutsu cost less chakra."],
-    ["g_quick", "ill", "Swift Illusion", R, 3, ["g_seal"], { "gen.cd": .03 }, "hourglass", "Weave it before they blink. Shorter genjutsu cooldowns."],
+    ["g_seal", "ill", "Illusion Seals", U, 3, ["g_basic"], { "gen.cost": .04 }, "seal", "Fewer seals, same illusion. Mirage cost less chakra."],
+    ["g_quick", "ill", "Swift Illusion", R, 3, ["g_seal"], { "gen.cd": .03 }, "hourglass", "Weave it before they blink. Shorter Mirage cooldowns."],
     ["g_para", "para", "Paralysis Illusion", R, 3, ["g_trap"], { "gen.stun": .06 }, "chain", "Their body forgets how to move. Even longer stuns."],
     ["g_night", "para", "Nightmare Field", P, 3, ["g_para", "g_mind"], { "gen.vsStun": .05 }, "mask", "A field of dread around the paralysed. Much more damage vs stunned foes."],
     ["g_clone", "sense", "Phantom Clone", R, 3, ["g_false"], { "gen.clone": .05 }, "ghost", "Clones that feel real. More clone technique damage."],
     ["g_resist", "mind", "Illusion Resistance", U, 3, ["g_basic"], { "gen.res": .06 }, "eye", "Know your own mind. Stuns on you are shorter."],
     ["g_clear", "mind", "Clear Mind", R, 3, ["g_resist"], { "gen.res": .05 }, "lotus", "Break the spell from inside. Even shorter stuns on you."],
     ["g_dread", "adv", "Dread Gaze", P, 2, ["g_confuse", "g_mind"], { "gen.vsStun": .05 }, "eye", "One look and they falter. More damage vs stunned foes."],
-    ["g_control", "adv", "Advanced Mind Control", P, 3, ["g_night"], { "gen.dmg": .04, "gen.stun": .04 }, "spiral", "Their thoughts are yours to steer. More genjutsu damage and longer stuns.", { hidden: 1 }],
+    ["g_control", "adv", "Advanced Mind Control", P, 3, ["g_night"], { "gen.dmg": .04, "gen.stun": .04 }, "spiral", "Their thoughts are yours to steer. More Mirage damage and longer stuns.", { hidden: 1 }],
     ["g_grand", "adv", "Grand Illusion Mastery", L, 1, ["g_control", "g_clone"], { "gen.dmg": .1, "gen.stun": .08 }, "crown", "Illusions indistinguishable from the world.", { hidden: 1 }],
     ["g_myth", "adv", "World of Dreams", M, 1, ["g_grand", "g_dread"], { "gen.vsStun": .1, "gen.mirage": .05 }, "star", "Where your illusion ends and the world begins, nobody can say.", { hidden: 1 }]
   ],
@@ -482,7 +482,7 @@ const NEW = {
     ["u_blade", "disc", "Moon-Splitting Edge", L, 1, ["u_gate", "k_iai"], { "ken.heavy": .15 }, "sword", "Ultimate Discipline. Sword heavy attacks that split the sky.", { excl: "ult.disc" }],
     ["u_storm", "disc", "Tempest Ascendant", L, 1, ["u_gate", "m_flash"], { "ult.chain": .12 }, "bolt", "Ultimate Discipline. Finish a full Flash-Step chain and hit harder for 4 s.", { excl: "ult.disc" }],
     ["u_guard", "disc", "Immovable Fortress", L, 1, ["u_gate", "d_adv"], { "ult.parryHeal": .05 }, "shield", "Ultimate Discipline. Every perfect block restores health.", { excl: "ult.disc" }],
-    ["u_kage", "apex", "Kage's Mantle", M, 1, ["u_gate"], { "ult.all": .02 }, "kage", "Master two whole disciplines (any two capstones) and wear the mantle.",
+    ["u_kage", "apex", "Sovereign's Mantle", M, 1, ["u_gate"], { "ult.all": .02 }, "kage", "Master two whole disciplines (any two capstones) and wear the mantle.",
       { any: ["t_cap", "j_cap", "n_cap", "s_cap", "g_grand", "k_master", "b_master", "c_perfect", "m_adv", "d_adv", "md_master", "su_master", "sg_perfect", "sn_master"], anyN: 2, hidden: 1 }],
     ["u_heart", "apex", "Heart of the Shinobi", M, 1, ["u_kage"], { "ult.all": .02, "def.dr": .02 }, "heart", "Everything you have learned, as one.", { hidden: 1, gate: { reb: 2 } }]
   ]
@@ -530,7 +530,7 @@ for(const [id, jid, cat, br, name, rar, lvl, req, gate, x] of JUTSU_ROWS)
 
 // Bloodline: one branch per clan, usable only with that clan.
 const BL = {
-  uchiha: [["Tomoe Focus", { "tai.crit": .01 }, "eye"], ["Flame Lineage", { "nin.fire": .03 }, "flame"], ["Eye of Insight", { "shin.iframes": .02, "sen.evade": .02 }, "eye"]],
+  uchiha: [["Facet Focus", { "tai.crit": .01 }, "eye"], ["Flame Lineage", { "nin.fire": .03 }, "flame"], ["Eye of Insight", { "shin.iframes": .02, "sen.evade": .02 }, "eye"]],
   hyuga: [["Gentle Fist Flow", { "tai.fist": .03 }, "hands"], ["Vital Sight", { "tai.crit": .01 }, "eye"], ["Rotation Mastery", { "def.block": .06, "def.knock": .15 }, "spiral"]],
   uzumaki: [["Vast Reserves", { "nin.chakra": .03 }, "vessel"], ["Sealing Vigor", { "shin.hp": .03 }, "seal"], ["Adamant Chains", { "gen.stun": .1, "nin.regen": .1 }, "chain"]],
   senju: [["Wood Vitality", { "med.regenPct": .0008 }, "leaf"], ["Hundred Healings", { "med.heal": .05 }, "heart"], ["Hashira Resolve", { "def.dr": .02, "shin.hp": .05 }, "mountain"]],
@@ -634,11 +634,11 @@ export const radius = (n) => n.attr ? 30 : [22, 24, 26, 29, 34, 38][RARITY[n.rar
 // entries: "cat:<id>" every node of that category (in unlock order, cheapest paths first), "<node>" max rank,
 //          "<node>:<n>" up to rank n, "attr:<str|chk|agi|vit>:<n>" n points into that attribute ladder
 export const PRESETS = [
-  { id: "taijutsu", name: "Taijutsu Specialist", desc: "Fists, combos and counters, with enough body to take hits.", plan: ["attr:str:150", "cat:tai", "d_hp", "d_dr", "attr:vit:60", "s_vit1", "cat:mob"] },
-  { id: "ninjutsu", name: "Ninjutsu Specialist", desc: "Big chakra, cheap techniques and every mastery rank.", plan: ["attr:chk:200", "cat:nin", "cat:cc", "attr:vit:40"] },
+  { id: "taijutsu", name: "Strength Specialist", desc: "Fists, combos and counters, with enough body to take hits.", plan: ["attr:str:150", "cat:tai", "d_hp", "d_dr", "attr:vit:60", "s_vit1", "cat:mob"] },
+  { id: "ninjutsu", name: "Arts Specialist", desc: "Big chakra, cheap techniques and every mastery rank.", plan: ["attr:chk:200", "cat:nin", "cat:cc", "attr:vit:40"] },
   { id: "speed", name: "Speed Specialist", desc: "Flash-Step chains, air control and sensing.", plan: ["attr:agi:200", "cat:mob", "cat:sen", "attr:str:50"] },
   { id: "defensive", name: "Defensive Specialist", desc: "Health, damage reduction, guard and self-healing.", plan: ["attr:vit:200", "cat:def", "cat:med", "attr:str:40"] },
-  { id: "sword", name: "Sword Specialist", desc: "Kenjutsu first, then strength and counters.", plan: ["attr:str:120", "cat:ken", "t_guard", "t_parry", "tk_counter", "attr:agi:60", "cat:mob"] },
+  { id: "sword", name: "Sword Specialist", desc: "Blade first, then strength and counters.", plan: ["attr:str:120", "cat:ken", "t_guard", "t_parry", "tk_counter", "attr:agi:60", "cat:mob"] },
   { id: "elemental", name: "Elemental Specialist", desc: "Five natures and their ultimates.", plan: ["attr:chk:150", "cat:el", "n_power", "n_control", "n_seals", "attr:vit:40"] },
   { id: "balanced", name: "Balanced Shinobi", desc: "A little of everything: each attribute and the first steps of every tree.",
     plan: ["attr:str:50", "attr:chk:50", "attr:agi:50", "attr:vit:50", ...CATS.map((C) => C.nodes.filter((id) => NODES[id].depth <= 1 && !NODES[id].attr && !NODES[id].gate)).flat()] }
