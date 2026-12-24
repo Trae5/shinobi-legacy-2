@@ -834,13 +834,16 @@
   }
   /* game.js calls this from buildScene() in SL2 mode (anchor A8) */
   function buildHook(game, quality, hk) {
-    var C = cctx() || {}, T = C.T3 || W.THREE;
-    S.game = game; hk = hk || {};
-    var TER = C.TER || {};
+    hk = hk || {}; S.game = game;
+    var C = cctx() || {}, T = null, k;
+    if (C.T3 || hk.T3) { T = {}; if (C.T3) for (k in C.T3) T[k] = C.T3[k]; if (hk.T3) for (k in hk.T3) if (hk.T3[k]) T[k] = hk.T3[k]; }
+    if (!T || !T.Group || !T.Mesh) T = W.THREE || T;
+    if (!T || !T.Group) throw new Error("SL2 map: 3D library not ready");
+    var TER = C.TER || hk.TER || {};
     try { if (TER.clearColliders) TER.clearColliders(); if (TER.clearTrees) TER.clearTrees(); } catch (e) {}
     try { if (TER.WATER_Y != null && isFinite(TER.WATER_Y)) SEA = +TER.WATER_Y; } catch (e) {}
     var tier = tierNow(quality);
-    var w = new World({ T: T, scene: game.scene, game: game, tier: tier, hi: !!hk.hi, IM: C.IM || null, TER: TER, toon: C.toon, textSprite: C.textSprite,
+    var w = new World({ T: T, scene: game.scene, game: game, tier: tier, hi: !!hk.hi, IM: C.IM || hk.IM || null, TER: TER, toon: C.toon || hk.toon, textSprite: C.textSprite || hk.textSprite,
       NPC: hk.NPC || null, defs: hk.defs || null, Hemi: hk.Hemi || null, Dir: hk.Dir || null, Fog: (T && T.Fog) || null });
     S.world = w; S.tier = tier;
     try { w.build(); } catch (e) {
