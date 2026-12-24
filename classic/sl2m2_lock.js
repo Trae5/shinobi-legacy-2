@@ -11,6 +11,11 @@
         unreachable fetch stays locked (retried every 60 s while locked).
      2. owner: localStorage.slSL2m2Owner="1", or a server-verified owner pass this session (window.__slOwnerPass).
      3. kill switch: localStorage.slSL2m2="0" / window.__slSL2m2=false turns the whole module off, lock included.
+     4. m279 owner button: a faint shield bottom-left of the termination screen opens an owner code field. The code is
+        checked like index.html ownerPass (SLOwnerAuth.login from owk.js, else POST /api/admin {code, action:'check'});
+        on success: __slOwnerPass=1, localStorage slSL2m2Owner="1" + slM269="1" (never the code), then the held game
+        starts (or the page reloads). "Lock this device" in the same panel, SL2m2Lock.lockDevice() or opening the page
+        with #sl2lock undoes it. Kill switch for the button only: localStorage.slM279="0".
    Clock: event clock = localStorage.slSL2m1Time override (runs on from load) else SLEco.now() else Date.now() + the
    server offset from /api/status `now`. The LOCK clock is max(real, event clock), so moving the debug clock back
    can never unlock the game.
@@ -21,7 +26,7 @@
   "use strict";
   var W = window, D = document;
   if (W.SL2m2Lock) return;
-  var VERSION = "sl2m2-lock-1";
+  var VERSION = "sl2m2-lock-2-m279";
   var STATUS_URL = "https://shinobi-legacy.sotrixy08.workers.dev/api/status";
   var END = Date.UTC(2026, 11, 18, 16, 15, 0), DUR = 1500, END_ALL = END + DUR * 1000;
   var T = { END: END, DUR: DUR, END_ALL: END_ALL };
@@ -129,7 +134,19 @@
     "#sl2m2Term.lo,#sl2m2Term.lo *{animation-duration:0s!important;animation-iteration-count:1!important}#sl2m2Term.lo{animation:none;opacity:1}" +
     "@keyframes sl2tIn{to{opacity:1}}@keyframes sl2tScan{from{transform:translateY(0)}to{transform:translateY(10%)}}" +
     "@keyframes sl2tBlink{0%,86%{opacity:1}88%{opacity:.25}90%{opacity:1}93%{opacity:.4}95%{opacity:1}}" +
-    "@keyframes sl2tGlow{from{opacity:.78}to{opacity:1}}@keyframes sl2tArt{from{opacity:.9}to{opacity:1}}";
+    "@keyframes sl2tGlow{from{opacity:.78}to{opacity:1}}@keyframes sl2tArt{from{opacity:.9}to{opacity:1}}" +
+    /* m279 owner panel: above the art and text, absolutely placed so the centred layout never moves or scrolls */
+    "#sl2m2Term .own{position:absolute;left:12px;left:calc(12px + env(safe-area-inset-left, 0px));bottom:12px;bottom:calc(12px + env(safe-area-inset-bottom, 0px));z-index:5;" +
+    "display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:calc(100vw - 24px);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;text-align:left;letter-spacing:0;opacity:1;animation:none!important}" +
+    "#sl2m2Term .own button{min-width:40px;min-height:40px;border-radius:10px;font-size:16px;line-height:1;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-appearance:none;appearance:none}" +
+    "#sl2m2Term .own .ob{width:40px;height:40px;padding:0;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);color:#fff;font-size:18px;opacity:.3}" +
+    "#sl2m2Term .own .ob:hover,#sl2m2Term .own .ob:focus,#sl2m2Term .own.open .ob{opacity:.75}" +
+    "#sl2m2Term .own .box{display:none;flex-wrap:wrap;gap:6px;align-items:center}#sl2m2Term .own.open .box{display:flex}" +
+    "#sl2m2Term .own input{height:40px;box-sizing:border-box;padding:0 10px;margin:0;border-radius:8px;border:1px solid #555;background:#111;color:#fff;font-size:16px;width:150px;" +
+    "user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;outline:none}#sl2m2Term .own input:focus{border-color:#d8b46a}" +
+    "#sl2m2Term .own .pl{padding:0 12px;border:0;background:#b0182c;color:#fff;font-weight:700}#sl2m2Term .own .pl[disabled]{opacity:.55;cursor:default}" +
+    "#sl2m2Term .own .lk{padding:0 12px;border:1px solid #555;background:#1b1b1f;color:#ddd}" +
+    "#sl2m2Term .own .msg{flex-basis:100%;min-height:16px;font-size:13px;color:#ff8a8a}#sl2m2Term .own .msg.ok{color:#7dffa0}";
   var scr = null, cssOn = false, shown = false;
   function el(tag, cls, txt) { var e = D.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function build() {
@@ -143,6 +160,7 @@
     var a = el("div", "ann"); a.appendChild(el("b", null, "SHINOBI LEGACY II"));
     a.appendChild(el("span", null, "A NEW GENERATION.")); a.appendChild(el("span", null, "A NEW DESTINY.")); a.appendChild(el("span", null, "THE LEGACY LIVES ON."));
     t.appendChild(a); s.appendChild(el("div", "scan")); s.appendChild(img); s.appendChild(t);
+    try { ownerUi(s); } catch (e) {}
     var stop = function (e) { try { e.stopPropagation(); e.preventDefault(); } catch (x) {} };
     s.addEventListener("keydown", stop); s.addEventListener("contextmenu", stop);
     scr = s; return s;
@@ -161,6 +179,117 @@
     shown = false;
     try { scr && scr.parentNode && scr.parentNode.removeChild(scr); } catch (e) {}
     try { D.body && D.body.classList.remove("sl2m2Locked"); } catch (e) {}
+  }
+
+  /* ---------------- m279: hidden owner unlock on the termination screen */
+  var OK_KEY = "slSL2m2Owner", M269 = "slM269", SESS = "shinobi_owner_code_session", RLK = "slM279rl";
+  var O = { n: 0, until: 0, busy: false, ui: null, wt: 0, tries: 0, last: null };
+  function ssg(k) { try { return W.sessionStorage ? W.sessionStorage.getItem(k) : null; } catch (e) { return null; } }
+  function sss(k, v) { try { if (!W.sessionStorage) return; if (v == null) W.sessionStorage.removeItem(k); else W.sessionStorage.setItem(k, v); } catch (e) {} }
+  function lsr(k) { try { W.localStorage && W.localStorage.removeItem(k); } catch (e) {} }
+  (function () { try { var r = JSON.parse(ssg(RLK) || "null"); if (r && typeof r === "object") { O.n = +r.n || 0; O.until = +r.until || 0; } } catch (e) {} })();
+  function rlSave() { sss(RLK, JSON.stringify({ n: O.n, until: O.until })); } // tries + wait only, never the code
+  function ownOff() { return isPreview || lsg("slM279") === "0" || W.__slM279 === false; }
+  function devOwner() { return lsg(OK_KEY) === "1" || lsg(M269) === "1"; }
+  function waitLeft() { var w = O.until - Date.now(); return w > 0 ? Math.ceil(w / 1000) : 0; }
+  // same order as index.html ownerPass: SLOwnerAuth (owk.js, loaded on demand) first, then the server check.
+  // cb({ok:true}) | cb({err:"wrong"|"wait"|"net"|"empty", wait:s}). The code only ever goes to sessionStorage (like ownerPass).
+  function verify(code, cb) {
+    var raw = String(code == null ? "" : code).replace(/^\s+|\s+$/g, ""), up = raw.toUpperCase(), fin = false, went = false;
+    function done(r) { if (fin) return; fin = true; try { cb(r); } catch (e) {} }
+    if (!raw) { done({ err: "empty" }); return; }
+    function srv() {
+      if (went) return; went = true;
+      if (typeof W.fetch !== "function") { done({ err: "net" }); return; }
+      var to = setTimeout(function () { done({ err: "net" }); }, 9000);
+      try {
+        W.fetch("/api/admin", { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: up, action: "check" }) }).then(function (r) {
+          var st = r && r.status || 0;
+          return r.json().then(function (j) { return { st: st, ok: !!r.ok, j: j }; }, function () { return { st: st, ok: !!r.ok, j: null }; });
+        }).then(function (x) {
+          clearTimeout(to); var j = x.j && typeof x.j === "object" ? x.j : {};
+          if (x.ok && j.ok === true) { sss(SESS, up); done({ ok: true }); return; }
+          if (j.error === "locked" || x.st === 429) { done({ err: "wait", wait: +j.wait || 30 }); return; }
+          if (x.st === 401 || x.st === 403 || j.error === "wrong code" || x.ok) { done({ err: "wrong" }); return; }
+          done({ err: "net" });
+        }).catch(function () { clearTimeout(to); done({ err: "net" }); });
+      } catch (e) { clearTimeout(to); done({ err: "net" }); }
+    }
+    function local() {
+      var A = W.SLOwnerAuth;
+      try { if (A && typeof A.unlocked === "function" && A.unlocked() === true) { done({ ok: true }); return; } } catch (e) {}
+      if (!A || typeof A.login !== "function") { srv(); return; }
+      var p = null; try { p = A.login(raw, true); } catch (e) { p = null; }
+      if (!p || typeof p.then !== "function") { srv(); return; }
+      p.then(function (r) { if (r && r.ok) done({ ok: true }); else if (r && r.locked) done({ err: "wait", wait: +r.wait || 30 }); else srv(); }, function () { srv(); });
+    }
+    if (W.SLOwnerAuth) { local(); return; }
+    var once = false, go1 = function (f) { return function () { if (once) return; once = true; f(); }; };
+    try {
+      var sc = D.createElement("script"); sc.src = "owk.js?v=" + encodeURIComponent(String(W.SL_BUILD || ""));
+      sc.onload = go1(local); sc.onerror = go1(srv); setTimeout(go1(function () { W.SLOwnerAuth ? local() : srv(); }), 6000);
+      (D.head || D.body || D.documentElement).appendChild(sc);
+    } catch (e) { srv(); }
+  }
+  function ownerUnlock() { // the device stays unlocked; the code itself is never written to localStorage
+    try { W.__slOwnerPass = 1; } catch (e) {}
+    lss(OK_KEY, "1"); lss(M269, "1"); O.n = 0; O.until = 0; rlSave();
+    setTimeout(function () {
+      // the held go() (index.html gate) starts the game cleanly; otherwise (mobile lock / maintenance path, or a
+      // game that was halted) reload, and index.html's own auto owner check lets the owner through
+      if (held && !H.on) { tick(); if (!shown) return; }
+      try { W.location.reload(); } catch (e) {}
+    }, 300);
+    return true;
+  }
+  function lockDevice() {
+    lsr(OK_KEY); lsr(M269); sss(SESS, null);
+    try { W.__slOwnerPass = 0; } catch (e) {}
+    try { var A = W.SLOwnerAuth; if (A && typeof A.lock === "function") A.lock(false); else { lsr("shinobi_owner_v3"); sss("shinobi_owner_v3", null); } } catch (e) {}
+    return true;
+  }
+  function ownerUi(s) {
+    if (ownOff() || O.ui) return;
+    var box = el("div", "own"), ob = el("button", "ob", "\uD83D\uDEE1"), inner = el("div", "box");
+    var inp = el("input"), pl = el("button", "pl", "Play (owner only)"), lk = el("button", "lk", "Lock this device"), msg = el("div", "msg");
+    ob.type = pl.type = lk.type = "button"; ob.setAttribute("aria-label", "Owner"); ob.title = "Owner";
+    inp.type = "password"; inp.placeholder = "Owner code"; inp.setAttribute("autocomplete", "off"); inp.setAttribute("autocapitalize", "off");
+    inp.setAttribute("autocorrect", "off"); inp.setAttribute("spellcheck", "false"); inp.setAttribute("enterkeyhint", "go"); inp.setAttribute("aria-label", "Owner code");
+    msg.setAttribute("aria-live", "polite");
+    inner.appendChild(inp); inner.appendChild(pl); inner.appendChild(lk); inner.appendChild(msg); box.appendChild(ob); box.appendChild(inner);
+    function say(t, ok) { msg.textContent = t || ""; msg.className = ok ? "msg ok" : "msg"; }
+    function sync() { lk.style.display = devOwner() ? "" : "none"; }
+    function waitMsg() {
+      clearTimeout(O.wt); var w = waitLeft();
+      if (w <= 0) { if (/^Too many/.test(msg.textContent)) say(""); return false; }
+      say("Too many tries, wait " + w + "s"); O.wt = setTimeout(waitMsg, 1000); return true;
+    }
+    function submit() {
+      if (O.busy) return; if (waitMsg()) return;
+      var code = inp.value; if (!String(code).replace(/\s+/g, "")) { say("Type the owner code"); return; }
+      O.busy = true; O.tries++; pl.disabled = true; say("...", true);
+      verify(code, function (r) {
+        O.busy = false; pl.disabled = false; O.last = r && (r.ok ? "ok" : r.err);
+        if (r && r.ok) { inp.value = ""; say("Unlocked", true); ownerUnlock(); return; }
+        if (r && r.err === "wait") { O.until = Math.max(O.until, Date.now() + Math.max(1, r.wait) * 1000); rlSave(); waitMsg(); return; }
+        if (r && r.err === "net") { say("No connection"); return; }
+        O.n++; if (O.n >= 5) O.until = Date.now() + Math.min(300, 15 * Math.pow(2, O.n - 5)) * 1000; rlSave();
+        say("Wrong code");
+      });
+    }
+    ob.addEventListener("click", function () {
+      var open = !/\bopen\b/.test(box.className); box.className = open ? "own open" : "own"; sync();
+      if (open) { if (!waitMsg() && !O.busy) say(""); try { inp.focus(); } catch (e) {} }
+    });
+    pl.addEventListener("click", submit);
+    lk.addEventListener("click", function () { lockDevice(); sync(); say("This device is locked", true); setTimeout(function () { try { W.location.reload(); } catch (e) {} }, 300); });
+    // the screen swallows keys (keydown + preventDefault): keep typing working inside the panel, Enter submits
+    box.addEventListener("keydown", function (e) {
+      try { e.stopPropagation(); } catch (x) {}
+      if ((e.key === "Enter" || e.keyCode === 13) && e.target === inp) { try { e.preventDefault(); } catch (x) {} submit(); }
+    });
+    box.addEventListener("contextmenu", function (e) { try { e.stopPropagation(); } catch (x) {} }); // paste menu on the field
+    sync(); s.appendChild(box); O.ui = { box: box, ob: ob, inp: inp, pl: pl, lk: lk, msg: msg, submit: submit };
   }
 
   /* ---------------- legacy record (never touches anything else in the save) */
@@ -264,9 +393,11 @@
     VERSION: VERSION, T: T, eventNow: eventNow, lockNow: lockNow, locked: locked, why: why, setTime: setTime, tick: tick,
     showScreen: showScreen, hideScreen: hideScreen, preview: preview, legacy: legacyRecord, _merge: mergeLegacy,
     halted: function () { return H.on; }, held: function () { return !!held; },
+    lockDevice: lockDevice, owner: { verify: verify, unlock: ownerUnlock, state: O },
     state: { R: R, H: H, L: L, get shown() { return shown; }, get off() { return off; }, art: art, PRE: PRE, ART: ART }
   };
   W.SL2m2Lock = API;
+  try { if (W.location && W.location.hash === "#sl2lock") { lockDevice(); try { W.history && W.history.replaceState && W.history.replaceState(null, "", W.location.pathname + W.location.search); } catch (x) {} } } catch (e) {}
   if (killed()) return; // emergency: everything off, the lock included
   try { if (locked()) { if (D.body) showScreen(); else D.addEventListener("DOMContentLoaded", function () { if (locked()) showScreen(); }); fetchStatus(); } } catch (e) {}
   try { D.addEventListener("visibilitychange", function () { // up181: back on the tab while locked -> ask again soon (jittered)
