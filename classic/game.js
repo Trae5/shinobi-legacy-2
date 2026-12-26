@@ -3885,7 +3885,7 @@ function gmHome(n,e,t){
     h("div",{class:"gm2Sub"},Et[i.village]?Et[i.village].full:""),
     h("div",{class:"gm2Sub"},"Clan: "+(me[i.clan]?me[i.clan].name:"—")),
     vit));
-  let mk=(ic,lb,fn)=>h("button",{class:"gm2Ic",onclick:()=>{V.ui(),fn()}},h("i",{},ic),h("span",{},lb));
+  let mk=(ic,lb,fn)=>h("button",{class:"gm2Ic",onclick:()=>{V.ui();try{if(globalThis.__SL283tile&&globalThis.__SL283tile(lb,n,e,t,fn)===!0)return}catch(_e){}fn()}},h("i",{},ic),h("span",{},lb));
   let tab=k=>()=>t(k);
   let ph=(sys,mod)=>()=>gm2phase(n,e,t,sys,mod);
   let life=h("div",{class:"gm2Icons"},

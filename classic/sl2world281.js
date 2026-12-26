@@ -1855,5 +1855,6 @@
     TIERS: TIERS, hRaw: hRaw, hGrid: hGrid, ground: ground, zone: zone, regionAt: regionAt, layout: layout, World: World, tileInstances: tileInstances, clampPos: clampPos, BOUND: BOUND, guard: guard, spawnFor: spawnFor, respawnAt: respawnAt };
   W.SL280 = { VERSION: VERSION, on: active, owner: owner, core: core, off: off, travel: travel, unlocked: function () { return wgUnlocked(S.game && S.game.profile); },
     vills: function () { return VILL; },  /* m282: read-only list for the minimap names (sl2fix282.js) */
+    wgs: function () { return WG; }, pois: function () { return POI; }, regs: function () { return REG; },  /* m283: read-only lists for the Shinobi Menu panels (sl2panels283.js) */
     stats: function () { var w = S.world; return { on: active(), built: S.built, tier: S.tier, errs: S.errs, lastErr: S.lastErr, world: w ? Object.assign({ draws: w.draws(), tris: w.tris() }, w.stats) : null, roads: RD.stats }; } };
 })();
